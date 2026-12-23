@@ -459,3 +459,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Проверить fail-closed Network Broker при OOM/отказе Tor и сетевых служб.
 - [ ] Проверить device/DMA quiescence перед Recovery/reboot; неподтверждённые DMA pages остаются pinned/quarantined.
 - [ ] Fault injection: exhaustion аварийного резерва, отказ input/compositor, disk full/hang, audit service crash, watchdog без прогресса, Tor crash и DMA non-quiescence.
+
+### Этап 2C — гибридный Emergency Reserve Pool (DEC-034)
+- [ ] Инвентаризировать критические OOM/Recovery операции и определить, какие требуют физических страниц, а какие могут использовать статические структуры или заранее выделенные bounded buffers.
+- [ ] Определить состав Tier 1 protected minima и доказать, что обычные allocations и Tier 2 не могут их расходовать.
+- [ ] Спроектировать Tier 2 shared emergency pool с per-consumer quotas, purpose allowlist и ограничением заимствования Tier 1 → Tier 2.
+- [ ] Реализовать capability-gated allocation с дополнительной проверкой identity, tier, purpose, system state и quota.
+- [ ] Реализовать accounting: consumer/domain, generation/lease, purpose, bytes/pages, references, allocation lifecycle и double-free/stale-handle detection.
+- [ ] Определить безопасный возврат после завершения операции и quiescence CPU/IPC/mappings/DMA; выход из DEGRADED_MEMORY не считать достаточным условием.
+- [ ] Добавить fault injection: исчерпание Tier 1, исчерпание Tier 2, quota abuse, allocation leak, stale lease, counter overflow, повторное освобождение и DMA non-quiescence.
+- [ ] Подобрать размеры резервов и квоты по измерениям и воспроизводимым workload tests; не фиксировать универсальные размеры заранее.
+- [ ] Проверить, что audit/recovery accounting не создаёт рекурсивное потребление исчерпанного резерва.
