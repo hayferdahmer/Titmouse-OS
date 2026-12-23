@@ -434,3 +434,4 @@ Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитект�
 
 THREAT_MODEL.md является нормативным cross-cutting baseline. Требования считаются выполненными только при наличии тестов/evidence; архитектурное описание само по себе не доказывает реализацию.
 
+Итоговый документарный cross-review после завершения 30/30: [ARCHITECTURE_CONSISTENCY_AUDIT.md](../00-project/ARCHITECTURE_CONSISTENCY_AUDIT.md).
