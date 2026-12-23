@@ -289,3 +289,18 @@ Production-ready только после успешных tamper/corruption/fuzz
 - **GFX-09:** security, fuzz, malformed-buffer, race, stale-handle, focus-stealing, clipboard leakage, spoofing, crash/recovery и QEMU integration tests.
 
 Конкретные GPU, протокол, рендерер и Rust crates остаются открытыми до сравнительного аудита и прототипа.
+
+
+### AUD — аудиоподсистема (DEC-023)
+- **AUD-01:** определить user-space service boundaries, device lifecycle и audio stream API.
+- **AUD-02:** создать virtual audio backend для QEMU/тестов и базовый software mixer без DSP-излишеств.
+- **AUD-03:** специфицировать PCM formats, sample-rate negotiation, channel layouts, timestamps, clock recovery, latency и buffer sizing.
+- **AUD-04:** реализовать shared-memory ring-buffer contract с ownership, indices, memory ordering, bounds, lifetime, revocation и underrun/overrun handling.
+- **AUD-05:** микрофон/capture deny-by-default, consent UI, scoped temporary capability, persistent system indicator и немедленный stop/revoke.
+- **AUD-06:** разделить playback/capture permissions; проверить утечки, background capture, hotplug и permission revocation.
+- **AUD-07:** fault supervision, device quiesce, DMA/IOMMU/cache-coherency handling и безопасный restart.
+- **AUD-08:** оценить VirtIO-Sound в QEMU; затем USB Audio Class и Intel HDA по реальным hardware requirements.
+- **AUD-09:** privacy profile для форматов и доступности capture; не заявлять устранение fingerprinting без измерений.
+- **AUD-10:** тесты fuzzing descriptors/format negotiation, race/overrun/underrun, clock drift, latency, crash/recovery, permission bypass и data remanence.
+
+Конкретные crates, sample format, DSP stack и hardware driver не утверждены.
