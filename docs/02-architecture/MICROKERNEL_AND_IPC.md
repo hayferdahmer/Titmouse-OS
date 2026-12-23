@@ -122,3 +122,15 @@ DEC-012 утверждает минимальный syscall ABI и реализ�
 Shared-memory ring buffers допустимы только с проверяемым ownership, границами, memory ordering, квотами и recovery. Уведомления ядра не заменяют состояние очереди. Никакой конкретный network crate или eBPF-механизм этим решением не утверждается.
 
 Подробно: [NETWORK_ARCHITECTURE.md](NETWORK_ARCHITECTURE.md).
+
+
+## Графическая подсистема — DEC-022
+Графика реализуется службами user-space: display/device backend, input drivers, compositor и оконная политика. Compositor контролирует поверхности, композицию, системные декорации, focus и маршрутизацию ввода; window management может быть отдельной службой, но протоколы должны позволять разделение. Ядро предоставляет только минимальные механизмы адресной изоляции, IPC/capabilities, ограниченного отображения MMIO/framebuffer, IRQ/DMA/IOMMU и lifecycle устройств.
+
+Первый прототип использует CPU/software rendering и framebuffer, полученный при boot handoff (Limine/QEMU). Аппаратное ускорение добавляется через backend/буферные интерфейсы без требования переписывать приложения. Shared memory/zero-copy — опция оптимизации, не обязательная архитектурная догма: определить ownership, read/write rights, format/stride/size validation, generation, fences/synchronization, lifetime, revocation, quotas и backpressure. Не выдавать приложениям произвольный доступ к VRAM, MMIO или итоговому экранному буферу.
+
+Ввод: обычное приложение получает события только для своего разрешённого контекста и фокуса; raw input access требует отдельной capability. Compositor-mediated input не означает, что все системные службы обязаны получать ввод исключительно через один универсальный IPC канал — исключения должны быть минимальными и явно авторизованными.
+
+Защита UI: trusted compositor draws domain markers/decorations; приложения не могут подделать системную рамку поверх неё. Цвет — лишь визуальная подсказка, а не криптографическое доказательство. Критические диалоги/ввод секретов требуют trusted UI path. Clipboard между доменами требует явного пользовательского действия и системного посредника. Screen capture/recording deny-by-default; выдавать ограниченные, отзывные capabilities на конкретную поверхность/цель/срок после системного согласия.
+
+Compositor — сложная и чувствительная user-space служба, поэтому нужны минимальные полномочия, bounded IPC, проверка клиентских метаданных/буферов, fault supervision и безопасный режим при сбое. Нельзя обещать, что user-space или Rust автоматически исключают уязвимости. Подробности и критерии — [GRAPHICS_ARCHITECTURE.md](GRAPHICS_ARCHITECTURE.md).
