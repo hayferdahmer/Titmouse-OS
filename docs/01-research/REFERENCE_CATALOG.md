@@ -372,7 +372,7 @@ cargo xtask, Nix, containers, cargo-deny, cargo-vet, cargo-audit, cargo-geiger, 
 - [Qubes OS — Security Design Goals and Non-Goals](https://doc.qubes-os.org/en/latest/developer/system/security-design-goals.html) — пример явного разделения целей, предположений и ограничений; архитектура Qubes основана на Xen/VM isolation и не эквивалентна Titmouse microkernel process isolation.
 - [GrapheneOS — Features](https://grapheneos.org/features) — reference для layered hardening/privacy controls; мобильная платформа и hardware assumptions отличаются.
 - [Whonix — Advanced Documentation / Threat Model](https://www.whonix.org/wiki/Documentation) — privacy threat model и принудительная Tor routing reference; не доказывает, что Titmouse Network Broker реализует те же гарантии.
-- [Tails — Design and security](https://tails.net/doc/about/tor/) — amnesic/live-system operational reference; не переносить обещания forensic erasure без анализа RAM, swap, firmware, device buffers и storage.
+- [Tails — Design and security](https://tails.net/doc/advanced_topics/cold_boot_attacks/) — amnesic/live-system operational reference; не переносить обещания forensic erasure без анализа RAM, swap, firmware, device buffers и storage.
 - [OWASP Threat Modeling](https://owasp.org/www-community/Threat_Modeling) — методика выявления assets, threat actors, attack surfaces, trust boundaries и mitigations.
 - [NIST SP 800-160 Vol. 1](https://csrc.nist.gov/pubs/sp/800/160/v1/r1/final) — systems security engineering lifecycle, requirements and assurance reference.
 
