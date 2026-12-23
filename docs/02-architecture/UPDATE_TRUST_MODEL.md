@@ -92,3 +92,9 @@ Updater использует network broker. Если включена Tor-only 
 
 ## Package repository и TUF — DEC-029
 TUF остаётся механизмом доверия к repository metadata и target artifacts по DEC-020. Package manifest/metadata связывается с проверенным TUF target: identity, version, digest, size и release/security policy не берутся из недоверенного имени файла. Проверка metadata, expiry, version, delegation, threshold, hash и length выполняется до распаковки/публикации. Подпись пакета может быть дополнительным provenance layer, но не создаёт параллельный несогласованный root of trust. Она не разрешает requested capabilities; authorization определяется DEC-026/029. Package resolver использует Network Broker и Tor-only fail-closed policy DEC-021.
+
+
+## Сборка артефактов и TUF release pipeline — DEC-030
+Build provenance и TUF release signatures решают разные задачи. Provenance связывает artifact digest с source revision, builder identity, build definition, toolchain и inputs; TUF metadata управляет доверием клиента к repository targets, версиям, делегациям и freshness. Provenance signing key не является TUF Root key и не заменяет release approval.
+
+Обычные CI jobs не имеют доступа к offline TUF Root/Targets signing keys. После успешных PR/integration gates release candidate проходит SBOM/provenance generation, artifact digest verification, независимый approval и release signing ceremony. Только после этого artifact публикуется как TUF target. CI-produced artifact не становится trusted release автоматически. Root rotation/threshold и delegated roles остаются под DEC-020.
