@@ -84,3 +84,11 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Redox OS](https://github.com/redox-os/redox) — изучить актуальную организацию memory manager/RMM и адресных пространств; не считать API стабильным без проверки upstream.
 - [OSDev Wiki — Paging](https://wiki.osdev.org/Paging) — справочный материал по page tables, PTE, TLB и page faults.
 - [seL4 Virtual Memory API](https://docs.sel4.systems/projects/sel4/api-doc.html) — capability-oriented модель управления mappings и memory objects.
+
+
+## Heap allocators и динамическая память ядра
+- [Philipp Oppermann — Heap Allocation](https://os.phil-opp.com/heap-allocation/) и [Allocator Designs](https://os.phil-opp.com/allocator-designs/) — учебные материалы по GlobalAlloc, bump, linked-list и fixed-size block allocator; использовать для понимания инвариантов, не копировать без адаптации и тестирования.
+- [talc](https://github.com/SFBdragon/talc) — кандидат на общий `no_std` heap allocator; статус зависимости не утверждён, требуется аудит текущего upstream, API, target support, лицензии, unsafe и синхронизации.
+- [linked_list_allocator](https://github.com/rust-osdev/linked-list-allocator) — кандидат/учебная реализация общего heap allocator; оценить fragmentation, locking и поведение на профиле Синицы.
+- [rust-slabmalloc](https://github.com/gz/rust-slabmalloc) — исследовательский Slab reference; не считать production-ready до проверки зрелости, лицензии и кода.
+- [Rust GlobalAlloc](https://doc.rust-lang.org/core/alloc/trait.GlobalAlloc.html) — официальный контракт интеграции глобального allocator; не задаёт OS-level policy по страницам, SMP, OOM и security.
