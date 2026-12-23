@@ -148,3 +148,21 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 ## Ethereum ecosystem — exploratory reference only
 - [Ethereum GitHub organization](https://github.com/ethereum) — большая экосистема независимых репозиториев, а не единый компонент ОС. Рассматривать отдельные проекты только при наличии конкретной задачи (например, криптографические примитивы, форматы сериализации, P2P/networking или инструменты разработчика). Блокчейн, EVM, consensus clients и cryptocurrency wallet не входят в базовую архитектуру ядра или файловой системы Синицы; включение любого компонента требует отдельного обоснования, аудита лицензии, зависимостей, безопасности и стоимости сопровождения.
 
+## Результаты первичного аудита Ethereum ecosystem
+Область: публичные репозитории и официальные материалы, релевантные архитектуре/безопасности ОС. Это первичный отбор, а не построчный аудит всех репозиториев организации: каталог слишком велик и включает продукты, протоколы и приложения, не относящиеся к ОС.
+
+### Что может быть полезно как инженерный референс
+- [ethereum/EIPs](https://github.com/ethereum/EIPs) — процесс версионируемых спецификаций, review, статусов и автоматической проверки документации. Полезен как пример governance для собственных RFC/ADR и ABI спецификаций. Это не библиотека для включения в ОС; ERC уже выделены в отдельный репозиторий.
+- [ethereum/consensus-specs](https://github.com/ethereum/consensus-specs) — пример подробной спецификации протокола с разнесением по версиям/обновлениям и тестовыми материалами. Использовать как референс организации спецификаций и conformance tests, не переносить Ethereum consensus в ядро.
+- [ethereum/EthLib](https://github.com/ethereum/EthLib) — формально проверяемые Ethereum primitives на Lean. Интересен как пример машинно-проверяемых определений и proofs. Не является готовой Rust-криптобиблиотекой или runtime компонентом; перенос доказательств требует понимания assumptions, theorem scope и связки с исполняемым кодом.
+- [paradigmxyz/reth](https://github.com/paradigmxyz/reth) и [alloy-rs](https://github.com/alloy-rs) — внешние по отношению к организации ethereum проекты Rust. Reth — полноценный execution client, Alloy — библиотеки Ethereum/EVM-интеграции. Для Синицы могут быть полезны отдельные инженерные практики modularity, testing, serialization и P2P, но не как зависимости базовой ОС.
+- [RustCrypto](https://github.com/RustCrypto) — не репозиторий Ethereum, но более прямой кандидат для исследования криптографических алгоритмов в Rust. Любой crate всё равно требует аудита лицензии, no_std/target compatibility, unsafe, side-channel properties, maintenance, test vectors и независимой проверки; наличие в RustCrypto не означает автоматического одобрения для disk encryption.
+
+### Что не следует включать в базовую ОС
+- [ethereum/go-ethereum](https://github.com/ethereum/go-ethereum) — полноценный Ethereum execution client на Go, с узловыми службами и JSON-RPC gateway; это приложение/сервис, не системная библиотека.
+- [ethereum/consensus-specs](https://github.com/ethereum/consensus-specs) описывает blockchain consensus, а не планировщик процессов или consensus механизм ядра.
+- [ethereum/ethash](https://github.com/ethereum/ethash) относится к алгоритму Ethash/историческому Proof-of-Work и не является криптографическим примитивом общего назначения для защиты ОС.
+- EVM, blockchain state, wallets, staking, smart contracts, token standards и JSON-RPC не дают необходимой функции базовой ОС сами по себе. Они могут появиться только как отдельные приложения или developer tools с отдельным threat model.
+
+### Вывод для Синицы
+На текущем этапе ничего из Ethereum не добавляется в kernel, VFS, storage format, boot chain или mandatory dependencies. Заимствуем только проверяемые инженерные идеи: версионируемые спецификации, conformance tests, независимые реализации и явные протокольные границы. Для криптографии приоритетнее исследовать специализированные криптобиблиотеки и стандарты, а не целый blockchain client. Любая будущая интеграция должна иметь конкретный use case, измеримую пользу, license/dependency audit, no_std/target assessment и security review.
