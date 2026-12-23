@@ -116,3 +116,8 @@ CI status is not release authorization. No automatic production publication sole
 - cargo-vet: https://github.com/mozilla/cargo-vet
 - Rust unsafe_op_in_unsafe_fn: https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html
 - QEMU testing reference: https://os.phil-opp.com/testing/
+
+## 12. Threat-model alignment — DEC-031
+
+Build/release security is evaluated against [THREAT_MODEL.md](THREAT_MODEL.md). CI compromise, malicious dependencies, builder compromise, artifact substitution, missing/forged provenance and unauthorized signing are explicit threat scenarios. SBOM/provenance and reproducibility are evidence inputs, not proofs of source/compiler correctness. Release approval, artifact digest verification, offline TUF signing and recovery/rollback readiness remain separate mandatory controls.
+
