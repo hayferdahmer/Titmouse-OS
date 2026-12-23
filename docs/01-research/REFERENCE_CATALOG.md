@@ -120,3 +120,10 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [seL4 IPC tutorial](https://docs.sel4.systems/Tutorials/ipc.html) — точное описание синхронных Endpoint operations, Call/Reply, bounded message registers, передачи capabilities и условий fast path. Не путать synchronous endpoints с отдельными asynchronous Notification objects.
 - [seL4 FAQ: IPC and Notifications](https://docs.sel4.systems/projects/sel4/frequently-asked-questions.html) — семантика notifications как coalescing bitset/binary-semaphore-like signals и их применение для синхронизации shared buffers.
 - [Fuchsia Zircon fundamentals](https://fuchsia.dev/fuchsia-src/get-started/learn/intro/zircon) — обзор Channel, Event, Socket, Stream и FIFO; полезен для сравнения разных IPC transports, но не означает, что все эти типы объектов нужно переносить в kernel Синицы.
+
+## Syscall ABI и user-space API
+- [Redox relibc](https://github.com/redox-os/relibc) — Rust-реализация libc/POSIX слоя для Redox; изучать разделение libc, системных вызовов и user-space schemes. Это референс архитектуры, не готовая libc для Синицы.
+- [Rust standard library platform abstraction layer](https://github.com/rust-lang/rust/tree/master/library/std/src/sys) — официальный исходный код платформенных реализаций std. Ссылка пользователя на rustreference.org не является upstream-исходником Rust; для porting research использовать официальный rust-lang/rust.
+- [OSDev Wiki: SYSCALL](https://wiki.osdev.org/SYSCALL) — учебный обзор x86-64 SYSCALL/SYSRET; сверять детали с актуальными Intel SDM и AMD APM.
+- [Intel Software Developer Manuals](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) и [AMD64 Architecture Programmer's Manual](https://www.amd.com/en/search/documentation/hub.html) — нормативные источники по MSR, syscall entry/exit, canonical addresses, paging и исключениям.
+- [Xous Core](https://github.com/betrusted-io/xous-core) — исследовать минимальный syscall surface и типизированные сообщения как пример Rust microkernel; не переносить ABI без самостоятельного threat-model и проверки.
