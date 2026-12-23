@@ -258,3 +258,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Arti stream isolation](https://docs.rs/arti-client/latest/arti_client/) — использовать для проверки реальной семантики circuit isolation; разделение потоков снижает некоторые риски связывания, но не предотвращает timing correlation, browser fingerprinting, login correlation и другие side channels.
 
 Все источники — исследовательские референсы. Не выбраны обязательные crates, драйверы, протоколы, DNS resolver, VPN implementation или eBPF design.
+
+
+## Графика и UI security — DEC-022
+- [Redox Orbital](https://github.com/redox-os/orbital) — референс display server/window manager/compositor для Redox; изучать архитектуру и IPC, но не считать production security proof или обязательной зависимостью.
+- [Smithay](https://github.com/Smithay/smithay) и [документация](https://docs.rs/smithay/latest/smithay/) — Rust building blocks для Wayland compositor: surfaces, buffer handling, input focus, rendering backends. Это не готовая ОС-графика и не полный compositor; оценивать std/runtime/backend dependencies и совместимость с собственным ABI.
+- [Wayland protocol](https://wayland.freedesktop.org/) — референс модели клиентских поверхностей и compositor-mediated input; не переносить Linux/Unix fd и protocol ABI автоматически.
+- [Qubes GUI virtualization](https://doc.qubes-os.org/en/latest/developer/system/gui.html) и [secure copy/paste](https://www.qubes-os.org/doc/CopyPaste/) — референсы GUI domain separation, security markers и explicit cross-domain clipboard. Гарантии Qubes опираются на его Xen/GUI domain architecture и не переносятся автоматически.
+- [Fuchsia Flatland / Scenic](https://fuchsia.dev/fuchsia-src/concepts/ui/scenic) — референс композиции, сцен и управления графическими ресурсами; изучать актуальные API и lifecycle.
+- [tiny-skia](https://github.com/linebender/tiny-skia) — кандидат на CPU-only 2D rendering; upstream указывает, что text rendering не входит в основной набор возможностей, поэтому нужен отдельный текстовый/font stack. Не утверждён как зависимость.
+- [Slint](https://github.com/slint-ui/slint) — кандидатный UI toolkit для исследования; отдельно проверить runtime, target support, лицензирование, backend, dependencies и совместимость с ОС без готового стандартного userspace.
+
+Все ссылки — исследовательские референсы/кандидаты. Никакая библиотека, протокол, GPU API или crate не утверждены для production.
