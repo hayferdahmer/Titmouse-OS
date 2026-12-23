@@ -336,3 +336,19 @@ No AML crate, ACPI backend, thermal threshold, hibernation-key design or sleep-s
 - **INP-11:** hotplug, driver crash, device reset, event flood, disconnect/reconnect and multi-seat stress tests.
 
 No input crate, HID parser, USB trust UX, SAK key combination or timing-noise algorithm is approved yet.
+
+
+### APP — безопасность приложений (DEC-026)
+- **APP-01:** определить kernel capability object/handle model, rights attenuation, transfer and derivation semantics.
+- **APP-02:** threat-model and implement capability revocation for derived/duplicated handles, in-flight IPC and shared-memory mappings.
+- **APP-03:** define signed package metadata and declarative app manifest schema; separate publisher authenticity from runtime authorization and user consent.
+- **APP-04:** implement sandbox profile and least-privilege process launch; zero ambient filesystem/network/device/process authority.
+- **APP-05:** define trusted portals/powerbox for file, directory, network, device, microphone, camera, screen/window and clipboard grants.
+- **APP-06:** implement hierarchical enforceable quotas for memory, CPU, threads, processes, handles, IPC, storage, network and device resources.
+- **APP-07:** design OOM/resource exhaustion handling, reservations for critical services, accounting and backpressure.
+- **APP-08:** define disposable/ephemeral sandbox lifecycle, temporary storage, teardown and realistic data-remanence guarantees.
+- **APP-09:** confused-deputy audit of VFS, network broker, compositor, audio, input, device and update services; bind requests to caller authority.
+- **APP-10:** test cross-app isolation, capability transfer, revocation races, stale handles, IPC abuse, quota exhaustion and portal spoofing.
+- **APP-11:** document compatibility profile for legacy applications that need broader POSIX-like APIs without weakening native app defaults.
+
+CSpace/CNode layout, exact manifest format, signature policy details, quota defaults and revocation ABI remain open pending threat model and prototypes.
