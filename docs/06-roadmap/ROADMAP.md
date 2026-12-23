@@ -435,3 +435,16 @@ Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитект�
 THREAT_MODEL.md является нормативным cross-cutting baseline. Требования считаются выполненными только при наличии тестов/evidence; архитектурное описание само по себе не доказывает реализацию.
 
 Итоговый документарный cross-review после завершения 30/30: [ARCHITECTURE_CONSISTENCY_AUDIT.md](../00-project/ARCHITECTURE_CONSISTENCY_AUDIT.md).
+
+## Этап 2A — давление памяти и OOM recovery (DEC-032)
+Спецификация: [MEMORY_PRESSURE_AND_OOM.md](../02-architecture/MEMORY_PRESSURE_AND_OOM.md).
+- [ ] Реализовать memory pressure state machine LOW/MEDIUM/HIGH/CRITICAL с hysteresis и recovery watermark.
+- [ ] Реализовать domain-aware accounting: private/shared/IPC/pinned/DMA memory и quota attribution.
+- [ ] Определить резервы и классы Kernel Critical, System Essential, System Important; проверить bounded failure/recovery paths.
+- [ ] Реализовать candidate filtering и dynamic OOM score с защитой от dirty-state spoofing и quota-attribution ошибок.
+- [ ] Определить trusted dirty-state contract через Session Manager/Document Portal.
+- [ ] Реализовать bounded Trim/EmergencySave/TerminateRequest API, preallocated save buffers и запрет неконтролируемого роста memory commitments во время save.
+- [ ] Реализовать zero-allocation OOM-Reaper critical path и bounded metadata pools.
+- [ ] Реализовать forced teardown: scheduler rendezvous, IPC cancellation, capability revocation, mapping/TLB teardown, device quiescence и DMA/IOMMU safety.
+- [ ] Добавить fault injection: зависший процесс, allocation runaway, quota abuse, dirty-state spoofing, reaper under heap exhaustion, delayed IPI, DMA non-quiescence и storage failure.
+- [ ] Подобрать пороги, quotas и deadlines только по воспроизводимым workload benchmarks; не фиксировать универсальные 100–300 мс без измерений.
