@@ -204,3 +204,7 @@ Broker-owned stable endpoint с заменяемым server-side accept capabili
 - Никакой канал логирования не имеет права обходить Network Broker/DEC-021 или Zero-Telemetry policy; экспорт возможен только по явному действию пользователя.
 - Timestamping использует monotonic clock + boot identity/sequence; wall clock — отдельное поле с уровнем доверия.
 - Подробная модель, tamper evidence, retention, privacy, quotas и failure policy описаны в OBSERVABILITY_AND_AUDIT.md.
+
+
+## Пакетная система и установка приложений — DEC-029
+Package Manager — user-space service без произвольного storage/network/kernel доступа. Базовая ОС обновляется как signed OS manifest + TUF + A/B transaction (DEC-019/020); приложения — отдельными подписанными пакетами. Resolver получает targets через Network Broker и наследует Tor-only fail-closed policy DEC-021. До extraction/activation выполняются metadata/signature/hash/size verification, manifest validation, dependency resolution и safe staging. Manifest только заявляет requested capabilities; effective grants рассчитываются по DEC-026, а permission escalation требует user consent. Package code/content views immutable/read-only; writable app state отделён. GC учитывает active packages, running mounts, rollback generations, in-flight operations и recovery pins. Uninstall отзывает capabilities и отдельно применяет user-data retention policy. Алгоритмы, format, solver и storage backend не выбраны.
