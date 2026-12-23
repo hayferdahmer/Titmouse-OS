@@ -134,3 +134,13 @@ Shared-memory ring buffers допустимы только с проверяем
 Защита UI: trusted compositor draws domain markers/decorations; приложения не могут подделать системную рамку поверх неё. Цвет — лишь визуальная подсказка, а не криптографическое доказательство. Критические диалоги/ввод секретов требуют trusted UI path. Clipboard между доменами требует явного пользовательского действия и системного посредника. Screen capture/recording deny-by-default; выдавать ограниченные, отзывные capabilities на конкретную поверхность/цель/срок после системного согласия.
 
 Compositor — сложная и чувствительная user-space служба, поэтому нужны минимальные полномочия, bounded IPC, проверка клиентских метаданных/буферов, fault supervision и безопасный режим при сбое. Нельзя обещать, что user-space или Rust автоматически исключают уязвимости. Подробности и критерии — [GRAPHICS_ARCHITECTURE.md](GRAPHICS_ARCHITECTURE.md).
+
+
+## Аудиоподсистема — DEC-023
+Аудио реализуется модульными user-space службами: device driver/backend, audio server/mixer и permission policy/UI integration. Ядро предоставляет только базовые механизмы изоляции, IPC/capabilities, ограниченный MMIO/IRQ/DMA/IOMMU и device lifecycle; аудиоформаты, микширование, DSP и USB Audio descriptors остаются вне ядра.
+
+Микрофон и другие capture endpoints — deny-by-default. Захват требует явного системного согласия и ограниченной, временной, отзывной capability; системный UI показывает непрерывный индикатор активного захвата. Приложения не получают прямого доступа к устройству или глобальному capture stream. Отзыв должен остановить поток и отозвать соответствующие handles/buffers.
+
+Для realtime PCM допускаются заранее выделенные shared-memory ring buffers с bounded IPC для control plane. Lock-free не является обязательной догмой: выбрать SPSC/MPSC и синхронизацию по topology, доказать корректность memory ordering и ownership. Realtime path не блокируется, не аллоцирует память и не выполняет медленный I/O. Форматы, sample rates, clock/timestamp recovery, latency, underrun/overrun, cache coherency и DMA lifecycle входят в контракт. Privacy profile может ограничивать доступные форматы/микрофон и нормализовать некоторые API-visible параметры, но не обещает устранить fingerprinting.
+
+Начальный прототип — software mixer и виртуальный audio backend в QEMU; VirtIO-Sound, Intel HDA и USB Audio — кандидаты для последующих этапов. Подробности: [AUDIO_ARCHITECTURE.md](AUDIO_ARCHITECTURE.md).
