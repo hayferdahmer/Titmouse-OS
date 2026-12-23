@@ -1,0 +1,118 @@
+# Сборка, тестирование и выпуск
+
+Статус: архитектурное решение DEC-030; конкретный toolchain и CI platform открыты. Вопрос 29/30.
+
+## 1. Цель и модель доверия
+
+Выбрана многоуровневая модель C с постепенным внедрением reproducible/hermetic builds из D.
+
+Нужно разделять:
+- **Build success:** заданные исходники и build inputs успешно собраны.
+- **Test evidence:** определённые тесты прошли в описанной среде.
+- **Provenance:** артефакт с конкретным digest произведён определённым builder-ом из задокументированных source/build inputs.
+- **Reproducibility:** независимые сборки из эквивалентных inputs дают ожидаемо идентичные outputs.
+- **Release authorization:** уполномоченные лица/процедуры одобрили артефакт и его публикацию в доверенной update chain.
+
+Ни одно свойство само по себе не доказывает, что исходный код безопасен, compiler/toolchain не скомпрометирован или в системе нет backdoor.
+
+## 2. Trust boundaries and key separation
+
+PR CI и обычные build workers:
+- не имеют доступа к offline TUF Root private keys;
+- не могут подписывать/заменять Root metadata;
+- не получают полномочий менять TUF trust policy;
+- не должны иметь постоянные release credentials;
+- получают минимальные permissions, краткоживущие credentials и изолированные build environments.
+
+Release process:
+1. принимает артефакт только по проверенному digest;
+2. проверяет source revision, CI status, provenance, SBOM и required test evidence;
+3. требует отдельного release approval;
+4. выполняет signing ceremony вне обычных PR jobs; Root keys остаются offline и threshold-controlled по DEC-020;
+5. публикует targets и metadata через TUF после согласованной проверки.
+
+Provenance signing identity, которую предоставляет hardened build platform, не является TUF release/root signing key. Build provenance не заменяет TUF и наоборот.
+
+## 3. Build orchestration and toolchain
+
+Единая команда/оркестратор сборки желательна, чтобы одинаково запускать локальные и CI workflows. cargo xtask — подходящий кандидат для Rust workspace tasks (build, test, image, qemu, lint, docs), но не обязательный стандарт и не security boundary. Он должен вызывать явно определённые шаги и не скрывать host dependencies.
+
+Нужно документировать host OS/tool dependencies, target triples/custom Rust targets, compiler/linker/assembler/bootloader/image tools, feature flags, environment variables, build scripts, build graph, generated artifacts and hashes, plus QEMU version/machine/firmware/device configuration.
+
+Rust toolchain фиксируется конкретной версией и компонентами. Название nightly без pinned date недостаточно. Stable Rust предпочтителен, если поддерживает необходимые функции; nightly разрешён для обоснованных kernel/custom-target features с зафиксированной версией и review. Toolchain updates — отдельное изменение с полным test run.
+
+Lockfiles фиксируются для применимых Cargo workspaces и build tools. Вендоринг — не автоматическое требование: использовать его, когда это повышает availability/auditability и есть процесс обновления vendor tree; он не доказывает безопасность зависимостей.
+
+## 4. CI stages
+
+### PR gates
+Formatting/lint, compilation всех затронутых targets, unit tests, manifest/docs/schema validation, dependency license/source/advisory checks, secret scanning and diff review for unsafe code/privileged build scripts. CI не должен автоматически переписывать файлы/создавать formatter commits в защищённых ветках. Ошибка quality gate блокирует merge.
+
+### Integration tests
+Headless QEMU boot, serial output assertions and panic detection, deterministic timeout and success/failure exit code, boot protocol/early memory tests once implemented, then IPC, capabilities, scheduler, storage, crypto, network, driver and recovery tests as implementations appear.
+
+isa-debug-exit — один из возможных каналов возврата статуса из QEMU, а не единственный источник истины. CI различает guest test result, emulator crash, timeout and boot failure. Test matrix documents exact coverage. Unimplemented subsystems are marked NOT IMPLEMENTED/NOT TESTED, never PASS.
+
+### Release candidate
+Pinned toolchain and dependency graph, full required QEMU/integration matrix, SBOM for components and assembled image, build provenance tied to exact artifact digest, artifact hashes and manifest validation, isolated/restricted builder, reproducibility check according to current maturity gate.
+
+### Release authorization and publication
+Independent review of candidate and evidence, artifact digest re-verification after transfer/promotion, explicit release approval, offline/isolated signing ceremony according to DEC-020, TUF metadata generation/validation and publication, post-publication verification and recovery/rollback readiness.
+
+## 5. Reproducible and hermetic builds
+
+Start by reducing uncontrolled inputs: pin compiler/linker/assembler/host tools/dependencies; use controlled build environment/container or Nix-like declarative environment after evaluation; avoid network access during compile where feasible; normalize file ordering, archive metadata, permissions, paths and timestamps; eliminate hostnames/usernames/random build IDs/ambient environment from outputs unless explicitly controlled; record all build inputs and generated sources.
+
+SOURCE_DATE_EPOCH must be a deterministic timestamp derived from source revision or packaging inputs. It is not universally correct to set it to 0. Path remapping and archive normalization are useful but must be verified per tool.
+
+Later stage: independent builders on separately administered environments rebuild the same release from the same declared inputs and compare artifact digests. Builder independence must include environment/toolchain/cache separation; two jobs using the same compromised image do not provide meaningful independent evidence.
+
+Define reproducibility scope explicitly: kernel ELF, user-space binaries, boot artifacts, package blobs, filesystem image and final release image may have different reproducibility constraints. Signing timestamps/signatures can intentionally make outer release envelopes differ; compare unsigned payloads or normalized reproducible artifacts, then bind signatures to exact digests.
+
+Reproducibility detects some build-process divergence and increases confidence in correspondence between inputs and outputs. It does not prove source correctness, compiler correctness, absence of malicious source, or absence of hardware/firmware compromise.
+
+## 6. Dependency and Rust safety policy
+
+Evaluate complementary tools: cargo-deny for licenses/sources/advisories/duplicate policy; cargo-audit for RustSec advisory scanning; cargo-vet for recorded supply-chain audits and dependency trust review; SBOM tooling for inventory and artifact binding.
+
+Policy defines allowed licenses/sources, exception owner/expiry, advisory severity handling, unmaintained crate handling, transitive dependency review and update cadence. No blanket whitelist of only selected organizations: provenance/ownership is useful evidence but does not replace code/license/maintenance/unsafe review.
+
+unsafe is expected in kernel/HAL/FFI and may be required in selected user-space boundaries. Minimize and isolate unsafe blocks; document safety invariants and caller obligations; prefer safe wrappers with narrow interfaces; enable unsafe_op_in_unsafe_fn lint at deny level where feasible; review changes that add/expand unsafe blocks; add targeted tests, Miri where applicable, fuzzing and static analysis where compatible.
+
+Unsafe block count or cargo-geiger output is inventory/trend evidence only. A low count does not prove safety; a high count is not by itself a failure. Do not prohibit all unsafe in kernel.
+
+## 7. SBOM and provenance
+
+Generate SBOM for individual components and assembled system image, bound to exact artifact digest. Include dependency names/versions, source identifiers, licenses and available build configuration/feature information. Select SPDX or CycloneDX only after evaluating ecosystem support and required detail.
+
+Provenance describes source revision, build definition, builder identity, toolchain, dependencies/inputs and output digest. Verify it independently. Assess SLSA Build requirements and adopt a realistic level as platform controls become available. SLSA Level 3 is a target to substantiate through hardened builder isolation and provenance controls, not a label declared by configuration.
+
+SBOM tells what is believed to be included; it does not prove components are safe or that the SBOM is complete unless bound to trustworthy build evidence.
+
+## 8. QEMU test strategy
+
+Use headless QEMU where possible for deterministic automated integration. Test harness may use serial output and isa-debug-exit, but must handle boot failure before test harness, guest panic, QEMU process crash, timeout/hang, unexpected reset, partial test output and success exit without expected completion marker.
+
+Coverage grows by milestones. Initially test boot handoff, serial diagnostics, allocator invariants and panic/fault paths when those features exist. Later add IPC, capability revocation, storage integrity, cryptographic vectors, network policy and driver isolation. Hardware-specific properties require separate hardware test matrix; QEMU does not emulate all DMA/IOMMU/firmware behavior.
+
+## 9. Release gates and failure policy
+
+No trusted release if any required gate fails, provenance is missing/invalid, SBOM is not bound to artifact, digest changes after approval, signing authority is unavailable, TUF metadata fails, or rollback/recovery constraints are unmet. Emergency release exception must be explicit, scoped, signed/audited and never silently bypass Root trust or integrity verification.
+
+CI status is not release authorization. No automatic production publication solely because a branch merged or a workflow succeeded.
+
+## 10. Open decisions
+
+Не выбраны: CI provider, build container/Nix, exact Rust toolchain/date, custom target configuration, cargo xtask adoption, SBOM format, provenance format, SLSA target level, independent builder operators, signing hardware/ceremony, reproducibility scope, unsafe inventory tooling and release approval quorum. Эти решения требуют implementation-specific threat model and prototype.
+
+## 11. References
+
+- cargo-xtask pattern: https://github.com/matklad/cargo-xtask
+- Reproducible Builds: https://reproducible-builds.org/docs/
+- SOURCE_DATE_EPOCH: https://reproducible-builds.org/specs/source-date-epoch/
+- SLSA build requirements: https://slsa.dev/spec/v1.2/build-requirements
+- RustSec: https://rustsec.org/
+- cargo-deny: https://github.com/EmbarkStudios/cargo-deny
+- cargo-vet: https://github.com/mozilla/cargo-vet
+- Rust unsafe_op_in_unsafe_fn: https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html
+- QEMU testing reference: https://os.phil-opp.com/testing/
