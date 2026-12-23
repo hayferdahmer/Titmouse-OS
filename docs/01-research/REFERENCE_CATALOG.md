@@ -306,3 +306,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [kbvm](https://docs.rs/kbvm/latest/kbvm/) — XKB-compatible keyboard state machine candidate/reference; license, feature and integration audit required.
 
 Ни один crate/driver/protocol extension не утверждён как обязательная зависимость. Проверять актуальную версию, upstream, license, no_std/alloc, unsafe, parser limits, fuzzing и совместимость с собственным ABI.
+
+
+## Безопасность приложений — DEC-026
+- [Fuchsia Component Framework — Capabilities](https://fuchsia.dev/fuchsia-src/concepts/components/v2/capabilities) — capability routing and declarative component requirements; reference, not a dependency or drop-in design.
+- [Fuchsia — Introduction to components](https://fuchsia.dev/fuchsia-src/concepts/components/v2/introduction) — least-privilege component launch and component manager roles.
+- [seL4 API documentation](https://docs.sel4.systems/projects/sel4/api-doc.html) — CSpace/CNode and capability operations reference; verify exact revocation semantics and kernel version before deriving requirements.
+- [Capsicum: practical capabilities for UNIX](https://www.usenix.org/legacy/event/sec10/tech/full_papers/Watson.pdf) and [FreeBSD Capsicum](https://man.freebsd.org/cgi/man.cgi?query=capsicum) — capability-mode design, rights-limited descriptors and compatibility lessons.
+- [Flatpak sandbox permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html) — application sandbox defaults and portal-mediated access.
+- [XDG FileChooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) and [Documents portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Documents.html) — selected-file access, persistence and revocable document permissions.
+- [Xous OS](https://github.com/betrusted-io/xous-core) — Rust microkernel/service identifier and IPC design reference; SID/CID is not automatically equivalent to a full object-capability security model.
+
+References are architectural study material only. No kernel ABI, Rust crate, manifest schema or third-party sandbox runtime is approved by DEC-026.
