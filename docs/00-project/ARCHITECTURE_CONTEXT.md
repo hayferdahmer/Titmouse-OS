@@ -438,3 +438,15 @@ Supervisor lifecycle включает ordered startup/shutdown, suspend/resume c
 **Runtime и удаление:** package files доступны приложению read-only; изменяемое состояние хранится отдельно в per-app data namespace. Удаление отзывает capabilities/derived handles, останавливает процессы и освобождает mounts после quiescence. Пользователь отдельно выбирает судьбу данных. Физическое стирание NAND на SSD/flash не обещается; zeroize не гарантирует удаление старых страниц.
 
 Не утверждены формат пакета/манифеста, хэш и подпись, конкретный Rust crate, runtime ABI, dependency solver, repository layout, signing roles, permission-diff UX, blob filesystem, garbage collector и Tor circuit isolation. См. PACKAGE_SYSTEM.md.
+
+
+### DEC-030 — многоуровневая сборка, проверка и выпуск (вопрос 29/30)
+Выбрана **модель C** с поэтапным внедрением reproducible и hermetic builds из D. CI выполняет автоматические проверки, сборку, тесты, SBOM и provenance, но успешный CI не является самостоятельным разрешением на выпуск доверенной ОС. Release approval, TUF signing и публикация разделены с обычными PR jobs.
+
+**Разделение доверия:** PR CI не имеет доступа к offline TUF Root/Targets signing keys и не может менять root metadata. Build workers получают только необходимые read-only inputs и краткоживущие ограниченные credentials; release artifact promotion выполняется после независимого approval и проверки digest/provenance. Root keys остаются offline и threshold-controlled согласно DEC-020. Provenance signing identity может быть предоставлена hardened build platform, но это не release signing key.
+
+**Стадии:** (1) PR gates: format/lint, compilation, unit tests, dependency/license/advisory checks, unsafe review signals; (2) integration: QEMU boot/headless tests, serial/debug-exit result, fault injection по мере реализации; (3) release candidate: pinned toolchain, locked dependencies, SBOM, build provenance, artifact hashes, isolated build; (4) independent review/approval; (5) reproducibility comparison на независимых builder environments как постепенно вводимый release gate; (6) offline/isolated signing ceremony и публикация через TUF.
+
+cargo xtask — возможный единый Rust task orchestrator, не обязательный стандарт и не security boundary. Exact Rust toolchain, target specs, build container/Nix, CI provider, SLSA level, SBOM/provenance format and reproducibility scope остаются открытыми. SOURCE_DATE_EPOCH должен быть детерминированным относительно source/release inputs, а не безусловно равным нулю. Reproducible builds повышают проверяемость соответствия build inputs/output, но не доказывают отсутствие backdoors или корректность source/compiler.
+
+unsafe допускается там, где необходим низкоуровневой архитектуре; политика — минимизация, локализация, документированные safety invariants, review, tests и lint unsafe_op_in_unsafe_fn, а не безусловный запрет или голый счётчик. QEMU coverage растёт вместе с реализованными подсистемами; отсутствующие функции нельзя маркировать как протестированные.
