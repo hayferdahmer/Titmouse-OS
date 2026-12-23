@@ -38,6 +38,13 @@
 - [ ] Оценить KPTI по CPU baseline и threat model отдельным решением.
 - [ ] Спроектировать IPC и capabilities.
 - [ ] Отложить специализированный DMA/contiguous allocator до появления требований первого драйвера.
+
+- [ ] Спроектировать временный bump allocator ранней загрузки и безопасную передачу учёта памяти.
+- [ ] Выбрать общий `no_std` heap allocator после upstream/license/unsafe/SMP audit; скрыть его за внутренним контрактом.
+- [ ] Определить OOM, alignment, locking, reentrancy и допустимые execution contexts.
+- [ ] Реализовать и протестировать zero-on-allocation, invalid-free/double-free detection и интеграцию с VM.
+- [ ] Профилировать реальные размеры/частоты объектов; добавлять Slab size classes только при подтверждённой пользе.
+- [ ] Проверить крупные выделения через VM/FrameAllocator и согласовать их с DMA-контрактом.
 - [ ] Добавить boundary tests, fuzzing и fault injection.
 - [ ] Добиться воспроизводимой загрузки в QEMU.
 
