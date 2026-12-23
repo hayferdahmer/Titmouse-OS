@@ -320,3 +320,19 @@ Production-ready только после успешных tamper/corruption/fuzz
 - **PWR-11:** QEMU tests for static ACPI tables, soft shutdown, reset, power button and failure injection; real hardware matrix later.
 
 No AML crate, ACPI backend, thermal threshold, hibernation-key design or sleep-state support is approved yet.
+
+
+### INP — модульная подсистема ввода (DEC-025)
+- **INP-01:** определить canonical input event model, device identity, seat model, timestamps, ordering and rate limits.
+- **INP-02:** реализовать QEMU VirtIO Input backend (предпочтительно для детерминированного прототипа) и/или ограниченный PS/2 fallback; проверить keyboard, pointer, tablet events.
+- **INP-03:** разработать изолированные user-space transport/device drivers и минимальный kernel capability interface для IRQ/DMA/MMIO/I/O ports.
+- **INP-04:** реализовать HID descriptor/report parser с bounds checks, fuzzing, malformed-report and resource-exhaustion tests.
+- **INP-05:** определить USB HID device authorization, default-deny enrollment, trusted approval path, reconnect and identity-change policy.
+- **INP-06:** интегрировать Input Service с compositor-owned focus routing; проверить отсутствие событий у unfocused/background clients.
+- **INP-07:** Secure Attention Key, trusted system UI/input path, lock-screen/password prompt isolation and anti-spoofing tests.
+- **INP-08:** deny synthetic input by default; implement scoped/revocable capabilities for accessibility, automation and remote-control.
+- **INP-09:** keyboard layouts, compose/input methods, pointer acceleration, touchpad gestures and accessibility features.
+- **INP-10:** privacy review for event timestamps, raw-device access and behavioral fingerprinting; no global timing jitter by default.
+- **INP-11:** hotplug, driver crash, device reset, event flood, disconnect/reconnect and multi-seat stress tests.
+
+No input crate, HID parser, USB trust UX, SAK key combination or timing-noise algorithm is approved yet.
