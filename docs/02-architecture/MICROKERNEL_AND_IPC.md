@@ -176,3 +176,17 @@ Manifest декларирует запросы, но не выдаёт прав�
 Capability revocation требует определённой семантики для descendants/duplicated handles, in-flight IPC, mappings и DMA; не обещать мгновенную отмену уже начатой операции. Derivation tree/CSpace — кандидат архитектуры, не выбранный ABI. Resource quotas должны реально enforce-иться: memory, threads, CPU, handles, IPC queues, process count, storage, network and device resources. Disposable profile — отдельная ephemeral среда; завершение процесса не доказывает физическое стирание всех копий данных. Все системные brokers защищаются от confused deputy: авторизация по authority caller, не по ambient rights сервиса.
 
 Подробности: [APPLICATION_SECURITY.md](APPLICATION_SECURITY.md).
+
+
+## Запуск и супервизия служб — DEC-027
+Жизненный цикл user-space служб строится по модульной модели: минимальный root Supervisor управляет критическим bootstrap/lifecycle и делегирует ограниченные полномочия профильным Domain Supervisors. Менеджеры доменов отвечают за собственные группы служб, зависимости, readiness/health, restart budgets и recovery. На раннем прототипе допустимо объединять логические роли в небольшое число процессов; authority boundaries и IPC contracts остаются раздельными.
+
+Root Supervisor получает ограниченный bootstrap capability set, а не безусловный доступ ко всей физической памяти, IRQ, MMIO и boot modules. Ядро/boot broker сохраняет контроль над ресурсами и выдаёт их по least privilege согласно DEC-026. PID 1 — лишь возможная convention. Имя службы, PID и endpoint name не заменяют capability.
+
+Критические службы запускаются по явному dependency DAG и проходят readiness/health checks; некритические могут стартовать по требованию через broker-owned activation endpoint. Activation проверяет caller authority, quotas и service policy, защищается от request floods и не меняет boot-critical ordering. Service manifests описывают provenance, requested/granted capabilities, dependencies, startup/restart/shutdown policy и resource limits; manifest request не является самостоятельным разрешением.
+
+Restart policy использует ограниченные бюджеты/окна, backoff, jitter и circuit breaker. Универсальный порог падений не фиксируется. После отказа сначала прекращаются новые операции и разбираются in-flight IPC; затем отзываются capabilities/descendants, handles, mappings, IRQ/MMIO bindings и DMA access. DMA должно быть quiesced/stopped до повторной выдачи ресурса. Device reset зависит от hardware semantics. Страницы очищаются по DEC-006 до передачи новому владельцу, но crash не означает мгновенную физическую zeroization всех копий.
+
+Broker-owned stable endpoint с заменяемым server-side accept capability возможен, однако прозрачное сохранение соединений не гарантируется автоматически. Требуются generation/epoch, определённая очередь, backpressure, политика in-flight requests, cancellation, дедупликация и идемпотентность. Начальная версия может использовать безопасный disconnect/reconnect; автоматический handoff откладывается до тестируемого протокола.
+
+Сбой обычной службы ведёт к локальной изоляции/degraded mode, а не к kernel panic. Сбой root Supervisor требует отдельного watchdog/recovery policy; если безопасное управление критическими ресурсами восстановить нельзя, ОС переходит в Recovery или контролируемо останавливается. Подробности: [SERVICE_SUPERVISION.md](SERVICE_SUPERVISION.md).
