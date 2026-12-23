@@ -145,3 +145,14 @@
 - приложения используют библиотечные wrappers; изменение внутренних syscall numbers не ломает публичный user-space API без versioning policy;
 - POSIX/Rust std compatibility заявляется только по реально реализованным и протестированным возможностям;
 - тесты включают fuzzing syscall arguments, pointer faults, concurrent teardown, malicious handles и ABI compatibility.
+
+
+## Драйверы устройств (DEC-013)
+- **DRV-01 — инвентаризация устройств и ресурсов:** определить PCI/PCIe discovery, BAR ownership, interrupt routing, I/O ports, ACPI-described devices и политику доверия к firmware data.
+- **DRV-02 — kernel device primitives:** capability-scoped MMIO mapping, IRQ objects/notifications, безопасный ack/mask protocol, device resource lifecycle и revocation.
+- **DRV-03 — DMA/IOMMU:** модель DMA buffers, pin/unpin и ownership transitions; IOMMU domains и fault reporting; fail-closed политика для устройств, которые нельзя изолировать.
+- **DRV-04 — user-space driver runtime:** запуск, sandbox, IPC contracts, quotas, watchdog, crash handling, restart и device reset/recovery.
+- **DRV-05 — виртуальные устройства QEMU:** прототипировать VirtIO block/net/input (и другие по необходимости) в user-space; проверить корректность очередей, interrupts и DMA abstractions.
+- **DRV-06 — физическое оборудование:** поэтапно добавлять USB/xHCI, NVMe, сетевые адаптеры и GPU после тестов, аудита драйвера и конкретной аппаратной матрицы.
+
+Критерии приёмки: драйвер не может отображать чужие BAR/физические диапазоны; IRQ нельзя присвоить без capability и корректного ack lifecycle; DMA не выходит за разрешённые буферы при включённой IOMMU; без аппаратной DMA-изоляции действует безопасное ограничение функций; авария службы не оставляет активных DMA/IRQ/mappings; повторный запуск не создаёт дублирующих владельцев; IPC имеет лимиты и проверку ownership; тестируются malformed descriptors, fuzzing, timeout, device removal, reset failure и гонки завершения процесса.
