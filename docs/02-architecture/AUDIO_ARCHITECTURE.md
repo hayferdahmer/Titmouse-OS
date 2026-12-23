@@ -97,3 +97,6 @@ Privacy profile (в частности, для Tor-oriented browser context) м�
 ## 9. Кандидаты
 
 PipeWire, Fuchsia Audio, Qubes audio isolation, VirtIO-Sound, rtrb и ringbuf — только исследовательские референсы. См. [REFERENCE_CATALOG.md](../01-research/REFERENCE_CATALOG.md), раздел «Аудио, realtime streaming и приватность микрофона — DEC-023». Ни один crate или backend не выбран в качестве обязательной зависимости.
+
+## Общая модель угроз — DEC-031
+Требования этой подсистемы применяются совместно с [THREAT_MODEL.md](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks подтверждаются тестами/evidence. Специализированные контракты этого документа определяют детали аудио/питания.
