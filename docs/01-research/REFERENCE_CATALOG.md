@@ -61,3 +61,12 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 
 ## Обновление каталога
 Для каждого источника фиксировать назначение, применимые/неприменимые идеи, upstream, дату/commit проверки, лицензию, зависимости, риски, место в архитектуре и решение: изучать / прототипировать / принять / отклонить.
+
+
+## Загрузка и boot protocol
+- [Limine Boot Protocol — официальная спецификация](https://github.com/limine-bootloader/limine-protocol/blob/trunk/PROTOCOL.md) и [официальные определения структур](https://github.com/limine-bootloader/limine-protocol/blob/trunk/include/limine.h) — основной источник для boot handoff, memory map, HHDM, framebuffer, paging mode, SMP, ACPI RSDP и modules. В проекте закреплять конкретный commit/tag, не использовать плавающий trunk как воспроизводимую зависимость.
+- [Limine](https://limine-bootloader.org/) — выбранный загрузчик для начальной x86-64 платформы (DEC-005). Возможности протокола запрашиваются и проверяются; нельзя предполагать, что любой response доступен во всех версиях/конфигурациях.
+- [limine-rust-template](https://github.com/Andrej123456789/limine-rust-template) — сторонний небольшой Rust template для знакомства со структурой проекта и сборкой. Не официальный upstream; проверить актуальность, зависимости, лицензию и соответствие текущему протоколу перед заимствованием.
+- [limine-rs](https://github.com/jasondyoungberg/limine-rs) — сторонний Rust crate для структур/ответов Limine. Не тот же репозиторий, что официальный limine-protocol, и не следует считать официальным binding. Сверять версии структур с официальной спецификацией, оценивать unsafe boundaries, поддержку no_std и лицензию.
+- [Arch Linux Wiki: Limine](https://wiki.archlinux.org/title/Limine) — практическая справка по использованию загрузчика; не полная спецификация ABI/состояния CPU. Для точных требований при handoff использовать официальный PROTOCOL.md.
+- [OSDev Wiki: Limine Bare Bones](https://wiki.osdev.org/Limine_Bare_Bones) — учебный пример загрузочного образа и запуска; проверять команды/версии по актуальному upstream.
