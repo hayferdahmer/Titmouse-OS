@@ -304,3 +304,19 @@ Production-ready только после успешных tamper/corruption/fuzz
 - **AUD-10:** тесты fuzzing descriptors/format negotiation, race/overrun/underrun, clock drift, latency, crash/recovery, permission bypass и data remanence.
 
 Конкретные crates, sample format, DSP stack и hardware driver не утверждены.
+
+
+### PWR — модульное управление питанием (DEC-024)
+- **PWR-01:** определить platform/power service interfaces, capability model и device power lifecycle.
+- **PWR-02:** валидировать ACPI RSDP/XSDT/RSDT и статические таблицы с проверкой длины, checksum, alignment, address ranges и overflow; MADT/FADT parser покрыть fuzzing.
+- **PWR-03:** реализовать минимальный ранний MADT/topology path и тесты APIC/interrupt setup; не требовать AML interpreter в ранней загрузке.
+- **PWR-04:** исследовать и интегрировать AML interpreter только в изолированном user-space сервисе с ограниченными I/O/MMIO/EC capabilities, time/memory limits и crash supervision.
+- **PWR-05:** определить scheduler-integrated idle path и platform C-state policy; проверить interrupt/wakeup races.
+- **PWR-06:** CPU performance controls (P-states/CPPC or platform equivalent) через отдельный сервис и capability-gated backend; не фиксировать Intel-only API.
+- **PWR-07:** thermal monitoring, hardware trip/throttling interaction, critical shutdown path и sensor fault handling.
+- **PWR-08:** battery/AC adapter/charging telemetry, lid/power button and hotplug event services.
+- **PWR-09:** suspend/resume state machine, driver quiesce, DMA stop, IRQ/timer coordination, CPU restore, device ordering and failure recovery.
+- **PWR-10:** define supported sleep modes per platform (S3/S4/S0ix), secure hibernation image/key lifecycle and paranoid sleep policy.
+- **PWR-11:** QEMU tests for static ACPI tables, soft shutdown, reset, power button and failure injection; real hardware matrix later.
+
+No AML crate, ACPI backend, thermal threshold, hibernation-key design or sleep-state support is approved yet.
