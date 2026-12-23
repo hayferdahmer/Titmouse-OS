@@ -384,3 +384,18 @@ Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитект�
 - **OBS-10 — metrics and tracing:** вводить sampling, quotas, cardinality limits и privacy review; не собирать payload/content по умолчанию.
 - **OBS-11 — failure semantics:** определить поведение при audit service/log manager crash, переполнении, потере критического события, отказе диска и недостоверных часах; logging не должен становиться бесконечной блокировкой системы.
 - **OBS-12 — verification:** fuzz event parsers, тестировать spoofed source, malformed fields, log injection, flood, queue exhaustion, truncation/reorder/replay, power loss, disk full, key rotation, checkpoint recovery и отсутствие сетевой отправки без consent.
+
+
+### Пакетная система — DEC-029
+- **PKG-01 — threat model:** supply-chain, malicious archive, dependency confusion, rollback, compromised maintainer и local privilege escalation.
+- **PKG-02 — base/app separation:** определить base OS components и границу signed OS image/A-B update и app packages.
+- **PKG-03 — manifest:** identity/version, entry points, runtime ABI, dependencies, content references, resource limits и requested capabilities.
+- **PKG-04 — trust:** связать TUF roles/metadata, package provenance, target hashes/lengths, revocation и security version.
+- **PKG-05 — verifier/staging:** bounded parser, safe extraction, path normalization, link policy, decompression limits, atomic publication.
+- **PKG-06 — immutable content store:** content-addressed objects, digest verification, read-only views, deduplication и reference accounting.
+- **PKG-07 — permission diff:** сравнивать effective grants; расширение прав требует user consent; denial preserves current version.
+- **PKG-08 — dependencies/runtime:** выбрать trusted shared runtimes vs app-bundled dependencies, ABI compatibility and conflict resolution.
+- **PKG-09 — Tor-only access:** Network Broker, no direct egress/DNS leak/fallback; TUF verification independent of transport.
+- **PKG-10 — lifecycle:** install/update/rollback/uninstall, process stop, capability revocation, mount lifecycle and user data policy.
+- **PKG-11 — GC/quotas:** retain active/rollback/running/recovery references; prevent disk exhaustion.
+- **PKG-12 — verification:** fuzz parsers; test malicious archives, signature failures, rollback, permission escalation, crash/power loss, GC races, disk full and Tor failure.
