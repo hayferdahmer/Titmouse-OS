@@ -293,3 +293,16 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [ACPI sleep states definitions](https://uefi.org/specs/ACPI/6.6/02_Definition_of_Terms.html) — различия S3/S4/S5. Не считать, что все платформы поддерживают S3; учитывать modern S0 low-power idle/S0ix и firmware configuration.
 
 Репозитории Redox drivers/acpid, Fuchsia power management и дополнительные Rust crates должны быть отдельно изучены по конкретным версиям перед внесением в approved dependencies. Никакой crate/threshold/state support не утверждён.
+
+
+## Подсистема ввода — DEC-025
+- [OASIS VirtIO 1.3, Input Device](https://docs.oasis-open.org/virtio/virtio/v1.3/csd01/virtio-v1.3-csd01.pdf) — нормативный transport/event model для виртуальных клавиатур, мышей и планшетов в QEMU; спецификация транспортирует события, но не определяет всю семантику ОС.
+- [Linux Input subsystem documentation](https://docs.kernel.org/input/input.html) — полезная архитектурная модель разделения device drivers и event handlers; не копировать kernel-space placement Linux.
+- [Wayland protocol documentation](https://wayland.freedesktop.org/docs/html/) — reference для seat, keyboard focus и compositor-mediated delivery; Wayland не является готовым security proof и его ABI не выбран.
+- [USBGuard architecture](https://usbguard.github.io/) — reference для device authorization/default policy. USBGuard — Linux-specific implementation, не переносимая готовая подсистема и не защита от физического кейлоггера или устройства, уже доверенного пользователем.
+- [rust-embedded-community/pc-keyboard](https://github.com/rust-embedded-community/pc-keyboard) — PS/2 scan-code parser candidate; проверить scan-code sets, license, no_std, malformed sequences and maintenance.
+- [rcore-os/virtio-drivers](https://github.com/rcore-os/virtio-drivers) — VirtIO driver reference/candidate; проверить версию, license, unsafe, queue ownership and event semantics.
+- [twitchyliquid64/usbd-hid](https://github.com/twitchyliquid64/usbd-hid) — USB HID crate reference; не считать автоматически готовым host-side parser для всех HID report descriptors.
+- [kbvm](https://docs.rs/kbvm/latest/kbvm/) — XKB-compatible keyboard state machine candidate/reference; license, feature and integration audit required.
+
+Ни один crate/driver/protocol extension не утверждён как обязательная зависимость. Проверять актуальную версию, upstream, license, no_std/alloc, unsafe, parser limits, fuzzing и совместимость с собственным ABI.
