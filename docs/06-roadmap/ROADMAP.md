@@ -113,3 +113,17 @@
 - [ ] Исследовать user-space synchronization library и IPC events/ports; отдельно сравнить Futex-like protocol по безопасности и сложности.
 - [ ] Для каждого lock-free участка требовать обоснование, memory-ordering review, ABA analysis, stress tests и benchmark.
 - [ ] Добавить SMP stress tests, interrupt reentrancy tests, lock contention tests и fault injection.
+
+
+### Межпроцессное взаимодействие (DEC-011)
+- [ ] Определить IPC object model: endpoints/channels, notification objects, memory objects и capability lifecycle.
+- [ ] Спроектировать синхронный Call/Reply: ABI короткого сообщения, reply token, timeout, cancellation, server death/restart и ограничения reentrancy.
+- [ ] Спроектировать асинхронные notifications/events с ограниченными ресурсами; определить coalescing/битовые состояния, потерю/повтор событий и правила подтверждения.
+- [ ] Определить bounded queues/ring buffers, quotas и backpressure; доказать, что медленный или отказавший получатель не вызывает неограниченный рост памяти ядра.
+- [ ] Определить shared-memory copy/lend/share semantics, права отображения, участников, lifetime, revoke/unmap и синхронизацию.
+- [ ] Проверять недоверенные данные в shared memory: integer overflow, границы, формат/версия, TOCTOU, races и повторное использование буферов.
+- [ ] Связать IPC с scheduler: блокировка/пробуждение, fairness, приоритеты, ограниченная time-slice donation и отсутствие бесконечного CPU budget.
+- [ ] Реализовать capability-only доступ к каналам; исключить глобальную адресацию endpoint через угадываемые PID/числовые имена.
+- [ ] Подготовить IPC unit/integration/fuzz tests, SMP stress, fault injection, server crash/restart tests и измерения latency/throughput.
+- [ ] Проверить графический путь (shared frame buffers + notification), сетевой путь (bounded stream buffers + policy broker) и драйверные уведомления без выдачи приложениям произвольных физических адресов.
+- [ ] Зафиксировать ABI/versioning и совместимость user-space IPC libraries до объявления API стабильным.
