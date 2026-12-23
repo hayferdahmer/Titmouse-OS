@@ -12,6 +12,7 @@
 - [ ] Утвердить лицензию репозитория и политику сторонних компонентов.
 
 ## Этап 1 — загрузочная система (Limine, x86-64)
+Архитектурная спецификация: [BOOT_PROTOCOL.md](../02-architecture/BOOT_PROTOCOL.md).
 - [x] Выбрать Limine как загрузчик и boot protocol (DEC-005).
 - [ ] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и SBOM.
 - [ ] Зафиксировать UEFI x86-64, CPU features и требования к QEMU.
