@@ -136,3 +136,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [OSDev Wiki: PCI](https://wiki.osdev.org/PCI) — вводный материал по PCI configuration space, BAR и обнаружению устройств; для нормативных деталей использовать PCI-SIG specifications и документацию CPU/chipset.
 - [Redox kernel](https://github.com/redox-os/kernel) — сопоставлять kernel primitives и модель передачи ресурсов user-space драйверам.
 - Общие требования: MMIO mapping должен ограничиваться BAR и корректными memory attributes; IRQ forwarding должен учитывать mask/ack, level-triggered и MSI/MSI-X; DMA требует ownership protocol и, где доступно, IOMMU domain isolation. User-space не отменяет необходимости проверять драйверы, firmware и kernel boundary.
+
+## Файловые системы, VFS и блочное хранение
+- [RedoxFS](https://github.com/redox-os/redoxfs) — референс файловой системы Redox с Copy-on-Write; исследовать архитектуру, актуальный статус, recovery, лицензирование и фактическую реализацию заявленных функций. Не считать автоматически готовой ФС Синицы или предполагать наличие шифрования без проверки кода.
+- [rust-fatfs](https://github.com/rafalh/rust-fatfs) — Rust-реализация FAT, кандидат для прототипирования и чтения FAT-томов; проверить актуальные no_std возможности, лицензию, unsafe и ограничения.
+- [Fuchsia filesystem architecture](https://fuchsia.dev/fuchsia-src/concepts/filesystems/filesystems) — референс файловых протоколов, namespace и взаимодействия с файловыми серверами через IPC.
+- [Redox syscall](https://github.com/redox-os/syscall) — референс системных схем/интерфейсов Redox; изучать разделение API и транспортов, не копировать ABI без собственного threat model.
+- [OSDev Wiki: File Systems](https://wiki.osdev.org/File_Systems) — вводный обзор форматов; нормативные и format-specific решения сверять с первичными спецификациями.
+- Требование Синицы: все FS parsers в изолированных user-space службах; root FS не исключение. VFS — capability-aware контракт/namespace routing. Шифрование, crash consistency, key management и формат системного тома выбираются отдельно после аудита и тестов.
+
+## Ethereum ecosystem — exploratory reference only
+- [Ethereum GitHub organization](https://github.com/ethereum) — большая экосистема независимых репозиториев, а не единый компонент ОС. Рассматривать отдельные проекты только при наличии конкретной задачи (например, криптографические примитивы, форматы сериализации, P2P/networking или инструменты разработчика). Блокчейн, EVM, consensus clients и cryptocurrency wallet не входят в базовую архитектуру ядра или файловой системы Синицы; включение любого компонента требует отдельного обоснования, аудита лицензии, зависимостей, безопасности и стоимости сопровождения.
+
