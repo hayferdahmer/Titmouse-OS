@@ -91,3 +91,7 @@ Compositor, display backend и input service контролируются superv
 ## 11. Кандидаты и референсы
 
 Сравнительный список находится в [REFERENCE_CATALOG.md](../01-research/REFERENCE_CATALOG.md), раздел «Графика и UI security — DEC-022». Все упомянутые библиотеки и проекты — кандидаты/референсы; зависимости, протокол и GPU API не утверждены.
+
+
+### DEC-025 — compositor и доверенный ввод
+Compositor сохраняет авторитет над focus, поверхностями и маршрутизацией событий в соответствии с DEC-022. Input Service предоставляет нормализованные события и device/seat state, но не создаёт параллельный независимый focus authority. Trusted Input для системных credential dialogs требует trusted UI path и anti-spoofing; визуальная индикация — только дополнительный сигнал. Синтетические события не могут поступать от обычных приложений без явно выданной scoped capability.
