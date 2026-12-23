@@ -359,3 +359,19 @@ Input Service нормализует события и управляет уст
 Не утверждается, что это полностью исключает BadUSB, физические кейлоггеры, firmware compromise или все UI spoofing атаки. Keystroke/mouse timing jitter на уровне Input Service не принят: он ухудшает latency/accessibility и не гарантирует устранения fingerprinting. Защита от поведенческого fingerprinting относится к браузеру/приложению и privacy policy, а не к искажению базовых системных событий.
 
 Подробная спецификация: [INPUT_ARCHITECTURE.md](../02-architecture/INPUT_ARCHITECTURE.md).
+
+
+### DEC-026 — гибридная capability-based безопасность приложений (вопрос 25/30)
+Выбрана гибридная модель C: object-capability security и zero ambient authority — фундамент; поверх него декларативные app manifests, sandbox profiles, portals, resource quotas и пользовательские consent flows. Новый процесс создаётся без ambient-доступа к файлам, сети, устройствам, другим процессам и системным службам; supervisor/launcher передаёт только минимальные capabilities, необходимые для конкретной роли приложения. Capability — неподделываемая ссылка/handle на объект с ограниченными правами, а не угадываемый путь или обычная строка-токен.
+
+Манифест описывает запрашиваемые полномочия и ограничения, но сам по себе не является разрешением. Подпись пакета подтверждает происхождение/целостность пакета в рамках цепочки доверия DEC-020, но не означает автоматическое согласие пользователя на чувствительные права. Runtime policy объединяет системную базовую политику, подпись/происхождение, профиль, пользовательское согласие и актуальный контекст; конфликт разрешается в пользу deny. Dynamic grants выдаются через trusted portals/powerbox (например, на конкретный файл/каталог/устройство/окно), имеют scope, rights, lifetime и revocation semantics.
+
+Kernel object-capability model должна поддерживать ограничение/derivation прав и контролируемый отзыв. Derivation tree/CNode/CSpace — исследуемый вариант, но не предрешённая ABI/структура ядра. Отзыв должен иметь чёткую семантику для уже открытых handles, переданных копий, in-flight IPC и отображённых memory buffers; нельзя обещать «мгновенное стирание всех копий» без определения synchronization и quiescence. Где возможно, revoke прекращает новые операции и invalidates descendants; уже начатые операции завершаются/отменяются по типизированному контракту. Shared memory/DMA требуют отдельного unmap/quiesce/revoke protocol.
+
+Супервизор обязан устанавливать enforceable quotas: physical/virtual memory, threads, handles/capabilities, IPC endpoints/queue bytes, CPU time, process count, file descriptors/objects, network bandwidth/connections, storage/cache and device-specific resources. Quotas hierarchical with reserved system capacity, accounting against actual owner, safe OOM policy and backpressure. UI hints alone are not enforcement.
+
+Одноразовые/disposable sandboxes поддерживаются как профиль запуска: отдельный ephemeral namespace/storage, ограниченные capabilities, optional memory-backed temporary data, teardown and revocation. Уничтожение процесса не гарантирует мгновенное физическое стирание RAM, CPU caches, device buffers, swap, dumps или firmware copies; secure cleanup is best-effort and must be specified. No claim of forensic zero traces. Persistent user data remains outside disposable profile unless explicitly exported through a portal.
+
+Защита от confused deputy: сервис проверяет полномочия caller/capability на каждую операцию и не использует собственные ambient права как замену полномочия клиента. При делегировании передаются ограниченные capabilities, а не только имя клиента/путь/boolean. IPC identity, object identity, rights, request context, cancellation and audit are bound to operation. Services that intentionally act as brokers require explicit user/system policy and narrow delegation.
+
+Подробная спецификация: [APPLICATION_SECURITY.md](../02-architecture/APPLICATION_SECURITY.md).
