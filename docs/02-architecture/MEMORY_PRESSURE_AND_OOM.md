@@ -197,3 +197,36 @@ Recovery handoff начинается, если bounded fallback не восст
 
 ### 12.5 Ограничения и тестирование
 Все emergency queues/descriptors и metadata capacity должны быть bounded. Intrusive structures не являются обязательным глобальным контейнером и требуют отдельного доказательства lifetime/aliasing/concurrency safety. Проверяются исчерпание всех резервов, одновременные OOM victims, serial reclaim, очередь quarantine capacity exhaustion, IOMMU invalidation failure, delayed/in-flight DMA, unsupported FLR, отсутствие IOMMU, Recovery handoff failure и controlled reset.
+
+## 13. Гибридный Recovery handoff (DEC-036)
+
+### 13.1 Phase 1 — In-Place Quiesce & Record
+Текущая среда выполняет только ограниченные bounded операции подготовки безопасного выхода; она не пытается ремонтировать A/B-слоты, переписывать системный образ или выполнять сложную проверку/починку файловой системы в условиях критического OOM или подозрения на повреждение.
+
+Разрешённый набор операций:
+- запретить новые необязательные commitments и остановить/ограничить необязательную работу;
+- безопасно изолировать отказавшие службы и устройства; неподтверждённые DMA-ресурсы оставить pinned/quarantined согласно DEC-035;
+- сформировать минимальную версионированную RecoveryReason capsule и записать её в заранее проверенный bounded sink, если он доступен;
+- выставить Recovery boot request через поддерживаемый boot-control механизм;
+- выполнить best-effort zeroization только доступного текущему контуру ключевого материала и best-effort flush с bounded timeout и статусом неполноты.
+
+Нельзя задерживать stop/handoff из-за недоступного журнала, persistent sink или flush. Zeroization не означает очистку всех копий ключа в регистрах, CPU caches, DMA buffers, firmware или неподконтрольной памяти. Нельзя считать, что все секреты можно безопасно очистить при любом отказе.
+
+### 13.2 Phase 2 — Cold Recovery
+Полноценная диагностика и восстановление выполняются только после перезагрузки в отдельно проверенный Recovery image. Загрузочная цепочка проверяет доверие к образу Recovery; сама Recovery проверяет A/B slots и выполняет rollback/repair по DEC-018…DEC-020. Она не доверяет volatile state предыдущего запуска.
+
+Reset не гарантирует очистку всей физической RAM или возврат «100% памяти». Инициализация памяти, reset domains и возможные остаточные данные зависят от платформы и firmware; Recovery должна безопасно переинициализировать доступную память и не принимать прежние указатели/таблицы как доверенные.
+
+### 13.3 Boot Handoff Capsule
+Минимальная `RecoveryReason` capsule может содержать: version/length, reason code (`OOM_EXHAUSTED`, `INTEGRITY_VIOLATION`, `ESSENTIAL_SERVICE_FAILURE`), boot/session identifier, bounded attempt counter и диагностический digest. Секреты и полные логи запрещены. Capsule валидируется по версии, длине, полям, целостности/аутентичности и anti-replay/rollback policy; недействительная capsule трактуется как недоверенная подсказка, а не как команда ослабить защиту.
+
+UEFI NVRAM variable, reserved RAM, ACPI ERST/pstore/ramoops или отдельная boot-control область — альтернативные platform-specific backends, не универсальная гарантия. Нужно проверить сохранение при конкретном reset type, atomicity, endurance, доступность из Limine/Recovery, permissions и защиту от подмены. Произвольная EFI variable не считается автоматически известной Limine; Android BCB — только архитектурный референс, не совместимый интерфейс.
+
+### 13.4 Boot-loop breaker
+Boot manager/Recovery отслеживает ограниченное число неудачных boot/recovery attempts и не допускает бесконечный автоматический цикл. После достижения настроенного и протестированного порога — минимальная диагностическая консоль, выбор доверенного слота/внешнего Recovery либо controlled stop. Порог не фиксируется без модели отказов и платформенного тестирования. Persistent counter должен иметь защиту от corruption/replay/rollback; при отсутствии надёжного monotonic storage гарантия ограничена и это явно документируется.
+
+### 13.5 Trust downgrade и TPM
+После достоверно установленного `INTEGRITY_VIOLATION` или компрометации security-critical path автоматическая TPM-assisted unlock для затронутого recovery flow запрещается; требуется пароль или независимый Recovery Key согласно политике ключей. PCR используются для measured boot и policy evaluation, но не являются универсальным persistent flag/NVRAM. Состояние запрета должно храниться/передаваться через проверенный authenticated boot policy mechanism. Неизвестная или неподтверждённая причина не должна автоматически менять unlock policy в сторону меньшей защиты.
+
+### 13.6 Проверки
+Проверить: отказ/исчерпание persistent sink; torn/partial capsule; повреждённую, устаревшую и replayed capsule; холодный и тёплый reset; Recovery image verification failure; boot-loop и повреждение counter; отсутствие monotonic storage; integrity failure с TPM-assisted unlock disabled; OOM без необоснованного trust downgrade; zeroization best-effort и недоступные копии; interrupted flush; Limine interoperability; A/B rollback после чистой загрузки.
