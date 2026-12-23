@@ -399,3 +399,18 @@ Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитект�
 - **PKG-10 — lifecycle:** install/update/rollback/uninstall, process stop, capability revocation, mount lifecycle and user data policy.
 - **PKG-11 — GC/quotas:** retain active/rollback/running/recovery references; prevent disk exhaustion.
 - **PKG-12 — verification:** fuzz parsers; test malicious archives, signature failures, rollback, permission escalation, crash/power loss, GC races, disk full and Tor failure.
+
+
+## Сборка, тестирование и выпуск — DEC-030
+- **BLD-01 — build graph:** документировать host tools, target triples, custom targets, boot artifacts, kernel/user-space components, image assembly and QEMU invocation.
+- **BLD-02 — pinned toolchain:** закрепить конкретные Rust toolchain/components/targets, linker, assembler, image tools and host dependencies; обновления toolchain проходят отдельный review/test.
+- **BLD-03 — lockfiles/dependencies:** хранить lockfiles для применимых workspace/package contexts; audit licenses, sources, duplicate versions and RustSec advisories; vendor dependencies только при обоснованной необходимости.
+- **BLD-04 — PR gates:** formatting, lint, compile, unit tests, docs/manifest validation and secret scanning; no auto-fix commits to protected branches.
+- **BLD-05 — QEMU integration:** headless boot, serial assertions, timeout and deterministic exit status; расширять test matrix по мере готовности memory, IPC, capabilities, storage, crypto, network and drivers.
+- **BLD-06 — unsafe policy:** unsafe_op_in_unsafe_fn deny where feasible, explicit safety comments/invariants, unsafe diff review and scoped exceptions; track unsafe inventory as signal, not pass/fail count.
+- **BLD-07 — dependency security:** cargo-deny/cargo-audit and cargo-vet evaluation, RustSec DB refresh policy, license/source allowlists, exception expiry and review.
+- **BLD-08 — SBOM:** generate per-component and assembled-image SBOM, bind to exact artifact digest; record transitive deps, versions, sources, licenses and build configuration where supported.
+- **BLD-09 — provenance:** record source revision, builder identity, build definition, toolchain/dependency inputs and output digest; verify provenance independently. Define a realistic SLSA target after platform capability assessment.
+- **BLD-10 — isolated release:** PR CI cannot access TUF root/release keys; separate release approval, artifact promotion, signing ceremony and TUF publication.
+- **BLD-11 — reproducibility:** first stabilize inputs/environment/timestamps/paths/archive ordering; then compare independent builds and define which artifacts must be bit-for-bit reproducible.
+- **BLD-12 — release acceptance:** verify tests, SBOM, provenance, artifact digest, signatures, independent approval, TUF metadata, A/B compatibility and rollback/recovery path before publication.
