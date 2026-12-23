@@ -166,3 +166,13 @@ Compositor является авторитетным владельцем око
 Secure Attention Key и Trusted Input должны использовать trusted system UI path и защищённую маршрутизацию; визуальная рамка сама по себе не доказывает подлинность диалога. Synthetic input запрещён по умолчанию; accessibility, automation и remote-control получают отдельные scoped/revocable capabilities. Новые USB HID devices по умолчанию не вводят события в системный seat до авторизации; авторизация не может зависеть от самого неподтверждённого устройства.
 
 OS-level timing jitter для клавиатуры/мыши не утверждён: он не устраняет гарантированно поведенческий fingerprinting и может нарушить latency/accessibility. Privacy mitigation должна быть на уровне приложений/браузера. Подробности: [INPUT_ARCHITECTURE.md](INPUT_ARCHITECTURE.md).
+
+
+## Безопасность приложений — DEC-026
+Модель гибридная: object-capability security / zero ambient authority в ядре и IPC, плюс user-space sandbox profiles, декларативные manifests, portals, consent и enforceable resource quotas. Процесс получает только явно переданные capabilities на конкретные объекты/службы и ограниченные rights; пути, имена сервисов и сетевые адреса сами по себе не являются полномочиями.
+
+Manifest декларирует запросы, но не выдаёт права. Package signature подтверждает происхождение/целостность согласно DEC-020, но не заменяет user consent. Runtime policy учитывает базовые системные ограничения, доверие к пакету, профиль, согласие и контекст; deny wins. Portals выдают ограниченные grants на выбранный ресурс с правами, сроком и отзывом.
+
+Capability revocation требует определённой семантики для descendants/duplicated handles, in-flight IPC, mappings и DMA; не обещать мгновенную отмену уже начатой операции. Derivation tree/CSpace — кандидат архитектуры, не выбранный ABI. Resource quotas должны реально enforce-иться: memory, threads, CPU, handles, IPC queues, process count, storage, network and device resources. Disposable profile — отдельная ephemeral среда; завершение процесса не доказывает физическое стирание всех копий данных. Все системные brokers защищаются от confused deputy: авторизация по authority caller, не по ambient rights сервиса.
+
+Подробности: [APPLICATION_SECURITY.md](APPLICATION_SECURITY.md).
