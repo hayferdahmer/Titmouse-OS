@@ -156,3 +156,15 @@
 - **DRV-06 — физическое оборудование:** поэтапно добавлять USB/xHCI, NVMe, сетевые адаптеры и GPU после тестов, аудита драйвера и конкретной аппаратной матрицы.
 
 Критерии приёмки: драйвер не может отображать чужие BAR/физические диапазоны; IRQ нельзя присвоить без capability и корректного ack lifecycle; DMA не выходит за разрешённые буферы при включённой IOMMU; без аппаратной DMA-изоляции действует безопасное ограничение функций; авария службы не оставляет активных DMA/IRQ/mappings; повторный запуск не создаёт дублирующих владельцев; IPC имеет лимиты и проверку ownership; тестируются malformed descriptors, fuzzing, timeout, device removal, reset failure и гонки завершения процесса.
+
+## Файловые службы и VFS (DEC-014)
+- **FS-01 — VFS contract и namespace:** определить handles/capabilities, namespace resolution, операции, ошибки, права, семантику sync/flush и совместимость API.
+- **FS-02 — user-space filesystem runtime:** процесс файловой службы, IPC transport, quotas/backpressure, shared-buffer ownership, watchdog и безопасное завершение.
+- **FS-03 — блочный storage service:** интеграция с user-space storage driver, очереди I/O, отмена, timeout, flush и device removal.
+- **FS-04 — прототипные форматы:** read-only initramfs и исследовательские FAT32/ext2 реализации; аудит no_std/runtime, лицензий, unsafe и fuzzing.
+- **FS-05 — root volume и recovery:** выбрать формат системного тома после сравнительного аудита; определить crash consistency, recovery, install/update и rollback.
+- **FS-06 — изоляция и защита данных:** отдельные службы для недоверенных томов, fuzzing парсеров, capabilities, блочные слои целостности/шифрования и key management как отдельные спецификации.
+
+Критерии приёмки: файловые системы не исполняются в ядре; root и removable volumes работают через user-space services; namespace/capability checks нельзя обойти; malformed images и parser crashes изолированы; IPC и shared memory ограничены и проверяют ownership; I/O cancellation и crash recovery не повторяют неоднозначные записи; format selection, encryption, durability и compatibility claims подкреплены тестами и отдельным аудитом.
+
+Подробности: [FILESYSTEM_ARCHITECTURE.md](../02-architecture/FILESYSTEM_ARCHITECTURE.md).
