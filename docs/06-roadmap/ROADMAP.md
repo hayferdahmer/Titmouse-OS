@@ -517,3 +517,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить atomic ordering между monotonic increment, capsule commit, A/B boot state и Recovery completion; fault-inject power loss на каждом переходе.
 - [ ] Проверить TPM absent/clear/lockout/NV exhaustion, PCR change after legitimate update, stale capsule replay, A/B rollback, RPMB failure/key mismatch и QEMU/software-only behavior.
 - [ ] Зафиксировать пользовательские и profile-specific ограничения: Hardened/Amnestic не должны получать ложную гарантию при degraded level; базовая загрузка старого железа не блокируется автоматически.
+### Этап 2H — Security Epoch и Boot-Attempt State (DEC-039)
+- [ ] Определить versioned Security Epoch policy: события, которые увеличивают эпоху, и запрет инкремента на обычный boot/shutdown/capsule write.
+- [ ] Разделить аппаратный monotonic anchor и локальный Boot-Attempt State; задокументировать, что локальные tries могут быть replayed при восстановлении старого disk snapshot.
+- [ ] Квалифицировать TPM hybrid counter (TPMA_NV_ORDERLY) на конкретных TPM: TPM_PT_ORDERLY_COUNT, non-orderly startup monotonicity, power loss, reset/clear, rate limiting и vendor behavior.
+- [ ] Определить signed/authenticated bound_security_epoch для Boot Control, A/B metadata и Recovery capsule; различать stale diagnostic capsule и недопустимое управляющее состояние.
+- [ ] Спроектировать PENDING_EPOCH_TRANSITION / probationary boot / COMMITTED protocol с идемпотентным Recovery completion и без downgrade anchor.
+- [ ] Сохранить предыдущий подтверждённый слот до подтверждения нового; после commit исключать fallback ниже rollback floor, не блокируя Recovery.
+- [ ] Реализовать per-component rollback constraints там, где одной глобальной эпохи недостаточно.
+- [ ] Fault injection на каждом disk/TPM durable boundary: torn write, reorder, readback mismatch, power loss до/после increment, commit interruption, TPM absent/clear/lockout/NV_RATE и stale snapshot replay.
+- [ ] Проверить, что отсутствие qualified hardware anchor явно снижает AntiRollbackLevel по DEC-038, но не приводит к ложным заявлениям о защите или ненужной блокировке старого оборудования.
