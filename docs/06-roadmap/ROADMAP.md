@@ -470,3 +470,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Добавить fault injection: исчерпание Tier 1, исчерпание Tier 2, quota abuse, allocation leak, stale lease, counter overflow, повторное освобождение и DMA non-quiescence.
 - [ ] Подобрать размеры резервов и квоты по измерениям и воспроизводимым workload tests; не фиксировать универсальные размеры заранее.
 - [ ] Проверить, что audit/recovery accounting не создаёт рекурсивное потребление исчерпанного резерва.
+
+### Этап 2D — последний рубеж при исчерпании аварийных резервов (DEC-035)
+- [ ] Определить bounded zero-heap-allocation critical path и заранее выделенную capacity для teardown/quarantine metadata.
+- [ ] Оценить intrusive links для подходящих объектов; проверить ownership, lifetime, pinning, aliasing и concurrency; не применять как универсальную структуру без доказательства.
+- [ ] Реализовать Serial Reclaim с повторной оценкой memory pressure после каждой цели и безопасным сохранением неосвобождённых ресурсов в quarantine.
+- [ ] Реализовать DMA quarantine: запрет новых mappings/submissions, capability revocation, IOMMU invalidation completion и device reset policy.
+- [ ] Проверить поведение при отсутствии/неисправности IOMMU, незавершённых DMA транзакциях и неподдерживаемом/неуспешном FLR.
+- [ ] Определить измеряемый Recovery threshold, bounded handoff path и platform-specific last-resort stop/reset semantics.
+- [ ] Определить проверенный заранее выделенный аварийный marker sink; не предполагать универсальную доступность NVRAM/ACPI persistent storage.
+- [ ] Fault injection: exhaustion Tier 1+Tier 2, exhaustion quarantine metadata, concurrent OOM victims, stalled CPU rendezvous, delayed DMA, IOMMU invalidation failure, device reset failure, Recovery handoff failure.
+- [ ] Подтвердить, что ни одна страница не возвращается allocator до подтверждённого прекращения CPU/device access и снятия всех references.
