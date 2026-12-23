@@ -105,3 +105,14 @@ DEC-012 утверждает минимальный syscall ABI и реализ�
 - Отзыв capabilities и завершение процесса не останавливают автоматически уже инициированный DMA; device quiesce/IOMMU и аппаратные ограничения должны быть частью протокола.
 
 Конкретный fault ABI, policy engine, supervisor state machine и recovery protocol остаются отдельными задачами проектирования.
+
+
+## Сетевая подсистема — DEC-021
+
+Сеть не реализуется в ядре. Драйверы, IP/TCP stack, DNS, VPN и Tor — изолированные user-space службы; Network Broker контролирует capabilities, назначения и egress policy, но не является datapath/пакетным монолитом. Разделение IP stack, resolver, VPN и Tor на процессы применяется там, где оно улучшает границы доверия и управляемость отказов.
+
+Для Tor-only режима Broker блокирует прямой egress по IPv4 и IPv6 и не допускает DNS/WebRTC/UDP обходов; при падении Tor доступ закрывается, а не переключается на direct. Приложения не получают raw packet, произвольный ICMP или доступ к локальным подсетям без отдельной capability. Updater следует DEC-020 и не ослабляет TUF verification в зависимости от transport.
+
+Shared-memory ring buffers допустимы только с проверяемым ownership, границами, memory ordering, квотами и recovery. Уведомления ядра не заменяют состояние очереди. Никакой конкретный network crate или eBPF-механизм этим решением не утверждается.
+
+Подробно: [NETWORK_ARCHITECTURE.md](NETWORK_ARCHITECTURE.md).
