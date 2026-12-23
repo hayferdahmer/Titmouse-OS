@@ -205,3 +205,18 @@
 - [ ] Отдельно спроектировать anti-rollback для заголовка и keyslot revocation; TPM NV counter — только кандидат после анализа атомарности и восстановления.
 - [ ] Провести тесты отсутствия TPM, изменённых PCR, обновления boot components, TPM clear/replacement, повреждённых slots и старых snapshots заголовка.
 - [ ] Не включать FIDO2/PKCS#11 в первый этап без отдельного решения о pre-boot input path и драйверах.
+
+### INT-01 — Integrity threat model and storage classes
+Описать активного физического атакующего, malicious storage firmware, случайную порчу, подмену блоков/метаданных, replay и rollback. Разделить immutable system image, mutable user data, filesystem metadata, journals/keyslots и ephemeral storage. Зафиксировать production requirement DEC-017.
+
+### INT-02 — Immutable image verification prototype
+Исследовать Merkle-tree verification on-demand, signed root digest/manifest, обновление образа и recovery. Сравнить стоимость на чтение, page cache, mmap, ошибку блока и размер дерева. dm-verity — reference, не обязательная зависимость.
+
+### INT-03 — Mutable authenticated storage prototype
+Сравнить block-level AEAD и filesystem-level AEAD поверх CoW/log-structured metadata; определить AAD, nonce lifecycle, tags, authenticated metadata/root publication, flush ordering и recovery. Не принимать алгоритм или формат без review.
+
+### INT-04 — Replay/rollback and crash consistency
+Построить state machine и fault-injection harness для power loss/torn writes/reordered writes, replay старых валидных блоков и rollback snapshots. Отдельно оценить TPM NV/monotonic state и recovery при reset/replacement.
+
+### INT-05 — Production integrity acceptance gate
+Production-ready только после успешных tamper/corruption/fuzz/property tests, crash/recovery tests, independent cryptographic review, benchmark на минимальном железе и документированной реакции на authentication failure. AES-XTS-only prototype не проходит этот gate.
