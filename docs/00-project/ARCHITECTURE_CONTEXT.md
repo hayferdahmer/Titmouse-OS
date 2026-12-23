@@ -422,3 +422,19 @@ Supervisor lifecycle включает ordered startup/shutdown, suspend/resume c
 **Crash dumps, tracing и metrics:** crash dumps и подробные traces потенциально содержат секреты и пользовательские данные; по умолчанию ограничены/отключены, доступны только через явное согласие/экспорт с предупреждением и redaction. Метрики и tracing — отдельные каналы с sampling, quotas, ограничением cardinality и privacy review; расширенная observability не означает сбор содержимого пользовательских операций. Аномалия сама по себе не запускает разрушительное автоматическое действие без проверенной policy и безопасного механизма response.
 
 Не утверждены: число процессов/служб, размер kernel buffer, формат audit record, hash/KDF/signature algorithm, TPM sealing protocol, retention period, persistent audit default, trusted-time implementation, tracing/metrics schema и конкретные Rust crates. См. [OBSERVABILITY_AND_AUDIT.md](../02-architecture/OBSERVABILITY_AND_AUDIT.md).
+
+
+### DEC-029 — гибридная система пакетов и приложений (вопрос 28/30)
+Выбрана модель C с постепенным внедрением принципов неизменяемой декларативной системы D. Базовые системные компоненты формируются и обновляются как проверяемое целое через DEC-019 A/B slots и DEC-020 TUF/trust chain; приложения распространяются отдельно в изолированных пакетах. Установка стороннего приложения не изменяет активный base image.
+
+**Базовая ОС:** kernel, boot-critical components, core services, compositor и обязательные runtime-компоненты принадлежат подписанному OS release/manifest и обновляются транзакционно в inactive slot. TUF target hash/length/signatures дополняются проверкой OS manifest, component integrity и security version. Конкретный on-disk формат и dm-verity не утверждены.
+
+**Приложения:** подписанные пакетные манифесты описывают package identity/version, content objects, entry points, runtime requirements, dependencies и requested capabilities. Манифест только запрашивает права — effective grants рассчитываются по DEC-026; подпись пакета не равна согласию пользователя. Обновление, расширяющее effective rights, требует отдельного подтверждения до применения; отказ сохраняет текущую версию, если она не отозвана отдельной security policy.
+
+**Хранилище:** исследовать immutable content-addressed objects, read-only package views и дедупликацию. Blob identity строится по криптографическому digest с проверкой содержимого; BLAKE3 и Fuchsia Merkle algorithm — кандидаты/референсы, не выбранные алгоритмы. Garbage collection удаляет объект только если он не достижим из активных/закреплённых package generations, rollback references, running mounts и recovery pins. Hash-addressing не заменяет подписи, TUF и anti-rollback.
+
+**Установка и транспорт:** package resolver получает metadata и targets через Network Broker. Tor-only policy DEC-021 применяется fail-closed; package manager не имеет ambient direct network access. TUF metadata и target digest/signature проверяются до распаковки, публикации или запуска. Изолированный verifier предпочтителен, точная process split не выбрана.
+
+**Runtime и удаление:** package files доступны приложению read-only; изменяемое состояние хранится отдельно в per-app data namespace. Удаление отзывает capabilities/derived handles, останавливает процессы и освобождает mounts после quiescence. Пользователь отдельно выбирает судьбу данных. Физическое стирание NAND на SSD/flash не обещается; zeroize не гарантирует удаление старых страниц.
+
+Не утверждены формат пакета/манифеста, хэш и подпись, конкретный Rust crate, runtime ABI, dependency solver, repository layout, signing roles, permission-diff UX, blob filesystem, garbage collector и Tor circuit isolation. См. PACKAGE_SYSTEM.md.
