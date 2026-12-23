@@ -220,3 +220,16 @@
 
 ### INT-05 — Production integrity acceptance gate
 Production-ready только после успешных tamper/corruption/fuzz/property tests, crash/recovery tests, independent cryptographic review, benchmark на минимальном железе и документированной реакции на authentication failure. AES-XTS-only prototype не проходит этот gate.
+
+
+## INT-06 — Integrity failure policy and recovery (DEC-018)
+- [ ] Определить типизированные integrity events и severity/classification model для system image, critical metadata, ordinary objects, removable volumes и service faults.
+- [ ] Спроектировать supervisor policy engine: object denial, quarantine, volume read-only/offline, service isolation, recovery mode и controlled boot stop.
+- [ ] Спроектировать безопасную последовательность device quiesce, I/O cancellation, DMA stop, capability/mapping revocation и service restart.
+- [ ] Реализовать запрет выдачи неподтверждённого plaintext и production logging-only bypass; добавить negative tests.
+- [ ] Добавить restart-loop prevention, persistent failure state, verified alternate-slot selection и recovery UX.
+- [ ] Провести fault injection: повреждение data block, filesystem metadata, keyslot/header, system image, Arti/security service, removable volume; service crash во время I/O и DMA.
+- [ ] Проверить, что panic/halt вызывается только по заранее определённым критическим условиям, а не по любому user-space integrity event.
+- [ ] Проверить отсутствие утечки ключей/plaintext в audit logs, crash reports и recovery diagnostics.
+
+Критерии приёмки: неподтверждённые данные никогда не передаются как достоверные; область изоляции минимальна, но достаточна; DMA и незавершённый I/O обработаны до restart; boot loops предотвращаются; восстановление не перезаписывает оригинальные данные без проверенного протокола.
