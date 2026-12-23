@@ -156,3 +156,13 @@ Thermal safety не строится на фиксированном порог�
 S3/S4/S0ix и hibernation не предполагаются доступными на каждом устройстве. Suspend-to-RAM сохраняет секреты в RAM; lock screen не стирает их. Hibernation image должен быть зашифрован и защищён от подмены/replay; незашифрованный image запрещён. Конкретная политика ключей, resume authentication и поддерживаемые состояния остаются открытыми.
 
 Подробности: [POWER_ARCHITECTURE.md](POWER_ARCHITECTURE.md).
+
+
+## Подсистема ввода — DEC-025
+Input — модульная user-space подсистема: изолированные device/transport drivers, canonical Input Service, keyboard layout/input method, device authorization policy и compositor-owned focus/event routing. Kernel/HAL предоставляет только ограниченные MMIO/I/O-port/IRQ/DMA/IOMMU/device-lifecycle механизмы. HID descriptors/reports и события устройств являются недоверенным входом; нужны bounds checks, parser fuzzing, event-rate limits и crash isolation.
+
+Compositor является авторитетным владельцем оконного фокуса и маршрутизирует keyboard/pointer events только активной/разрешённой поверхности. Input Service не должен становиться вторым независимым источником истины о фокусе. При этом не требуется сливать его целиком с compositor: device authorization, normalization, seat management и оконный focus routing имеют разные trust boundaries. Приложения по умолчанию не получают global raw input или возможность читать события других окон.
+
+Secure Attention Key и Trusted Input должны использовать trusted system UI path и защищённую маршрутизацию; визуальная рамка сама по себе не доказывает подлинность диалога. Synthetic input запрещён по умолчанию; accessibility, automation и remote-control получают отдельные scoped/revocable capabilities. Новые USB HID devices по умолчанию не вводят события в системный seat до авторизации; авторизация не может зависеть от самого неподтверждённого устройства.
+
+OS-level timing jitter для клавиатуры/мыши не утверждён: он не устраняет гарантированно поведенческий fingerprinting и может нарушить latency/accessibility. Privacy mitigation должна быть на уровне приложений/браузера. Подробности: [INPUT_ARCHITECTURE.md](INPUT_ARCHITECTURE.md).
