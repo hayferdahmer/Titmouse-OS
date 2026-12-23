@@ -185,3 +185,16 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Linux TPM documentation](https://docs.kernel.org/security/tpm/index.html) — инженерный референс взаимодействия ОС с TPM; Linux API и архитектуру не переносить автоматически.
 
 Эти материалы — исследовательские источники. TPM 2.0 не выбран как обязательное оборудование и не обеспечивает доверенную загрузку без корректной цепочки измерения, политики обновлений и recovery.
+
+
+
+### Keyslots, TPM unlock и trusted boot
+- [LUKS2 On-Disk Format](https://gitlab.com/cryptsetup/LUKS2-docs) и [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html) — референсы keyslots, credential enrollment, TPM2 и recovery UX. Не копировать формат/поведение без отдельного анализа on-disk semantics и threat model.
+- [Trusted Computing Group — TPM 2.0 Library Specification](https://trustedcomputinggroup.org/resource/tpm-library-specification/) — нормативный источник по PCR, policy sessions, sealing и NV storage; закрепить конкретную редакцию перед реализацией.
+- [UEFI Specifications](https://uefi.org/specifications) — источник для UEFI Secure Boot; проверка подписей и измеренная загрузка — разные механизмы, которые должны быть согласованы.
+- [rust-tss-esapi](https://github.com/parallaxsecond/rust-tss-esapi) — Rust API wrapper над TSS/ESAPI; это не автоматически подходящий no_std ранний boot компонент. Проверить runtime/OS dependencies, license, unsafe, versioning и hardware coverage.
+- [RustCrypto AEADs](https://github.com/RustCrypto/AEADs) и [RustCrypto traits](https://github.com/RustCrypto/traits) — кандидаты для исследования аутентифицированной обёртки ключевого материала. Конкретный AEAD, crate и no_std profile не выбраны.
+- google/tpm2-rs — ссылка, зрелость и статус проекта требуют независимой проверки; не включать в зависимости по одной рекомендации.
+- [ArchWiki dm-crypt](https://wiki.archlinux.org/title/Dm-crypt/Encrypting_an_entire_system), [systemd TPM2 documentation](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html) и [Pulse Security TPM bus interception analysis](https://pulsesecurity.co.nz/articles/TPM-sniffing) — вторичные инженерные материалы для threat-model review, не нормативные гарантии.
+
+Никакой из перечисленных Rust crates не утверждён как зависимость. TPM bus interception зависит от конкретной платформы и реализации; TPM+PIN может повысить стойкость в отдельных сценариях, но не является универсальной защитой. Trusted boot требует проверяемого корня доверия, корректных измерений, подписанных обновлений и recovery. Anti-rollback с TPM NV требует отдельного анализа atomicity, monotonicity, failure recovery и replacement/reset.
