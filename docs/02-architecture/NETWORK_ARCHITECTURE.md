@@ -59,3 +59,7 @@ smoltcp — кандидат для прототипа IP/TCP/UDP, но upstream
 До production обязательны capability tests, отказ/рестарт служб, Tor-only IPv4/IPv6 egress tests, DNS leak tests, WebRTC/STUN/UDP/QUIC и LAN tests, multi-homing/reconnect, malformed packet fuzzing, DoS/backpressure tests, DMA/IOMMU lifecycle и ring-buffer ownership/memory-order tests. Updater следует DEC-020 независимо от транспорта.
 
 Связанные решения: DEC-003, DEC-010/011, DEC-013, DEC-020, DEC-021. Ни один crate, драйвер, resolver, VPN/Tor runtime или eBPF механизм не утверждён.
+
+
+## Package Manager — сетевые полномочия (DEC-029)
+Package Manager/Resolver — user-space client без ambient network access. Репозитории и package targets доступны только через Network Broker с текущей egress policy; в Tor-only режиме direct egress и DNS fallback запрещены, включая ошибки Tor/bootstrap/reconnect. TUF metadata и package content verification выполняются локально независимо от транспорта. Отказ сети не является основанием ослаблять проверку подписи/metadata или переключаться на clearnet.
