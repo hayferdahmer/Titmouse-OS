@@ -352,3 +352,20 @@ No input crate, HID parser, USB trust UX, SAK key combination or timing-noise al
 - **APP-11:** document compatibility profile for legacy applications that need broader POSIX-like APIs without weakening native app defaults.
 
 CSpace/CNode layout, exact manifest format, signature policy details, quota defaults and revocation ABI remain open pending threat model and prototypes.
+
+
+
+## Супервизия и запуск служб — DEC-027
+- **SUP-01 — bootstrap contract:** определить минимальный capability set root Supervisor и границы kernel/bootstrap broker; проверить, что нет неограниченного доступа к physical memory, IRQ, MMIO или всем boot modules.
+- **SUP-02 — service model:** определить service identity, manifest/contract, provenance, dependencies, startup mode, readiness/liveness, shutdown policy и capability delegation.
+- **SUP-03 — initial hierarchy:** реализовать небольшой root Supervisor и ограниченное число Domain Supervisors; сохранить логические trust boundaries без преждевременного дробления на множество процессов.
+- **SUP-04 — dependency orchestration:** определить boot-critical dependency DAG, ordering, timeout, readiness gates, degraded modes и циклические зависимости.
+- **SUP-05 — crash supervision:** реализовать per-service restart budgets/windows, backoff+jitter, circuit breaker, escalation и диагностику без секретов; не применять один универсальный threshold ко всем службам.
+- **SUP-06 — resource teardown:** проверить revocation capabilities/descendants, handles, mappings, IRQ/MMIO bindings, DMA quiescence/device reset и zero-on-reallocation до повторной выдачи ресурсов.
+- **SUP-07 — IPC recovery:** определить endpoint ownership, generation/epoch, in-flight request policy, cancellation, queue/backpressure, idempotency and deduplication; начать с safe reconnect, handoff — только после отдельной проверки.
+- **SUP-08 — on-demand activation:** добавить broker-owned activation endpoints для некритических служб с caller authorization, quotas, anti-flooding и защитой от activation storms.
+- **SUP-09 — root Supervisor recovery:** спроектировать watchdog/restart/recovery path; определить controlled stop/Recovery, если безопасное управление системой не восстановимо.
+- **SUP-10 — lifecycle integration:** согласовать startup/shutdown/suspend/resume, A/B boot health gate, update/recovery и critical-service policy.
+- **SUP-11 — verification:** fault injection для crash-loop, зависимостей, частичных отказов, DMA/IRQ cleanup, stale capabilities, lost/duplicate IPC, power loss и supervisor failure.
+
+Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитектурными референсами; никакой framework, ABI, manifest schema или crate не утверждён DEC-027.
