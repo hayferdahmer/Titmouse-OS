@@ -210,3 +210,13 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [RedoxFS](https://github.com/redox-os/redoxfs) — исследовать CoW layout и recovery; не предполагать, что проект предоставляет production-grade authenticated encryption, пока код и документация не проверены.
 
 Все перечисленное — исследовательские референсы. Не выбраны hash, AEAD, Merkle layout, CoW filesystem, root partition layout или Rust dependencies.
+
+
+## Реакция на нарушения целостности и fault supervision — DEC-018
+- [Linux dm-verity error handling](https://docs.kernel.org/admin-guide/device-mapper/verity.html) — референс режимов ignore/log, restart и panic при corruption/I/O error. Важно: режимы имеют несовместимые комбинации и restart требует защиты от циклов; logging mode может пропускать повреждённые данные и не подходит как production-политика Синицы.
+- [Android Verified Boot — hashtree error handling](https://android.googlesource.com/platform/external/avb/+/android17-release/README.md) — референс выбора между EIO, restart, invalidate slot, managed restart/EIO и panic. Особенно полезна state machine, которая избегает бесконечного restart loop; не переносить Android partition model как готовое решение.
+- [OpenZFS zpool failmode](https://openzfs.github.io/openzfs-docs/man/7/zpoolprops.7.html) — референс wait/continue/panic при catastrophic pool failure. Это политика отказа storage pool, а не криптографическая integrity policy; не смешивать потерю устройства с доказанной подменой данных.
+- [seL4 Reference Manual](https://docs.sel4.systems/Info/Docs/seL4-manual-latest.pdf) — референс доставки fault сообщения exception handler и supervisor-based fault handling. Это не готовая модель файловой целостности и не утверждение, что capability revoke автоматически останавливает DMA.
+- [Linux kernel DMA API](https://docs.kernel.org/core-api/dma-api.html) — справочный материал для проектирования DMA lifecycle; конкретный IOMMU/device quiesce contract Синицы должен быть определён отдельно.
+
+Все источники — сравнительные инженерные референсы. Их режимы не копируются буквально; политика Синицы определяется DEC-018 и собственными threat model, capability model, recovery state machine и тестами.
