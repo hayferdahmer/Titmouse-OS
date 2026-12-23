@@ -151,3 +151,17 @@ Ed25519 и ed25519-dalek — исследовательские кандидат
 - Rollback атаки с валидно подписанным, но уязвимым старым образом; TPM reset/replacement и отказ TPM.
 - Recovery reinstall без уничтожения пользовательского зашифрованного тома; ошибочный пароль/recovery key; отсутствие автоматического TPM unlock.
 - Key rotation/revocation, обновление boot manager, firmware и recovery образа без потери единого корня доверия.
+
+## Иерархия доверия обновлений и пользовательские ключи (DEC-020)
+
+Проверка загрузки и обновлений использует отдельную спецификацию [UPDATE_TRUST_MODEL.md](UPDATE_TRUST_MODEL.md). Здесь фиксируются только границы boot chain:
+
+- До передачи управления каждому boot-critical компоненту должны быть проверены подпись/аутентифицированный digest, совместимость платформы, роль компонента и security version. TUF metadata связывает доверие к release artifacts, но boot manager обязан самостоятельно проверить подписанный OS manifest и каждый компонент согласно определённой цепочке.
+- Корневое доверие проекта делегирует полномочия отдельным ролям. Ключ, которым регулярно подписывается Timestamp metadata, не должен иметь полномочия менять root metadata, ключи других ролей или произвольные Targets. Компрометация одной роли ограничивается её scope и исправляется ротацией/отзывом через доверенный root update.
+- Root metadata и критические изменения trust policy требуют threshold-подписей независимых ключей. Threshold, независимость custodians, хранение резервов и восстановление после потери ключей задаются отдельной операционной политикой; одно лишь размещение нескольких копий одного секрета не создаёт независимый threshold.
+- Пользовательский custom root добавляется только отдельной подтверждённой процедурой в pre-boot/Recovery. Пользовательский ключ не должен незаметно заменять официальный root, а boot screen/diagnostics показывают активный trust mode и идентификатор корня. Наличие физической кнопки не предполагается на всех платформах.
+- TUF Root/Targets/Snapshot/Timestamp metadata и UEFI Secure Boot PK/KEK/db — разные механизмы. UEFI проверяет EFI boot chain в рамках firmware policy; TUF проверяет repository metadata и target artifacts. Нужна явная связь между ними через проверенный boot manager/manifest, а не предположение об автоматической интеграции.
+- Expiry Timestamp metadata помогает обнаружить freeze/replay старого состояния, только если клиент может надёжно оценить текущее время. Требуется отдельная политика часов, persisted trusted time/monotonic state и поведения после длительного offline; нельзя ослаблять проверку молча при неверных часах.
+- Сетевой updater получает данные через network broker. Tor-only режим из сетевой политики применяется fail-closed; недоступность Tor не разрешает прямой egress. Независимо от транспорта клиент проверяет TUF metadata и подписи локально. Onion endpoint, TLS и certificate pinning не заменяют TUF.
+- После проверки metadata и образа применяются DEC-019 A/B правила: запись только в inactive slot, read-back verification, атомарное изменение slot state, health gate и rollback только в пределах security-version floor. TUF не заменяет anti-rollback state и recovery transaction.
+- Алгоритм подписей, Rust implementation, timestamp lifetime, trusted-time design и аппаратные гарантии остаются открытыми. Не считать Ed25519, tough, Sigstore или UEFI MOK утверждёнными компонентами.
