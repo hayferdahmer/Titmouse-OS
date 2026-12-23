@@ -92,3 +92,12 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [linked_list_allocator](https://github.com/rust-osdev/linked-list-allocator) — кандидат/учебная реализация общего heap allocator; оценить fragmentation, locking и поведение на профиле Синицы.
 - [rust-slabmalloc](https://github.com/gz/rust-slabmalloc) — исследовательский Slab reference; не считать production-ready до проверки зрелости, лицензии и кода.
 - [Rust GlobalAlloc](https://doc.rust-lang.org/core/alloc/trait.GlobalAlloc.html) — официальный контракт интеграции глобального allocator; не задаёт OS-level policy по страницам, SMP, OOM и security.
+
+
+## Планировщик, переключение контекста и x86-64 CPU state
+- [Philipp Oppermann — Hardware Interrupts](https://os.phil-opp.com/hardware-interrupts/) — учебный материал по IDT, аппаратным прерываниям и таймерным событиям на x86-64; не является полной спецификацией APIC или SMP scheduler.
+- [OSDev Wiki — Scheduling Algorithms](https://wiki.osdev.org/Scheduling_Algorithms) — обзор Round Robin, приоритетов и других моделей планирования; использовать как вводный справочник, сверять детали с архитектурными руководствами и тестами.
+- [OSDev Wiki — Context Switching](https://wiki.osdev.org/Context_Switching) — обзор переключения контекста; архитектурные детали, ABI и FPU state проверять по Intel SDM/AMD APM.
+- [Redox kernel](https://github.com/redox-os/kernel) — исследовать текущие структуры потоков, scheduler и context switch в Rust OS. Не переносить реализацию без проверки актуального upstream, лицензии, target и модели безопасности.
+- [seL4 API documentation — Threads and Scheduling](https://docs.sel4.systems/projects/sel4/api-doc.html) — референс приоритетов, scheduling contexts и бюджетов процессорного времени; модель seL4 не копировать автоматически, сопоставлять с IPC и capability design Синицы.
+- [Intel 64 and IA-32 Architectures Software Developer's Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) и [AMD64 Architecture Programmer's Manual](https://www.amd.com/en/search/documentation/hub.html) — первичные источники для interrupt delivery, APIC/CPU state, XSAVE/XRSTOR и требований к context switch. Закреплять редакции, соответствующие поддерживаемым CPU.
