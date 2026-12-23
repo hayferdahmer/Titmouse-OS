@@ -70,3 +70,10 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [limine-rs](https://github.com/jasondyoungberg/limine-rs) — сторонний Rust crate для структур/ответов Limine. Не тот же репозиторий, что официальный limine-protocol, и не следует считать официальным binding. Сверять версии структур с официальной спецификацией, оценивать unsafe boundaries, поддержку no_std и лицензию.
 - [Arch Linux Wiki: Limine](https://wiki.archlinux.org/title/Limine) — практическая справка по использованию загрузчика; не полная спецификация ABI/состояния CPU. Для точных требований при handoff использовать официальный PROTOCOL.md.
 - [OSDev Wiki: Limine Bare Bones](https://wiki.osdev.org/Limine_Bare_Bones) — учебный пример загрузочного образа и запуска; проверять команды/версии по актуальному upstream.
+
+
+## Управление физической памятью и frame allocation
+- [OSDev Wiki: Page Frame Allocation](https://wiki.osdev.org/Page_Frame_Allocation) — обзор bitmap, stack/free-list и buddy allocator, компромиссов поиска и фрагментации. Использовать как учебную отправную точку, а не как спецификацию.
+- [Writing an OS in Rust: Paging Implementation](https://os.phil-opp.com/paging-implementation/) — учебное объяснение BootInfoFrameAllocator, paging и безопасного отношения к областям памяти загрузчика; не считать пример готовым production allocator.
+- [rust-osdev/x86_64](https://github.com/rust-osdev/x86_64) — типы PhysFrame, paging abstractions и trait FrameAllocator; проверить конкретную версию, no_std, unsafe boundaries и адаптировать к внутреннему контракту Синицы.
+- [Redox kernel](https://github.com/redox-os/kernel) — исследовать текущую организацию физического менеджера памяти и RMM. Не считать внутренний allocator API стабильным или переносимым без аудита текущего upstream.
