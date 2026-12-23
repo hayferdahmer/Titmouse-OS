@@ -77,3 +77,10 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Writing an OS in Rust: Paging Implementation](https://os.phil-opp.com/paging-implementation/) — учебное объяснение BootInfoFrameAllocator, paging и безопасного отношения к областям памяти загрузчика; не считать пример готовым production allocator.
 - [rust-osdev/x86_64](https://github.com/rust-osdev/x86_64) — типы PhysFrame, paging abstractions и trait FrameAllocator; проверить конкретную версию, no_std, unsafe boundaries и адаптировать к внутреннему контракту Синицы.
 - [Redox kernel](https://github.com/redox-os/kernel) — исследовать текущую организацию физического менеджера памяти и RMM. Не считать внутренний allocator API стабильным или переносимым без аудита текущего upstream.
+
+
+## Виртуальная память и изоляция процессов
+- [Philipp Oppermann — Paging Introduction](https://os.phil-opp.com/paging-introduction/) — учебный разбор x86-64 paging, PML4 и page flags; сверять с официальными руководствами Intel/AMD.
+- [Redox OS](https://github.com/redox-os/redox) — изучить актуальную организацию memory manager/RMM и адресных пространств; не считать API стабильным без проверки upstream.
+- [OSDev Wiki — Paging](https://wiki.osdev.org/Paging) — справочный материал по page tables, PTE, TLB и page faults.
+- [seL4 Virtual Memory API](https://docs.sel4.systems/projects/sel4/api-doc.html) — capability-oriented модель управления mappings и memory objects.
