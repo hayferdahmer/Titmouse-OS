@@ -270,3 +270,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Slint](https://github.com/slint-ui/slint) — кандидатный UI toolkit для исследования; отдельно проверить runtime, target support, лицензирование, backend, dependencies и совместимость с ОС без готового стандартного userspace.
 
 Все ссылки — исследовательские референсы/кандидаты. Никакая библиотека, протокол, GPU API или crate не утверждены для production.
+
+
+## Аудио, realtime streaming и приватность микрофона — DEC-023
+- [PipeWire design](https://docs.pipewire.org/page_design.html) — референс media graph, nodes, shared ringbuffers и policy для доступа к устройствам/потокам. PipeWire допускает узлы как внутри server process, так и в отдельных процессах; полезно как аргумент против догмы «всегда два процесса» или «каждый модуль — отдельный daemon».
+- [Fuchsia audio driver streaming](https://fuchsia.dev/fuchsia-src/development/audio/drivers/streaming) и [RingBuffer API](https://fuchsia.dev/reference/fidl/fuchsia.hardware.audio/) — референсы shared VMO ring buffers, Start/Stop, позиционных уведомлений, размеров буфера, clock recovery и cache coherency. Обратить внимание: общая память требует строгого producer/consumer contract и корректной обработки DMA/cache.
+- [Fuchsia audio driver architecture](https://fuchsia.dev/fuchsia-src/development/audio/drivers/architecture) — референс разных вариантов декомпозиции audio drivers, controller/codec/DAI и ring buffers; интерфейсы меняются, поэтому сверять актуальную документацию, не переносить deprecated StreamConfig APIs как новый дизайн.
+- [VirtIO 1.4 Sound Device](https://docs.oasis-open.org/virtio/virtio/v1.4/virtio-v1.4.pdf) — нормативный референс виртуального PCM input/output device, control/event queues и shared-memory/message-based transport. Проверить поддержку выбранной версии в QEMU перед выбором для bring-up.
+- [rtrb](https://github.com/mgeier/rtrb) — кандидат на wait-free SPSC ring buffer; upstream указывает no_std при отключении std, но требуется alloc. Проверить license, exact version, memory model, shared address-space assumptions, cross-process suitability и тесты; crate не утверждён.
+- [ringbuf](https://github.com/agerasev/ringbuf) — исходная ссылка на Rust ringbuf; сравнить актуальный upstream/crate и точную семантику. Наличие lock-free API не доказывает пригодность для межпроцессной shared memory или real-time safety.
+- [Qubes OS audio architecture](https://doc.qubes-os.org/en/latest/developer/system/audio.html) — референс изоляции аудиоустройств и разделения доменов. Гарантии зависят от Qubes/Xen device-domain model; переносить только проверенные принципы, не предполагать эквивалентность процессной изоляции.
+
+Все ссылки — исследовательские референсы/кандидаты. Не утверждены PipeWire, cpal, rtrb, ringbuf, VirtIO-Sound, Intel HDA, USB Audio или конкретная частота дискретизации.
