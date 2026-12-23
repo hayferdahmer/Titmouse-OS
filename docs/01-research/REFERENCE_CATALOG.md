@@ -246,3 +246,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [UEFI specifications](https://uefi.org/specifications) — первичный источник для PK/KEK/db/dbx и Secure Boot policy. Эти ключи не являются TUF root keys и не заменяют OS manifest verification.
 
 Все перечисленные проекты — исследовательские референсы. Не выбраны алгоритм подписи, конкретный Rust crate, threshold value, срок Timestamp, trusted-time mechanism, custom-key UX или формат repository metadata сверх требования совместимости с принятой редакцией TUF.
+
+
+## Сетевая архитектура — DEC-021
+- [smoltcp](https://github.com/smoltcp-rs/smoltcp) и [API documentation](https://docs.rs/smoltcp/latest/smoltcp/) — кандидат на standalone/event-driven TCP/IP stack. Upstream перечисляет реализованные и отсутствующие функции; проверить нужный feature set, IPv6, DHCP, DNS, routing, fragmentation, socket semantics, fuzzing, license, dependencies и target. no_std/standalone дизайн не делает его готовой сетевой подсистемой ОС.
+- [Arti](https://arti.torproject.org/), [arti-client API](https://docs.rs/arti-client/latest/arti_client/) и [Arti crate](https://docs.rs/crate/arti/latest) — кандидат для Tor user-space service. Документация описывает async streams и базовую stream isolation через isolated clients/IsolationToken; это не гарантия уникального exit IP на каждый поток и не готовая IPC-интеграция. Проверить release, runtime, bootstrap, DNS, bridges/PT, advisories и resource limits.
+- [Redox OS networking](https://github.com/redox-os/netstack) и [Redox drivers](https://github.com/redox-os/drivers) — референсы user-space служб и драйверов; проверить актуальность конкретного netstack repository и его происхождение. Не считать сторонний fork Arti официальным upstream. Код не принимать без аудита.
+- [Qubes OS networking](https://www.qubes-os.org/doc/networking/) и [architecture](https://doc.qubes-os.org/en/latest/developer/system/architecture.html) — референсы compartmentalization, driver domain и сетевых Firewall/Proxy domains. Гарантии Qubes опираются на Xen/VM isolation и не переносятся автоматически на процессы микроядра.
+- [Fuchsia Netstack3 roadmap](https://fuchsia.dev/fuchsia-src/contribute/roadmap/2021/netstack3) — архитектурный референс user-space networking; документ roadmap исторический, поэтому проверять актуальную реализацию и интерфейсы.
+- [Aya](https://aya-rs.dev/) и [Aya docs](https://docs.rs/aya/latest/aya/) — Rust toolkit для eBPF. eBPF-программы загружаются/исполняются внутри Linux kernel; Aya не является user-space packet filter и не переносится напрямую в собственное микроядро.
+- [Arti stream isolation](https://docs.rs/arti-client/latest/arti_client/) — использовать для проверки реальной семантики circuit isolation; разделение потоков снижает некоторые риски связывания, но не предотвращает timing correlation, browser fingerprinting, login correlation и другие side channels.
+
+Все источники — исследовательские референсы. Не выбраны обязательные crates, драйверы, протоколы, DNS resolver, VPN implementation или eBPF design.
