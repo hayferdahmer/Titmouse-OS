@@ -233,3 +233,15 @@ Production-ready только после успешных tamper/corruption/fuzz
 - [ ] Проверить отсутствие утечки ключей/plaintext в audit logs, crash reports и recovery diagnostics.
 
 Критерии приёмки: неподтверждённые данные никогда не передаются как достоверные; область изоляции минимальна, но достаточна; DMA и незавершённый I/O обработаны до restart; boot loops предотвращаются; восстановление не перезаписывает оригинальные данные без проверенного протокола.
+
+## REC-01…REC-08 — A/B, локальная и внешняя Recovery (DEC-019)
+- [ ] **REC-01 — Trust chain inventory:** описать и проверить цепочку UEFI Secure Boot → EFI boot manager → config/manifest → kernel → init/recovery modules → system services; зафиксировать trust anchors, key rotation/revocation и firmware assumptions.
+- [ ] **REC-02 — Signed system manifest:** определить формат подписанного manifest (platform, component hashes/Merkle root, security version, compatibility, dependencies); выбрать signature algorithm только после cryptographic review.
+- [ ] **REC-03 — A/B slot metadata:** спроектировать authenticated metadata, active/candidate slot, bounded retry count, successful state, atomic update и recovery after torn writes.
+- [ ] **REC-04 — Inactive-slot updater:** писать только в неактивный слот; проверять пакет до записи, read-back после записи, manifest/root и slot bounds; fault-injection при потере питания.
+- [ ] **REC-05 — Boot health gate and rollback:** определить критерии успешного запуска через supervisor; ограничить попытки; разрешать rollback только на проверенную версию не ниже security-version floor; исключить restart loops.
+- [ ] **REC-06 — Local Recovery image:** минимальный initramfs-подобный образ без монтирования основного system slot; проверить его подпись, самостоятельную диагностику, восстановление и отсутствие автоматического TPM unlock.
+- [ ] **REC-07 — External signed Recovery media:** создать проверяемый USB/live image с независимой проверкой подписи и security version; проверить восстановление при повреждении обоих слотов, ESP и local Recovery; сохранить user data по умолчанию.
+- [ ] **REC-08 — Anti-rollback and recovery validation:** исследовать TPM NV monotonic state, firmware/EFI variable limitations, key rotation/revocation, TPM reset/replacement, power-loss atomicity и старые signed images; провести adversarial/fault-injection tests.
+
+Критерии приёмки: обновление никогда не изменяет работающий слот; любой выбранный для загрузки образ проверен; старый подписанный образ не обходит security-version floor; сбой обновления оставляет проверенный recovery path; внешний Recovery способен восстановить системные слоты без неявного форматирования пользовательского тома. A/B, local Recovery и external Recovery не считаются готовыми до проверки всей цепочки доверия.
