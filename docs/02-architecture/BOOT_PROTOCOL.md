@@ -165,3 +165,7 @@ Ed25519 и ed25519-dalek — исследовательские кандидат
 - Сетевой updater получает данные через network broker. Tor-only режим из сетевой политики применяется fail-closed; недоступность Tor не разрешает прямой egress. Независимо от транспорта клиент проверяет TUF metadata и подписи локально. Onion endpoint, TLS и certificate pinning не заменяют TUF.
 - После проверки metadata и образа применяются DEC-019 A/B правила: запись только в inactive slot, read-back verification, атомарное изменение slot state, health gate и rollback только в пределах security-version floor. TUF не заменяет anti-rollback state и recovery transaction.
 - Алгоритм подписей, Rust implementation, timestamp lifetime, trusted-time design и аппаратные гарантии остаются открытыми. Не считать Ed25519, tough, Sigstore или UEFI MOK утверждёнными компонентами.
+
+
+### DEC-024 — ACPI handoff и ранняя загрузка
+Загрузчик передаёт адрес ACPI RSDP как недоверенную платформенную ссылку; kernel/HAL проверяет signature, revision, checksum, длины, адреса и доступность памяти до чтения таблиц. Критичные для раннего старта статические данные (в частности, MADT для APIC topology) извлекаются до запуска user-space служб минимальным ограниченным кодом. Полный AML interpreter не запускается в ранней загрузке и размещается в изолированном user-space platform service. FADT и другие таблицы не дают права на произвольный I/O/MMIO: доступ предоставляется через проверенные resource descriptors и capabilities.
