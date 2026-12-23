@@ -31,7 +31,11 @@
 - [ ] Обеспечить zero-on-allocation до передачи фрейма новому владельцу.
 - [ ] Определить интерфейс FrameAllocator, независимый от конкретного алгоритма.
 - [ ] Определить требования SMP-синхронизации, затем реализовать конкурентный доступ.
-- [ ] Спроектировать виртуальную память, адресные пространства и потоки.
+- [ ] Реализовать виртуальную память по [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md): отдельное address space на процесс.
+- [ ] Обеспечить User/Supervisor separation, W^X и отсутствие HHDM в user-space.
+- [ ] Реализовать явную shared memory только через IPC/capabilities; покрыть lifecycle и revoke тестами.
+- [ ] Проверить page faults, map/unmap races, TLB invalidation/shootdown и SMP.
+- [ ] Оценить KPTI по CPU baseline и threat model отдельным решением.
 - [ ] Спроектировать IPC и capabilities.
 - [ ] Отложить специализированный DMA/contiguous allocator до появления требований первого драйвера.
 - [ ] Добавить boundary tests, fuzzing и fault injection.
