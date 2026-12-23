@@ -102,3 +102,14 @@
 - [ ] Реализовать и проверить таймерное вытеснение, interrupt-safe rescheduling и SMP reschedule/IPI.
 - [ ] Исследовать ограниченную time-slice donation для синхронного IPC; включать только после измерений, threat review и тестов бюджета/отмены/ошибок сервера.
 - [ ] Проверить гонки очередей, wakeup races, блокировки, interrupt context, CPU affinity и нагрузочные сценарии.
+
+
+### Синхронизация ядра и user-space (DEC-010)
+- [ ] Определить контракт spinlock, mutex и IRQ-safe spinlock: допустимые контексты, preemption, IRQ state, SMP и memory ordering.
+- [ ] Ввести правила lock ordering/lock nesting и статический/тестовый аудит циклических зависимостей; конкретный порядок утвердить после анализа реальных структур.
+- [ ] Реализовать минимальные kernel wait/wakeup primitives с проверкой lost wakeups, cancellation, timeout и завершения ожидаемого потока.
+- [ ] Определить политику блокировок при работе с IPC, scheduler, VM и frame/heap allocators; не удерживать spinlock на длительных операциях.
+- [ ] Проверить priority inversion и интеграцию с DEC-009 priority inheritance.
+- [ ] Исследовать user-space synchronization library и IPC events/ports; отдельно сравнить Futex-like protocol по безопасности и сложности.
+- [ ] Для каждого lock-free участка требовать обоснование, memory-ordering review, ABA analysis, stress tests и benchmark.
+- [ ] Добавить SMP stress tests, interrupt reentrancy tests, lock contention tests и fault injection.
