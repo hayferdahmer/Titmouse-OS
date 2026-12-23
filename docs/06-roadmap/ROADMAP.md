@@ -275,3 +275,17 @@ Production-ready только после успешных tamper/corruption/fuzz
 - [ ] **NET-10 — Dependency audit:** оценить smoltcp, Arti, Redox networking/drivers и Fuchsia references по актуальному коду, лицензии, API, unsafe, target/runtime, coverage, advisories и maintenance. Не добавлять Aya/eBPF без отдельного архитектурного решения.
 
 Критерии приёмки: приложение не получает сеть сверх capability; Tor-only не имеет direct fallback и DNS leak на IPv4/IPv6; отказ критической службы приводит к deny/fail-closed; драйвер не управляет политикой; shared memory не допускает нарушения владения/границ; зависимости проходят отдельный аудит.
+
+
+### GFX — графическая подсистема (DEC-022)
+- **GFX-01:** зафиксировать display/input/compositor/window-management boundaries и capability contracts.
+- **GFX-02:** QEMU framebuffer prototype с CPU/software composition; корректная проверка размеров, stride, pixel format, alignment и границ памяти.
+- **GFX-03:** определить surface/buffer protocol: ownership, rights, lifetime, generation, synchronization/fences, quotas, damage regions и backpressure.
+- **GFX-04:** реализовать compositor-mediated focus/input routing, изоляцию приложений и защищённые системные декорации.
+- **GFX-05:** clipboard policy с явным междоменным подтверждением, уведомлением и ограничениями передачи.
+- **GFX-06:** screen capture/recording deny-by-default с consent UI и ограниченными отзывными capabilities.
+- **GFX-07:** fault supervision/restart compositor и input/display services; определить безопасное поведение при потере display service.
+- **GFX-08:** GPU/display acceleration backend только после стабильного буферного контракта; аудит MMIO, DMA/IOMMU, GPU command validation и reset lifecycle.
+- **GFX-09:** security, fuzz, malformed-buffer, race, stale-handle, focus-stealing, clipboard leakage, spoofing, crash/recovery и QEMU integration tests.
+
+Конкретные GPU, протокол, рендерер и Rust crates остаются открытыми до сравнительного аудита и прототипа.
