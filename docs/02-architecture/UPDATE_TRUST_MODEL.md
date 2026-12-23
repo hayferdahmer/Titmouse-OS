@@ -98,3 +98,6 @@ TUF остаётся механизмом доверия к repository metadata 
 Build provenance и TUF release signatures решают разные задачи. Provenance связывает artifact digest с source revision, builder identity, build definition, toolchain и inputs; TUF metadata управляет доверием клиента к repository targets, версиям, делегациям и freshness. Provenance signing key не является TUF Root key и не заменяет release approval.
 
 Обычные CI jobs не имеют доступа к offline TUF Root/Targets signing keys. После успешных PR/integration gates release candidate проходит SBOM/provenance generation, artifact digest verification, независимый approval и release signing ceremony. Только после этого artifact публикуется как TUF target. CI-produced artifact не становится trusted release автоматически. Root rotation/threshold и delegated roles остаются под DEC-020.
+
+## Общая модель угроз — DEC-031
+Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
