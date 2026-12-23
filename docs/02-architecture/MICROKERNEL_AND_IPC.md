@@ -28,3 +28,8 @@ Tor, VPN и WARP-подобный туннель не взаимозаменяе
 
 ## Критерии готовности спецификации
 Определены syscall ABI и IPC protocol; lifecycle capabilities; memory ownership и shared-memory semantics; crash/restart/recovery; security invariants и threat model; unit/integration/fuzz/fault-injection тесты; IPC latency/throughput; отсутствие прямого сетевого обхода в Tor-only режиме; проверяемые полномочия для графических буферов и DMA.
+
+
+## Виртуальная память и адресные пространства
+
+Модель адресных пространств, явная shared memory, W^X и архитектурный задел под KPTI определены в [VIRTUAL_MEMORY.md](VIRTUAL_MEMORY.md) (DEC-007). Каждому процессу соответствует отдельное address space; общие страницы отображаются только через IPC и ограниченные capabilities. HHDM остаётся внутренним отображением ядра и не предоставляется user-space.
