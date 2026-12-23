@@ -63,3 +63,6 @@ smoltcp — кандидат для прототипа IP/TCP/UDP, но upstream
 
 ## Package Manager — сетевые полномочия (DEC-029)
 Package Manager/Resolver — user-space client без ambient network access. Репозитории и package targets доступны только через Network Broker с текущей egress policy; в Tor-only режиме direct egress и DNS fallback запрещены, включая ошибки Tor/bootstrap/reconnect. TUF metadata и package content verification выполняются локально независимо от транспорта. Отказ сети не является основанием ослаблять проверку подписи/metadata или переключаться на clearnet.
+
+## Общая модель угроз — DEC-031
+Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
