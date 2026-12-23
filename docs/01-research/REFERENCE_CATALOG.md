@@ -342,3 +342,15 @@ References are architectural study material only. No kernel ABI, Rust crate, man
 - [Whonix documentation](https://www.whonix.org/wiki/Advanced_Documentation) — privacy-oriented operational reference; конкретная logging policy must be checked against current docs and not treated as an OS security proof.
 
 Ни Fuchsia Archivist, systemd journal/FSS, OpenTelemetry, tracing/log crates или Whonix policy не утверждены как зависимости/готовые компоненты. Требуется проверять версии, лицензии, allocator/no_std requirements, unsafe, concurrency, storage behavior, privacy defaults и соответствие собственным IPC/capability boundaries.
+
+
+## Пакетная система и неизменяемые приложения — DEC-029
+- [Fuchsia Software Delivery](https://fuchsia.dev/fuchsia-src/get-started/learn/intro/packages) и [Fuchsia Packages](https://fuchsia.dev/fuchsia-src/concepts/packages/package) — package tree, metadata FAR, content-addressed BLOBs, TUF repositories, package resolver и on-demand delivery; референс, не готовая спецификация Синицы.
+- [Fuchsia BlobFS](https://fuchsia.dev/fuchsia-src/concepts/filesystems/blobfs) — immutable, content-addressable, verified blobs and GC design. Его Merkle algorithm не следует автоматически заменять BLAKE3.
+- [OSTree overview](https://ostreedev.github.io/ostree/introduction/) и [atomic upgrades](https://github.com/ostreedev/ostree/blob/main/docs/atomic-upgrades.md) — content-addressed object store, immutable trees, atomic deployments and rollback; OSTree дополняет package manager.
+- [Nix — How Nix Works](https://nixos.org/guides/how-nix-works/) — store paths, dependency isolation and reproducible-build reference.
+- [TUF metadata roles](https://theupdateframework.io/docs/metadata/) — Root/Targets/Snapshot/Timestamp, delegated roles, target hashes/lengths and metadata expiration.
+- [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) — candidate for benchmarking/content digest, not approved.
+- [awslabs/tough](https://github.com/awslabs/tough) — Rust TUF candidate already noted in DEC-020; verify exact release and delegated-role profile.
+
+Fuchsia FAR/BlobFS, OSTree, Nix, BLAKE3, Ed25519, tough and any dependency solver are references/candidates only. No package format, algorithm or dependency approved by DEC-029.
