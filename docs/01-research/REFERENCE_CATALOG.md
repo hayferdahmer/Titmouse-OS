@@ -318,3 +318,15 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Xous OS](https://github.com/betrusted-io/xous-core) — Rust microkernel/service identifier and IPC design reference; SID/CID is not automatically equivalent to a full object-capability security model.
 
 References are architectural study material only. No kernel ABI, Rust crate, manifest schema or third-party sandbox runtime is approved by DEC-026.
+
+
+
+## Запуск и супервизия служб — DEC-027
+- [Fuchsia Component Manager](https://fuchsia.dev/fuchsia-src/concepts/components/v2/component_manager) — reference для component lifecycle, capability routing и управления компонентами; не готовая архитектура для прямого копирования.
+- [Erlang/OTP Design Principles — Supervision Trees](https://www.erlang.org/doc/system/design_principles.html) — стратегии перезапуска, supervision trees и изоляция отказов; применять идеи с учётом того, что OS services имеют аппаратные ресурсы, DMA и capability revocation.
+- [Redox OS init](https://github.com/redox-os/init) — Rust-based init reference; проверять текущую реализацию, границы полномочий, конфигурацию, license и зрелость.
+- [Oxide Hubris documentation](https://hubris.oxide.computer/reference/) — reference для supervisor/task faults и восстановления в embedded environment; модель ресурсов и аппаратная платформа отличаются от desktop OS.
+- [systemd socket activation](https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html) — reference для отложенного запуска службы при наличии заранее созданного socket endpoint; не переносить POSIX socket semantics автоматически на capability IPC.
+- [Fuchsia component lifecycle](https://fuchsia.dev/fuchsia-src/concepts/components/v2/lifecycle) — reference для start/stop/resolve lifecycle and component manager responsibilities.
+
+Из этих проектов заимствуются отдельные принципы: декларативные контракты и capability routing (Fuchsia), ограниченные стратегии восстановления (Erlang/OTP), минимальный Rust init (Redox), supervisor-owned task lifecycle (Hubris), on-demand activation (systemd). Их security guarantees не считаются взаимозаменяемыми. Endpoint preservation не гарантирует безопасный replay in-flight requests; process restart не прекращает DMA; PID/service name не является authority. Ни один framework, crate, IPC ABI, manifest schema или restart threshold не утверждён DEC-027.
