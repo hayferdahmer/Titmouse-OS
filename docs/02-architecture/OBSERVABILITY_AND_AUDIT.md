@@ -105,3 +105,6 @@ Metrics и tracing — отдельные opt-in/локальные каналы
 Не выбраны: число процессов, kernel buffer size/algorithm, record schema, persistent audit retention, exact event allowlist, cryptographic hash/signature algorithm, forward-secure key evolution, TPM binding, trusted time, crash dump format, metrics/tracing backend и Rust crates. tracing, tracing-core, log, Fuchsia Archivist and systemd FSS are references/candidates only; exact version, license, allocator/no_std requirements, unsafe code, concurrency and integration must be audited before dependency approval.
 
 Реализация планируется по OBS-01…OBS-12 в ROADMAP.
+
+## Общая модель угроз — DEC-031
+Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
