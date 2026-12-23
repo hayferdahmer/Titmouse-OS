@@ -492,3 +492,17 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить Trust Downgrade policy: после подтверждённого integrity/security failure запретить автоматическую TPM-assisted unlock в затронутом flow; не трактовать PCR как NVRAM flag.
 - [ ] Проверить best-effort zeroization/flush с bounded timeout; не блокировать handoff и не обещать очистку неподконтрольных копий.
 - [ ] Fault injection: повреждённая capsule, persistent sink failure, torn write, replay, reset variations, boot-loop, Recovery signature failure, TPM policy downgrade, Limine handoff interoperability и interrupted A/B recovery.
+
+### Этап 2F — гибридное хранение Boot Handoff Capsule (DEC-037)
+- [ ] Определить platform capability discovery и контракт backend qualification отдельно для каждого reset type.
+- [ ] Исследовать выделенную Boot Control metadata region как основной постоянный backend-кандидат; определить layout, ownership, block I/O, write ordering, flush/barrier и readback semantics.
+- [ ] Реализовать отдельный проверенный reader/writer для Boot Control; не предполагать, что Limine читает произвольный BCB/раздел без специальной реализации.
+- [ ] Проверить Reserved RAM persistence на целевых платформах и reset paths; исключить диапазон из allocator и определить владельца/жизненный цикл.
+- [ ] Оценить UEFI NVRAM и ACPI ERST как альтернативные backend с проверкой endurance, atomicity, permissions, availability и recovery interoperability.
+- [ ] Спроектировать ping-pong/two-slot record protocol с generation, version, length, bounded payload и commit/readback semantics.
+- [ ] Определить криптографическую аутентификацию и lifecycle ключей; не считать ephemeral session key доступным после reboot и не считать CRC криптографической защитой.
+- [ ] Определить anti-rollback anchor; если доверенного monotonic storage нет, явно ограничить replay/boot-loop guarantees.
+- [ ] Утвердить portable byte-level schema, endian rules, versioning и strict validation; не фиксировать ABI layout через `#[repr(C)]`.
+- [ ] Реализовать `UNVERIFIED_CRASH` fallback без автоматического blanket full scan или необоснованного требования ручной аутентификации.
+- [ ] Fault injection: torn/reordered writes, interrupted flush, stale replay, counter rollback, TPM absent, key unavailable, warm/cold reset, power loss, disk hang, RAM clobber, both backends unavailable и Limine/Recovery interoperability.
+
