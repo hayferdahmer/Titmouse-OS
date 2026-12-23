@@ -220,3 +220,16 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Linux kernel DMA API](https://docs.kernel.org/core-api/dma-api.html) — справочный материал для проектирования DMA lifecycle; конкретный IOMMU/device quiesce contract Синицы должен быть определён отдельно.
 
 Все источники — сравнительные инженерные референсы. Их режимы не копируются буквально; политика Синицы определяется DEC-018 и собственными threat model, capability model, recovery state machine и тестами.
+
+## A/B updates, verified boot и Recovery — DEC-019
+- [Android A/B system updates](https://source.android.com/docs/core/ota/ab) — референс inactive-slot updates, bootable/successful state и fallback. Использовать для изучения state machine, не копировать Android partition layout или boot-control ABI.
+- [Android A/B implementation details](https://source.android.com/docs/core/ota/ab/ab_implement) — референс slot suffix, retry count, successful/unbootable state и управления активным слотом.
+- [ChromiumOS Verified Boot](https://www.chromium.org/chromium-os/chromiumos-design-docs/verified-boot/) — исследовать проверяемую цепочку загрузки и rollback protection; актуальность и конкретные TPM semantics проверять по текущим источникам перед проектированием.
+- [RAUC basic concepts](https://rauc.readthedocs.io/en/latest/basic.html) — референс подписанных update bundles, slot groups и безопасного обновления embedded Linux; не переносить готовую реализацию без адаптации к микроядру.
+- [Limine Secure Boot usage](https://github.com/limine-bootloader/limine/blob/v12.x/USAGE.md) — текущая документация описывает подпись EFI executable, enrolled config hash и проверку хэшей загружаемых файлов при активном Secure Boot. Это не доказывает наличие полноценного A/B manager, signed OS manifest или monotonic anti-rollback; проверять конкретный release/commit.
+- [UEFI specifications](https://uefi.org/specifications) — первичный источник для Secure Boot variables и firmware boot services. Secure Boot, measured boot и OS anti-rollback — разные свойства.
+- [TPM 2.0 Library Specification](https://trustedcomputinggroup.org/resource/tpm-library-specification/) — нормативный источник для NV indices, authorization policy и monotonic counter semantics; выбрать конкретную редакцию и проверить hardware behavior до реализации.
+- [ed25519-dalek](https://docs.rs/ed25519-dalek/latest/ed25519_dalek/) — кандидат для проверки Ed25519 в Rust; текущая документация заявляет no_std при отключённых default features. Это не approval: проверить точную версию, backend/target, зависимости, strict verification, тест-векторы, unsafe, лицензию и аудит.
+- [Linux dm-verity](https://docs.kernel.org/admin-guide/device-mapper/verity.html) — дополнительный референс проверки immutable image по Merkle tree; root digest должен быть аутентифицирован подписанным manifest/boot chain.
+
+Все источники — исследовательские референсы. Не выбраны формат partition table/slot metadata, алгоритм подписи, Rust crate, anti-rollback implementation или окончательная recovery UX.
