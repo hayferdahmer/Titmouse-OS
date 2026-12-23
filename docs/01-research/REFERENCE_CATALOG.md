@@ -282,3 +282,14 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Qubes OS audio architecture](https://doc.qubes-os.org/en/latest/developer/system/audio.html) — референс изоляции аудиоустройств и разделения доменов. Гарантии зависят от Qubes/Xen device-domain model; переносить только проверенные принципы, не предполагать эквивалентность процессной изоляции.
 
 Все ссылки — исследовательские референсы/кандидаты. Не утверждены PipeWire, cpal, rtrb, ringbuf, VirtIO-Sound, Intel HDA, USB Audio или конкретная частота дискретизации.
+
+
+## ACPI и управление питанием — DEC-024
+- [ACPI Specification 6.6](https://uefi.org/specifications) — нормативный источник по static tables, AML, processor power states, thermal management, sleep/wake, FADT/MADT и HW-reduced ACPI. Сверять конкретные версии и errata; поддержка ACPI firmware часто неполная или platform-specific.
+- [rust-osdev/acpi](https://github.com/rust-osdev/acpi) — Rust workspace для статических ACPI таблиц и AML. Документация прямо отмечает, что no-allocator API ограничен поиском RSDP/перечислением таблиц, а расширенные функции и AML требуют alloc; это не доказательство готовности AML interpreter к изолированному user-space ABI или production firmware diversity. Кандидат, не зависимость.
+- [aml crate](https://docs.rs/aml/latest/aml/) — AML interpreter candidate; документация описывает parsing DSDT/SSDT и вызов control methods. Требуются audit completeness, fuzzing, resource limits и capability-based operation broker.
+- [Linux swap suspend documentation](https://www.kernel.org/doc/html/latest/power/swsusp.html) — референс временного ключа для шифрования hibernation image/swap и его уничтожения после успешного resume. Это не готовая схема для Синицы; нужно отдельно определить atomicity, failed resume, crash and key recovery.
+- [ACPI sleep/wake specification](https://uefi.org/specs/ACPI/6.6/16_Waking_and_Sleeping.html) — S3/S4 entry/wake sequencing, AML control methods и hardware sleep registers.
+- [ACPI sleep states definitions](https://uefi.org/specs/ACPI/6.6/02_Definition_of_Terms.html) — различия S3/S4/S5. Не считать, что все платформы поддерживают S3; учитывать modern S0 low-power idle/S0ix и firmware configuration.
+
+Репозитории Redox drivers/acpid, Fuchsia power management и дополнительные Rust crates должны быть отдельно изучены по конкретным версиям перед внесением в approved dependencies. Никакой crate/threshold/state support не утверждён.
