@@ -462,3 +462,4 @@ Out-of-scope v1.0 явно включает отсутствие гаранти�
 
 Модель, активы, противники, attack surfaces, trust boundaries, invariants, профили, Recovery, residual risks и acceptance tests нормативно описаны в [THREAT_MODEL.md](../02-architecture/THREAT_MODEL.md). DEC-031 не заменяет специализированные контракты DEC-001…030; она связывает их общей моделью угроз. Архитектурные требования не считаются реализованными до тестов и независимой проверки.
 
+Итоговая проверка DEC-001…DEC-031: [ARCHITECTURE_CONSISTENCY_AUDIT.md](ARCHITECTURE_CONSISTENCY_AUDIT.md). Нормативная модель угроз: [THREAT_MODEL.md](../02-architecture/THREAT_MODEL.md).
