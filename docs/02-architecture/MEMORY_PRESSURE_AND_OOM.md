@@ -256,3 +256,21 @@ Backend discovery/qualification выполняется по платформе �
 #### Required validation
 Проверить: disk controller hang, partial/torn writes, reordered writes, interrupted flush, readback mismatch, corrupt slots, stale/replayed valid records, counter rollback, key unavailable, TPM absent/policy mismatch, invalid schema/length/version, reserved RAM overwritten by allocator, warm/cold reset persistence, power loss, Limine handoff interoperability, unavailable Recovery reader, simultaneous backend failures и bounded timeout. До прохождения испытаний backend остаётся experimental.
 
+### DEC-038 — доверенный monotonic counter и уровни anti-rollback
+
+Выбрана гибридная модель: TPM 2.0 NV Counter — предпочтительный кандидат после квалификации; альтернативный platform-backed monotonic backend допускается только при доказанной поддержке и защищённом пути доступа. При отсутствии квалифицированного якоря используется явно деградированный режим SoftwareOnlyDegraded; MAC, подпись, generation и ping-pong slots сами по себе не предотвращают replay старой корректной копии.
+
+NV writes должны быть редкими и ограниченными. Запрещено увеличивать TPM counter на каждое штатное выключение или каждую запись Boot Handoff Capsule. Точные security events, транзакции и правила повторов задаются отдельным протоколом. Write-endurance не задаётся универсальной цифрой: проверяются характеристики конкретного TPM, firmware behavior, NV limits и последствия TPM clear/update. User-space не получает прямого доступа к increment; требуется узкий доверенный authority, rate limiting, quotas и audit для защиты от wear-out DoS.
+
+TPM NV attributes и policies (TPMA_NV_POLICYWRITE, PolicyPCR, hierarchy/ownership attributes и прочие) выбираются только после проверки TCG semantics и platform behavior. Нельзя считать фиксированную комбинацию универсальной. PCR-bound write policy обязана учитывать легитимные обновления measured boot и Recovery; она не должна создавать необратимую блокировку восстановления.
+
+RPMB и иные platform backends остаются кандидатами, а не общей возможностью любого NVMe/eMMC/UFS. Требуются конкретная поддержка устройства/controller, provisioning/authentication key, доверенный boot/recovery access path, документированные counter/replay semantics и fault-injection.
+
+AntiRollbackLevel фиксируется в RecoveryReason и audit:
+- HardwareBackedQualified — backend и протокол квалифицированы; это не абсолютная защита от компрометации TPM/firmware.
+- SoftwareOnlyDegraded — независимого monotonic anchor нет; подлинность записи может проверяться, но физический replay старой копии надёжно не предотвращается.
+- UnavailableOrFaulted — ожидаемый anchor недоступен, повреждён, policy mismatch или операция отказала; запрещено молча понижать гарантию.
+
+Уровень отражает фактическую qualification/health, а не факт обнаружения TPM. Hardened/Amnestic могут ограничивать высокорисковые операции без квалифицированного anchor; базовая загрузка старого оборудования и QEMU не блокируется автоматически. Транзакция anchor/capsule/A-B state должна иметь определённые ordering, power-loss recovery и идемпотентность. При ошибке нельзя заменять hardware anchor software counter на том же диске и продолжать заявлять anti-rollback.
+
+Обязательные проверки: TPM absent/clear/lockout/NV exhaustion, legitimate PCR changes, firmware update, authorization loss, power loss вокруг increment/commit, stale capsule/A-B replay, counter mismatch, RPMB key/controller failure, QEMU/software-only и Recovery без qualified anchor. Конкретные атрибуты, write budget, event triggers и backend matrix остаются открытыми до протокольной и аппаратной квалификации.
