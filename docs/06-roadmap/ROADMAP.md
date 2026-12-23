@@ -127,3 +127,21 @@
 - [ ] **IPC-09:** Подготовить IPC unit/integration/fuzz tests, SMP stress, fault injection, server crash/restart tests и измерения latency/throughput.
 - [ ] **IPC-10:** Проверить графический путь (shared frame buffers + notification), сетевой путь (bounded stream buffers + policy broker) и драйверные уведомления без выдачи приложениям произвольных физических адресов.
 - [ ] **IPC-11:** Зафиксировать ABI/versioning и совместимость user-space IPC libraries до объявления API стабильным.
+
+
+## SYS-01 — syscall ABI и user-space системные библиотеки (DEC-012)
+- **SYS-01A — kernel object inventory:** определить минимальные syscall по уже утверждённым объектам: address space, thread, endpoint, notification, memory object, capability, timer и device interface. Не задавать искусственную цель по числу вызовов.
+- **SYS-01B — x86-64 entry/exit:** специфицировать SYSCALL/SYSRET MSR setup, register ABI, per-CPU state, GS handling, kernel stack transition, interrupt/preemption rules, canonical address checks и безопасный return path по Intel/AMD manuals.
+- **SYS-01C — user memory access:** реализовать проверяемые UserPtr/copyin/copyout helpers, проверку диапазонов и overflow, permissions, fault recovery и tests на unmapped/read-only/malicious pointers.
+- **SYS-01D — stable user ABI:** определить версионирование, error convention, handles/capabilities, syscall numbering policy и библиотечную обёртку libsynitsa; vDSO — только если есть конкретные безопасные fast-path use cases.
+- **SYS-01E — user-space APIs:** файловый API через file service, sockets/network API через network broker, event/wait APIs, графический API через compositor; определить границы POSIX compatibility.
+- **SYS-01F — Rust ecosystem:** исследовать target specification, core, alloc, std PAL/sys layer и runtime prerequisites; прототипировать поэтапно, не обещая совместимость Arti/Slint до выполнения их platform requirements.
+
+Критерии приёмки:
+- syscall surface документирован и не содержит файловой системы, TCP/IP или графического композитора внутри ядра;
+- syscall entry/exit корректно сохраняет контекст и безопасно обрабатывает исключения, прерывания, preemption и возврат в user mode;
+- пользовательские адреса проверяются по всему диапазону с overflow/canonicality/permission checks; invalid pointers дают контролируемую ошибку, а не kernel crash;
+- ABI не смешивает автоматически System V function ABI с syscall register ABI;
+- приложения используют библиотечные wrappers; изменение внутренних syscall numbers не ломает публичный user-space API без versioning policy;
+- POSIX/Rust std compatibility заявляется только по реально реализованным и протестированным возможностям;
+- тесты включают fuzzing syscall arguments, pointer faults, concurrent teardown, malicious handles и ABI compatibility.
