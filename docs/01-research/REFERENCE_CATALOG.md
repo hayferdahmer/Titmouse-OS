@@ -101,3 +101,10 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Redox kernel](https://github.com/redox-os/kernel) — исследовать текущие структуры потоков, scheduler и context switch в Rust OS. Не переносить реализацию без проверки актуального upstream, лицензии, target и модели безопасности.
 - [seL4 API documentation — Threads and Scheduling](https://docs.sel4.systems/projects/sel4/api-doc.html) — референс приоритетов, scheduling contexts и бюджетов процессорного времени; модель seL4 не копировать автоматически, сопоставлять с IPC и capability design Синицы.
 - [Intel 64 and IA-32 Architectures Software Developer's Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) и [AMD64 Architecture Programmer's Manual](https://www.amd.com/en/search/documentation/hub.html) — первичные источники для interrupt delivery, APIC/CPU state, XSAVE/XRSTOR и требований к context switch. Закреплять редакции, соответствующие поддерживаемым CPU.
+
+
+## Синхронизация Rust, блокировки и ожидание
+- [Rust Atomics and Locks — Mara Bos](https://github.com/m-ou-se/rust-atomics-and-locks) — учебный и практический референс атомарных операций, spinlocks, mutexes и memory ordering. Использовать для понимания и тестирования, не считать код автоматически пригодным для kernel/interrupt context.
+- [parking_lot](https://github.com/Amanieu/parking_lot) — референс user-space блокировок и парковки потоков; зависит от окружения и не является готовым kernel primitive для no_std ядра.
+- [Philipp Oppermann — Hardware Interrupts / Deadlocks](https://os.phil-opp.com/hardware-interrupts/#deadlocks) — пример deadlock при взаимодействии прерываний и блокировок, включая временное отключение прерываний.
+- [Redox kernel](https://github.com/redox-os/kernel) — исследовать актуальные sync primitives, IRQ-safe locking и wait queues; перед заимствованием проверять upstream, target, лицензии и контекст использования.
