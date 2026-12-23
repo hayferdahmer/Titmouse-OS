@@ -47,3 +47,6 @@ Raw input и точные timestamps чувствительны. Обычные 
 
 ## 11. Research candidates
 VirtIO 1.3 Input specification, Linux Input subsystem, Wayland seat/focus protocol, USBGuard, pc-keyboard, virtio-drivers, usbd-hid и kbvm — research references/candidates only. До adoption проверить версию, license, upstream, no_std/alloc, unsafe, parser bounds, fuzzing, feature coverage и ABI fit. Ни один crate/driver не утверждён как обязательная зависимость.
+
+## Общая модель угроз — DEC-031
+Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
