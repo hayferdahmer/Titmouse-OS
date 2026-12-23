@@ -56,3 +56,6 @@ Malicious archives, path traversal, decompression bombs, symlink/hardlink attack
 Не выбраны package archive format, manifest schema, digest/signature algorithms, signing roles, repository layout, verifier process boundary, dependency solver, shared runtime ABI, app-data migration format, package store filesystem, delta updates, retention/rollback window and GC implementation. Fuchsia packages/BlobFS, OSTree, Nix, TUF, BLAKE3, Ed25519 and tough are research references/candidates only; no dependency or algorithm approved by DEC-029.
 
 Реализация tracked by PKG-01…PKG-12 in ROADMAP.
+
+## Общая модель угроз — DEC-031
+Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
