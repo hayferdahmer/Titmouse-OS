@@ -230,3 +230,29 @@ Boot manager/Recovery отслеживает ограниченное число
 
 ### 13.6 Проверки
 Проверить: отказ/исчерпание persistent sink; torn/partial capsule; повреждённую, устаревшую и replayed capsule; холодный и тёплый reset; Recovery image verification failure; boot-loop и повреждение counter; отсутствие monotonic storage; integrity failure с TPM-assisted unlock disabled; OOM без необоснованного trust downgrade; zeroization best-effort и недоступные копии; interrupted flush; Limine interoperability; A/B rollback после чистой загрузки.
+
+### 13.7 DEC-037 — гибридное хранение Boot Handoff Capsule
+
+#### Backend policy
+Используется гибридная модель с проверкой возможностей платформы. Предпочтительный постоянный backend-кандидат — выделенная Boot Control metadata region на накопителе. Reserved RAM может быть вторичным быстрым каналом только при доказанной сохранности через конкретный reset type. UEFI NVRAM и ACPI ERST остаются альтернативами. Ни один backend не считается обязательным или доступным по умолчанию.
+
+Отдельный раздел/диапазон не означает, что Limine умеет читать его формат. Нужен отдельный проверенный reader/writer в загрузочной цепочке или Recovery. Аварийная запись не должна требовать полноценной файловой системы; block I/O, ordering, flush/barrier, readback и durability semantics должны быть определены для конкретного backend. При зависании дискового контроллера disk backend может оказаться недоступен.
+
+Reserved RAM исключается из Bitmap Allocator и имеет строгого владельца. Сохранность при warm reset проверяется на целевой платформе; cold reset и потеря питания не сохраняют volatile state. Linux pstore/ramoops — только референс.
+
+#### Torn-write and record format
+Предпочтителен bounded ping-pong формат из двух независимых record slots либо эквивалентный журнал. Запись выполняется в неактивный слот; каждый record содержит version, length, generation/sequence, reason code, bounded identifiers, digest и commit state. Backend подтверждает commit только после проверяемых flush/readback/order guarantees. Recovery выбирает самый новый полностью валидный record. Если durability semantics неизвестны, нельзя обещать защиту от torn write.
+
+CRC32C может выявлять случайное повреждение, но не защищает от злонамеренной подмены. MAC/signature применяется только с проверенной схемой ключей. `seq_num` и два слота не защищают от replay старой корректной копии.
+
+#### Authentication, rollback and schema
+Runtime доступ ограничивается capabilities и доступен только доверенному boot/recovery контурy. Для offline tampering нужна криптографическая аутентификация. Эфемерный session key нельзя считать доступным после reboot без защищённой передачи/обёртывания. TPM-sealed key — platform-specific кандидат с measured-boot policy, а не обязательная зависимость. Защита от rollback требует независимого доверенного monotonic anchor; без него counter/anti-replay guarantees ограничены и должны быть обозначены.
+
+Формат — переносимая byte-level schema с фиксированным endian, version/length, allowlisted reason codes, строгой проверкой диапазонов и reserved fields. Не полагаться на `#[repr(C)]`, padding или конкретный ABI. Размер record и алгоритмы не утверждаются до выбора backend и анализа протокола.
+
+#### Backend failure semantics
+Backend discovery/qualification выполняется по платформе и reset type. Один канал может отказать; bounded handoff продолжается без бесконечных повторов и без ожидания недоступного sink. При отказе обоих каналов Recovery трактует отсутствие capsule как `UNVERIFIED_CRASH`, проверяет boot-chain trust и критические A/B metadata. Полная диагностика/repair и дополнительная аутентификация запускаются по evidence и security policy, а не автоматически только из-за отсутствия записи.
+
+#### Required validation
+Проверить: disk controller hang, partial/torn writes, reordered writes, interrupted flush, readback mismatch, corrupt slots, stale/replayed valid records, counter rollback, key unavailable, TPM absent/policy mismatch, invalid schema/length/version, reserved RAM overwritten by allocator, warm/cold reset persistence, power loss, Limine handoff interoperability, unavailable Recovery reader, simultaneous backend failures и bounded timeout. До прохождения испытаний backend остаётся experimental.
+
