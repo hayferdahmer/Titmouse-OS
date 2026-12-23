@@ -259,3 +259,19 @@ Production-ready только после успешных tamper/corruption/fuzz
 - [ ] **SIGN-10 — Adversarial validation:** тесты compromised timestamp/targets/root keys, threshold edge cases, freeze/rollback, stale clock, mirror compromise, partial metadata publication, key rotation/revocation, user-key injection, interrupted update и Recovery.
 
 Критерии приёмки: один скомпрометированный делегированный ключ не может менять root trust; обновление принимается только после полной TUF/manifest/boot policy проверки; freeze/rollback обнаруживаются в рамках документированной модели времени и anti-rollback; пользовательский ключ не подменяет официальный trust path; в Tor-only режиме updater не обходит Tor; процедуры ротации и восстановления проверены fault-injection и независимым review.
+
+
+## Сетевая подсистема — DEC-021
+
+- [ ] **NET-01 — Network Broker contract:** определить субъект/identity, capabilities, egress policy, quotas, revocation, inheritance и audit.
+- [ ] **NET-02 — User-space datapath:** прототипировать сетевой драйвер, ограниченные DMA buffers, IPC interface и IP stack; измерить границы служб.
+- [ ] **NET-03 — Protocol coverage:** составить feature matrix IPv4/IPv6, ARP/ND, TCP/UDP, DHCP, routing, fragmentation, MTU, ICMP и нужных расширений.
+- [ ] **NET-04 — DNS policy:** определить resolver API, bootstrap Tor, запрет обходных DNS transports и поведение при ошибках.
+- [ ] **NET-05 — Tor-only enforcement:** доказать отсутствие прямого IPv4/IPv6 egress при отказе Tor, reconnect, multi-homing и service restart.
+- [ ] **NET-06 — Application isolation:** capability-scoped network access, stream isolation scopes, запрет raw sockets и отдельная политика локальной сети.
+- [ ] **NET-07 — VPN and transport composition:** определить допустимые Tor/VPN combinations, DNS semantics и fail-closed transitions; не допускать неявного fallback.
+- [ ] **NET-08 — Shared-memory queues:** протокол ownership, memory ordering, bounded ring buffers, quotas, backpressure, cancellation и crash recovery; zero-copy только после доказательства безопасности и измерений.
+- [ ] **NET-09 — Adversarial testing:** fuzzing пакетов, DNS leak, WebRTC/STUN, UDP/QUIC, IPv6, локальная сеть, malformed descriptors, DoS и fault injection.
+- [ ] **NET-10 — Dependency audit:** оценить smoltcp, Arti, Redox networking/drivers и Fuchsia references по актуальному коду, лицензии, API, unsafe, target/runtime, coverage, advisories и maintenance. Не добавлять Aya/eBPF без отдельного архитектурного решения.
+
+Критерии приёмки: приложение не получает сеть сверх capability; Tor-only не имеет direct fallback и DNS leak на IPv4/IPv6; отказ критической службы приводит к deny/fail-closed; драйвер не управляет политикой; shared memory не допускает нарушения владения/границ; зависимости проходят отдельный аудит.
