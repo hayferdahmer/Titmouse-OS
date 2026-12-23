@@ -173,7 +173,14 @@ DEC-001…DEC-030 сохраняют свои области ответстве�
 
 ## 11. Нормативные референсы
 
-Qubes OS Security Design Goals/Non-Goals, GrapheneOS Security & Privacy Features, Whonix threat model, Tails design/security documentation, OWASP Threat Modeling и NIST SP 800-160 используются как методические/архитектурные референсы. Их свойства нельзя переносить на Titmouse OS без проверки различий платформы, реализации и модели доверия. Эти проекты не являются доказательством эквивалентной защиты Синицы.
+Qubes OS Security Design Goals/Non-Goals, GrapheneOS Security & Privacy Features, Whonix threat model, Tails security documentation, OWASP Threat Modeling и NIST SP 800-160 используются как методические/архитектурные референсы. Их свойства нельзя переносить на Titmouse OS без проверки различий платформы, реализации и модели доверия:
+- Qubes compartmentalizes separate qubes using Xen VMs; его документация отдельно отмечает, что приложения внутри одного qube не получают такой же межприложной изоляции. Это не эквивалентно нашей per-process capability isolation.
+- GrapheneOS показывает полезные device attack-surface controls, включая режимы USB-C, но они зависят от конкретного мобильного оборудования и не являются готовым USB policy service для x86-64.
+- Whonix прямо описывает ограничение Tor против traffic confirmation, если противник наблюдает оба конца потока; поэтому Tor-only не равен абсолютной анонимности.
+- Tails описывает очистку RAM при штатном выключении для снижения cold-boot риска. Это не доказывает возможность мгновенного стирания RAM при извлечении USB, не очищает автоматически все device/firmware copies и не переносится как гарантия без аппаратных и lifecycle tests.
+- OWASP/NIST полезны как методика scope, assets, actors, trust boundaries, mitigations и verification; они не заменяют собственную threat analysis.
+
+Эти проекты не являются доказательством эквивалентной защиты Синицы и не являются автоматически одобренными зависимостями.
 
 ## 12. Открытые решения
 
