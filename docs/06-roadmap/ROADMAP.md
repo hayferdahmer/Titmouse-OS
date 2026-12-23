@@ -506,3 +506,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Реализовать `UNVERIFIED_CRASH` fallback без автоматического blanket full scan или необоснованного требования ручной аутентификации.
 - [ ] Fault injection: torn/reordered writes, interrupted flush, stale replay, counter rollback, TPM absent, key unavailable, warm/cold reset, power loss, disk hang, RAM clobber, both backends unavailable и Limine/Recovery interoperability.
 
+### Этап 2G — квалификация monotonic anchor и anti-rollback (DEC-038)
+- [ ] Определить threat boundary: какие capsule, boot-loop и A/B security epochs должны быть связаны с monotonic anchor; описать replay, rollback и firmware compromise residual risks.
+- [ ] Исследовать TPM 2.0 NV Counter для конкретных платформ: TPMA_NV_COUNTER, доступные hierarchy/authorization policies, NV limits, write endurance, TPM clear/lockout и firmware-update behavior.
+- [ ] Спроектировать узкий boot/recovery authority для increment/read; исключить прямой доступ user-space, добавить rate limiting, quotas, audit и защиту от NV-wear-out DoS.
+- [ ] Определить редкие security-event triggers и идемпотентный протокол; не увеличивать счётчик на каждое штатное выключение или запись capsule.
+- [ ] Спроектировать TPM policy с учётом PCR evolution, легитимных bootloader updates, Recovery и key lifecycle; проверить отсутствие recovery deadlock.
+- [ ] Оценить RPMB и иные platform backends только на конкретных устройствах/controller paths; проверить key provisioning, trusted access path, counter/replay semantics и сбои.
+- [ ] Определить AntiRollbackLevel: HardwareBackedQualified, SoftwareOnlyDegraded, UnavailableOrFaulted; привязать значение к фактической qualification/health и RecoveryReason/audit.
+- [ ] Определить atomic ordering между monotonic increment, capsule commit, A/B boot state и Recovery completion; fault-inject power loss на каждом переходе.
+- [ ] Проверить TPM absent/clear/lockout/NV exhaustion, PCR change after legitimate update, stale capsule replay, A/B rollback, RPMB failure/key mismatch и QEMU/software-only behavior.
+- [ ] Зафиксировать пользовательские и profile-specific ограничения: Hardened/Amnestic не должны получать ложную гарантию при degraded level; базовая загрузка старого железа не блокируется автоматически.
