@@ -116,3 +116,7 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [Fuchsia Zircon kernel concepts](https://fuchsia.dev/fuchsia-src/concepts/kernel) — референс разделения каналов, сокетов, событий и объектов виртуальной памяти; проверять актуальные API и не переносить модель целиком.
 - [Redox kernel](https://github.com/redox-os/kernel) — изучать user-space service model, schemes и системное взаимодействие; не считать URL-подобные schemes заменой capability-проверок на уровне IPC.
 - Все перечисленные проекты — архитектурные референсы. Перед заимствованием кода проверить текущий upstream commit, лицензию, зависимости, unsafe boundaries и применимость к x86-64/no_std Синицы.
+
+- [seL4 IPC tutorial](https://docs.sel4.systems/Tutorials/ipc.html) — точное описание синхронных Endpoint operations, Call/Reply, bounded message registers, передачи capabilities и условий fast path. Не путать synchronous endpoints с отдельными asynchronous Notification objects.
+- [seL4 FAQ: IPC and Notifications](https://docs.sel4.systems/projects/sel4/frequently-asked-questions.html) — семантика notifications как coalescing bitset/binary-semaphore-like signals и их применение для синхронизации shared buffers.
+- [Fuchsia Zircon fundamentals](https://fuchsia.dev/fuchsia-src/get-started/learn/intro/zircon) — обзор Channel, Event, Socket, Stream и FIFO; полезен для сравнения разных IPC transports, но не означает, что все эти типы объектов нужно переносить в kernel Синицы.
