@@ -144,3 +144,15 @@ Compositor — сложная и чувствительная user-space слу�
 Для realtime PCM допускаются заранее выделенные shared-memory ring buffers с bounded IPC для control plane. Lock-free не является обязательной догмой: выбрать SPSC/MPSC и синхронизацию по topology, доказать корректность memory ordering и ownership. Realtime path не блокируется, не аллоцирует память и не выполняет медленный I/O. Форматы, sample rates, clock/timestamp recovery, latency, underrun/overrun, cache coherency и DMA lifecycle входят в контракт. Privacy profile может ограничивать доступные форматы/микрофон и нормализовать некоторые API-visible параметры, но не обещает устранить fingerprinting.
 
 Начальный прототип — software mixer и виртуальный audio backend в QEMU; VirtIO-Sound, Intel HDA и USB Audio — кандидаты для последующих этапов. Подробности: [AUDIO_ARCHITECTURE.md](AUDIO_ARCHITECTURE.md).
+
+
+## Управление питанием — DEC-024
+Power management — модульная user-space система с ACPI/platform, power coordinator/policy, CPU performance/idle, thermal, battery и device power services. Разделение на процессы зависит от доверительных границ и измерений. AML interpreter работает в изолированном user-space процессе; доступ к SystemIO/MMIO/EC/SMBus/firmware operations только через ограниченные capabilities и проверяемые операции. Ядро не предоставляет произвольный I/O доступ.
+
+Kernel/HAL сохраняет раннюю валидацию и обработку минимально необходимых статических ACPI структур, включая данные для interrupt-controller topology, CPU idle primitives, scheduler/interrupt coordination, suspend/resume primitives и безопасный интерфейс критических аппаратных операций. Boot-critical таблицы нельзя отложить до запуска acpid. Firmware tables и AML считаются недоверенным входом; bounds/checksum/length/address validation, AML resource/time limits, fuzzing и crash containment обязательны.
+
+Thermal safety не строится на фиксированном пороге температуры или предположении об одном MSR. Hardware/firmware thermal trip и throttling должны оставаться последней линией защиты; ОС использует проверенные датчики и platform-specific controls. Suspend координирует остановку служб/устройств, DMA quiesce, таймеры, interrupts, CPU state и resume ordering. WBINVD не является универсальным обязательным шагом.
+
+S3/S4/S0ix и hibernation не предполагаются доступными на каждом устройстве. Suspend-to-RAM сохраняет секреты в RAM; lock screen не стирает их. Hibernation image должен быть зашифрован и защищён от подмены/replay; незашифрованный image запрещён. Конкретная политика ключей, resume authentication и поддерживаемые состояния остаются открытыми.
+
+Подробности: [POWER_ARCHITECTURE.md](POWER_ARCHITECTURE.md).
