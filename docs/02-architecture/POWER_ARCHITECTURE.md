@@ -111,3 +111,6 @@ Paranoid sleep policy должна уметь запретить suspend и вы
 ## 10. Research candidates
 
 rust-osdev/acpi, aml, Redox acpid, Fuchsia power management, Linux suspend/hibernate implementation and ACPI Specification are research references only. No crate, driver, thermal threshold, sleep mode or hibernation-key protocol is approved as a dependency/design commitment.
+
+## Общая модель угроз — DEC-031
+Требования этой подсистемы применяются совместно с [THREAT_MODEL.md](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks подтверждаются тестами/evidence. Специализированные контракты этого документа определяют детали аудио/питания.
