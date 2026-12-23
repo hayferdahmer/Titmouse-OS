@@ -414,3 +414,22 @@ Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитект�
 - **BLD-10 — isolated release:** PR CI cannot access TUF root/release keys; separate release approval, artifact promotion, signing ceremony and TUF publication.
 - **BLD-11 — reproducibility:** first stabilize inputs/environment/timestamps/paths/archive ordering; then compare independent builds and define which artifacts must be bit-for-bit reproducible.
 - **BLD-12 — release acceptance:** verify tests, SBOM, provenance, artifact digest, signatures, independent approval, TUF metadata, A/B compatibility and rollback/recovery path before publication.
+
+## Модель угроз и системная безопасность — DEC-031
+- **THR-01 — asset/threat register:** вести связку asset, attacker capability, attack path, control, verification evidence и residual risk для каждого критического компонента.
+- **THR-02 — trust-boundary inventory:** документировать все границы firmware/boot/kernel, kernel/user, service IPC, app/portal, driver/device/DMA, network broker, package verifier, CI/release/TUF и normal system/Recovery.
+- **THR-03 — invariant enforcement:** проверить address-space isolation, W^X/NX, zero-on-allocation, capabilities, quotas, least privilege, integrity verification и отсутствие ambient authority во всех профилях.
+- **THR-04 — DMA/device adversarial tests:** тестировать IOMMU enabled/disabled/misconfigured, DMA quiescence, IRQ/MMIO revocation, malicious USB/HID и driver crash; не считать process termination достаточным.
+- **THR-05 — boot/update/recovery threats:** тестировать boot response validation, signed manifest, TUF expiry/rollback/freeze/mix-and-match, revoked keys, A/B state, Recovery media tampering и user-volume preservation.
+- **THR-06 — storage confidentiality/integrity:** проверить FDE unlock, AEAD/Merkle integrity, metadata authentication, replay/rollback, crash consistency, keyslot recovery и запрет выдачи непроверенного plaintext после реализации формата.
+- **THR-07 — network privacy:** автоматизировать Tor-only leak tests для IPv4/IPv6, DNS, DoH/DoT, direct sockets, reconnect, multihoming и broker/Tor failure.
+- **THR-08 — trusted UI and portals:** adversarial tests для UI spoofing, focus/input routing, portal confused deputy, clipboard crossing, microphone/audio capture и screen capture.
+- **THR-09 — amnestic profile:** проверить persistent-write inventory, swap/hibernation policy, crash dumps, volatile storage lifecycle, shutdown cleanup и остаточные риски; не заявлять forensic zeroization.
+- **THR-10 — supply-chain attack simulation:** проверить CI credential isolation, compromised builder assumptions, provenance/SBOM binding, artifact substitution, independent approval и offline TUF signing.
+- **THR-11 — service and IPC failures:** fuzz parsers, test capability revocation races, queue exhaustion, confused deputy, crash loops, DMA teardown and Recovery escalation.
+- **THR-12 — hardware validation matrix:** отдельно проверять реальное поведение UEFI, TPM, IOMMU, DMA, USB, storage, sleep/resume и firmware; QEMU не считается полной аппаратной валидацией.
+- **THR-13 — profile policy verification:** доказать, что профили только усиливают ограничения и не отключают security invariants; проверять безопасное переключение и deny-on-conflict.
+- **THR-14 — residual risk review:** перед каждым релизом обновлять список out-of-scope угроз, неподтверждённых контролей, известных ограничений и пользовательских предупреждений.
+
+THREAT_MODEL.md является нормативным cross-cutting baseline. Требования считаются выполненными только при наличии тестов/evidence; архитектурное описание само по себе не доказывает реализацию.
+
