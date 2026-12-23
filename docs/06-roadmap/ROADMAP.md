@@ -369,3 +369,18 @@ CSpace/CNode layout, exact manifest format, signature policy details, quota defa
 - **SUP-11 — verification:** fault injection для crash-loop, зависимостей, частичных отказов, DMA/IRQ cleanup, stale capabilities, lost/duplicate IPC, power loss и supervisor failure.
 
 Fuchsia, Erlang/OTP, systemd, Redox и Hubris остаются архитектурными референсами; никакой framework, ABI, manifest schema или crate не утверждён DEC-027.
+
+
+### Наблюдаемость, аудит и журналы — DEC-028
+- **OBS-01 — event taxonomy:** разделить security audit, system diagnostics, application logs, metrics, tracing и crash dumps; определить владельца, классификацию чувствительности и разрешённые поля каждого типа.
+- **OBS-02 — trust boundaries:** определить Security Audit Service, Log Manager и ограниченный kernel diagnostic buffer как логические роли; зафиксировать IPC identity/capability, source authentication и права чтения/экспорта.
+- **OBS-03 — privacy baseline:** реализовать Zero-Telemetry по умолчанию; запретить автоматическую сетевую отправку logs/metrics/traces/crash reports, включая передачу через Tor. Экспорт — только явным действием пользователя.
+- **OBS-04 — redaction/schema:** определить structured event schema, sanitization и запрет credentials, secrets, plaintext, clipboard, keystrokes, visited domains/IP и лишних user paths; протестировать log injection.
+- **OBS-05 — bounded transport:** per-source buffers, rate/size quotas, queue backpressure, priority isolation, overflow/drop/coalescing counters; доказать, что diagnostic flood не вытесняет critical audit.
+- **OBS-06 — persistence policy:** volatile diagnostics by default; отдельно определить, какие security events допустимо хранить постоянно, retention, rotation, quotas, recovery access и поведение при заполнении диска.
+- **OBS-07 — tamper evidence:** исследовать append-oriented format, hash chain/FSS, authenticated checkpoints, boot ID/sequence, truncation detection и anti-rollback anchoring; не считать hash chain или TPM достаточной гарантией полноты.
+- **OBS-08 — time model:** monotonic timestamp + boot identity/sequence; wall clock хранить отдельно с оценкой доверия времени.
+- **OBS-09 — crash data:** определить безопасную политику crash dumps, redaction, encryption/access control и пользовательского экспорта; default off/restricted.
+- **OBS-10 — metrics and tracing:** вводить sampling, quotas, cardinality limits и privacy review; не собирать payload/content по умолчанию.
+- **OBS-11 — failure semantics:** определить поведение при audit service/log manager crash, переполнении, потере критического события, отказе диска и недостоверных часах; logging не должен становиться бесконечной блокировкой системы.
+- **OBS-12 — verification:** fuzz event parsers, тестировать spoofed source, malformed fields, log injection, flood, queue exhaustion, truncation/reorder/replay, power loss, disk full, key rotation, checkpoint recovery и отсутствие сетевой отправки без consent.
