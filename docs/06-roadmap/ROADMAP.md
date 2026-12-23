@@ -191,3 +191,17 @@
 - [ ] Специфицировать независимый recovery key, безопасное хранение, проверку и ротацию.
 - [ ] Проверить отказ TPM, смену firmware/bootloader/kernel, повреждение keyslot и восстановление без потери данных.
 - [ ] Зафиксировать key hierarchy и формат keyslots отдельным решением до реализации.
+
+
+
+## ENC-09 — комбинированная разблокировка и keyslots (DEC-016)
+- [ ] Специфицировать on-disk keyslot metadata: versioning, authenticated metadata, domain separation, nonce uniqueness и совместимость форматов.
+- [ ] Реализовать password slot с Argon2id после измерения параметров на минимальном оборудовании.
+- [ ] Реализовать независимый recovery slot; проверить создание, экспорт, ввод, ротацию, отзыв и восстановление на копии образа.
+- [ ] Реализовать атомарную транзакцию добавления/замены/отзыва slot; fault-injection при потере питания на каждом шаге.
+- [ ] Запретить удаление последнего проверенного рабочего способа разблокировки; никогда не перезаписывать том при ошибке credentials.
+- [ ] Спроектировать Secure Boot/measured boot, PCR/event-log policy, подписанные переходы при обновлении и recovery до подключения TPM slot.
+- [ ] Добавить TPM slot только после проверки hardware/firmware, provisioning, reset/replacement, dictionary-attack policy и failure recovery.
+- [ ] Отдельно спроектировать anti-rollback для заголовка и keyslot revocation; TPM NV counter — только кандидат после анализа атомарности и восстановления.
+- [ ] Провести тесты отсутствия TPM, изменённых PCR, обновления boot components, TPM clear/replacement, повреждённых slots и старых snapshots заголовка.
+- [ ] Не включать FIDO2/PKCS#11 в первый этап без отдельного решения о pre-boot input path и драйверах.
