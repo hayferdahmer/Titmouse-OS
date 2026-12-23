@@ -108,3 +108,11 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [parking_lot](https://github.com/Amanieu/parking_lot) — референс user-space блокировок и парковки потоков; зависит от окружения и не является готовым kernel primitive для no_std ядра.
 - [Philipp Oppermann — Hardware Interrupts / Deadlocks](https://os.phil-opp.com/hardware-interrupts/#deadlocks) — пример deadlock при взаимодействии прерываний и блокировок, включая временное отключение прерываний.
 - [Redox kernel](https://github.com/redox-os/kernel) — исследовать актуальные sync primitives, IRQ-safe locking и wait queues; перед заимствованием проверять upstream, target, лицензии и контекст использования.
+
+
+## Межпроцессное взаимодействие и capability-based IPC
+- [Xous Core](https://github.com/betrusted-io/xous-core) и [Xous Book](https://betrusted.io/xous-book/) — Rust microkernel с message passing и механизмами передачи/заимствования памяти; изучать модель сообщений и владения, не считать его API готовым ABI Синицы.
+- [seL4 IPC and Notifications](https://docs.sel4.systems/projects/sel4/api-doc.html) — референс синхронного rendezvous через endpoints, notifications и capability-based доступ. Сопоставлять с собственными требованиями к очередям, scheduler и ABI.
+- [Fuchsia Zircon kernel concepts](https://fuchsia.dev/fuchsia-src/concepts/kernel) — референс разделения каналов, сокетов, событий и объектов виртуальной памяти; проверять актуальные API и не переносить модель целиком.
+- [Redox kernel](https://github.com/redox-os/kernel) — изучать user-space service model, schemes и системное взаимодействие; не считать URL-подобные schemes заменой capability-проверок на уровне IPC.
+- Все перечисленные проекты — архитектурные референсы. Перед заимствованием кода проверить текущий upstream commit, лицензию, зависимости, unsafe boundaries и применимость к x86-64/no_std Синицы.
