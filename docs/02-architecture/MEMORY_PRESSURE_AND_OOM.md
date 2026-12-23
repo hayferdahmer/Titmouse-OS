@@ -170,3 +170,30 @@ Admission Freeze запрещает новые необязательные comm
 Размеры пулов, квоты, конкретные потребители, физическое размещение и admission rules остаются открытыми до memory-map analysis, workload benchmarks и fault injection. Резерв может сочетать физические страницы, заранее выделенные структуры и bounded object pools. Значения вроде 4–8 MiB не утверждены.
 
 Linux mempool_t/watermarks, seL4 Untyped/Capabilities, Fuchsia memory objects и Hubris static allocation используются только как исследовательские ориентиры. Их API, гарантия или модель полномочий не переносятся автоматически в Titmouse OS.
+
+## 12. Последний рубеж при исчерпании Emergency Reserve Pool (DEC-035)
+
+### 12.1 Переход в zero-allocation fallback
+Если Tier 1 и Tier 2 исчерпаны, обычные allocations запрещены. Критический путь использует только заранее выделенные структуры и bounded операции. Перемещение уже существующего объекта в teardown/quarantine не должно требовать новой heap allocation. Intrusive links допустимы только там, где object lifetime, ownership, pinning и concurrency доказаны. Это «0 heap allocations» для операции, а не «0 байт метаданных». Для остальных объектов используются заранее выделенные bounded descriptors, rings или bitmaps. Если capacity исчерпана, объект остаётся учтённым в исходном/карантинном состоянии; запрещено терять его из учёта ради продолжения.
+
+### 12.2 Serial Reclaim
+При конкуренции за последние emergency resources OOM-Reaper может сериализовать teardown: одна цель обрабатывается за раз, следующая начинается после завершения предыдущего teardown либо после явной фиксации предыдущей цели в безопасном карантине. После каждого шага выполняется повторная оценка pressure и доступного резерва. Serial Reclaim уменьшает пиковую потребность в metadata и параллельных операциях, но не гарантирует освобождение страниц: если цель не завершила CPU/DMA access, память остаётся pinned/quarantined.
+
+### 12.3 DMA и device quarantine
+Если остановка устройства не подтверждена:
+- запретить новые DMA submissions/mappings для устройства и отозвать driver capabilities;
+- инициировать device quiescence/reset по поддерживаемому протоколу;
+- при наличии IOMMU отозвать mappings и выполнить требуемые invalidation/synchronization operations, подтвердив их завершение;
+- учитывать, что уже начатые DMA-транзакции могут потребовать отдельного drain/reset/containment; изменение IOMMU tables само по себе не доказывает прекращение всех обращений;
+- FLR допускается только при поддержке и после оценки side effects; успешный возврат команды reset не заменяет проверку DMA quiescence;
+- при отсутствии надёжной IOMMU/device isolation страницы остаются pinned/quarantined до более сильного platform/device reset или Recovery.
+
+Страницы не возвращаются allocator, пока CPU, device, DMA, mappings, TLB и прочие references не отозваны или не доказано их прекращение. Потеря устройства предпочтительнее повреждения памяти другого владельца.
+
+### 12.4 Recovery threshold и последний выход
+Recovery handoff начинается, если bounded fallback не восстанавливает минимальный запас Tier 1 либо критические инварианты памяти, CPU/DMA safety или изоляции нельзя гарантировать. Используется заранее подготовленный bounded handoff path. Аварийный marker может быть записан только в проверенный заранее выделенный sink; UART/persistent platform channel являются условными вариантами, а NVRAM/ACPI region не считается универсально доступным или безопасным.
+
+Если Recovery handoff не может быть выполнен безопасно, платформа использует доступный controlled stop/reset path. Panic — последний механизм диагностики/остановки, а не разрешение продолжить работу с нарушенными инвариантами. Успешная запись маркера, flush, reset или reboot не гарантируется при отказе оборудования.
+
+### 12.5 Ограничения и тестирование
+Все emergency queues/descriptors и metadata capacity должны быть bounded. Intrusive structures не являются обязательным глобальным контейнером и требуют отдельного доказательства lifetime/aliasing/concurrency safety. Проверяются исчерпание всех резервов, одновременные OOM victims, serial reclaim, очередь quarantine capacity exhaustion, IOMMU invalidation failure, delayed/in-flight DMA, unsupported FLR, отсутствие IOMMU, Recovery handoff failure и controlled reset.
