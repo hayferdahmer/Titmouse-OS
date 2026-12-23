@@ -290,3 +290,13 @@ VFS рассматривается как общий контракт и мар�
 - Формат подписанного OS manifest, криптографический алгоритм, конкретные Rust crates, timestamp interval, доверенный источник времени, threshold values, аппаратная реализация подтверждения пользователя и полная процедура восстановления ключей остаются открытыми до отдельных threat-model, прототипов и аудита.
 
 Подробные роли, threat model, процессы ротации/отзыва, пользовательский режим и критерии приёмки: [UPDATE_TRUST_MODEL.md](../02-architecture/UPDATE_TRUST_MODEL.md).
+
+
+### DEC-021 — гибридная модульная сетевая архитектура (вопрос 20/30)
+Выбран вариант C: сетевые драйверы, IP/TCP stack, DNS, VPN и Tor размещаются в user-space; ядро предоставляет только минимальные механизмы IPC/capabilities, изоляции, MMIO/IRQ/DMA/IOMMU и жизненного цикла устройств. Внутри user-space сеть может быть разложена на независимые службы, если это улучшает изоляцию и отказоустойчивость. Network Broker выдаёт сетевые полномочия и обеспечивает egress policy, но не обязан обрабатывать пакеты.
+
+Обязательные направления: deny-by-default capabilities; Tor-only fail-closed без прямого fallback; явная DNS policy; ограничения raw sockets/ICMP/локальной сети; тестирование IPv4/IPv6, DNS, WebRTC/STUN, UDP/QUIC, multi-homing и отказов служб. Stream isolation — отдельный контекст приложений/identity scopes, но не обещание уникального exit IP для каждого соединения и не защита от всех видов корреляции.
+
+Shared-memory ring buffers допускаются как оптимизация только при доказанном ownership protocol, проверке дескрипторов, memory ordering, bounded queues и crash recovery. Zero-copy не является требованием первой реализации. smoltcp, Arti, Redox networking, Fuchsia и Qubes — исследовательские кандидаты/референсы; зависимости не утверждены. Aya/eBPF не входит в первую архитектуру, поскольку eBPF исполняется в ядре Linux и не является готовым переносимым механизмом для собственного микроядра.
+
+Подробные границы и критерии: [NETWORK_ARCHITECTURE.md](../02-architecture/NETWORK_ARCHITECTURE.md).
