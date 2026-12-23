@@ -116,14 +116,14 @@
 
 
 ### Межпроцессное взаимодействие (DEC-011)
-- [ ] Определить IPC object model: endpoints/channels, notification objects, memory objects и capability lifecycle.
-- [ ] Спроектировать синхронный Call/Reply: ABI короткого сообщения, reply token, timeout, cancellation, server death/restart и ограничения reentrancy.
-- [ ] Спроектировать асинхронные notifications/events с ограниченными ресурсами; определить coalescing/битовые состояния, потерю/повтор событий и правила подтверждения.
-- [ ] Определить bounded queues/ring buffers, quotas и backpressure; доказать, что медленный или отказавший получатель не вызывает неограниченный рост памяти ядра.
-- [ ] Определить shared-memory copy/lend/share semantics, права отображения, участников, lifetime, revoke/unmap и синхронизацию.
-- [ ] Проверять недоверенные данные в shared memory: integer overflow, границы, формат/версия, TOCTOU, races и повторное использование буферов.
-- [ ] Связать IPC с scheduler: блокировка/пробуждение, fairness, приоритеты, ограниченная time-slice donation и отсутствие бесконечного CPU budget.
-- [ ] Реализовать capability-only доступ к каналам; исключить глобальную адресацию endpoint через угадываемые PID/числовые имена.
-- [ ] Подготовить IPC unit/integration/fuzz tests, SMP stress, fault injection, server crash/restart tests и измерения latency/throughput.
-- [ ] Проверить графический путь (shared frame buffers + notification), сетевой путь (bounded stream buffers + policy broker) и драйверные уведомления без выдачи приложениям произвольных физических адресов.
-- [ ] Зафиксировать ABI/versioning и совместимость user-space IPC libraries до объявления API стабильным.
+- [ ] **IPC-01:** Определить IPC object model: endpoints/channels, notification objects, memory objects и capability lifecycle.
+- [ ] **IPC-02:** Спроектировать синхронный Call/Reply: ABI короткого сообщения, reply token, timeout, cancellation, server death/restart и ограничения reentrancy.
+- [ ] **IPC-03:** Спроектировать асинхронные notifications/events с ограниченными ресурсами; определить coalescing/битовые состояния, потерю/повтор событий и правила подтверждения.
+- [ ] **IPC-04:** Определить bounded queues/ring buffers, quotas и backpressure; доказать, что медленный или отказавший получатель не вызывает неограниченный рост памяти ядра.
+- [ ] **IPC-05:** Определить shared-memory copy/lend/share semantics, права отображения, участников, lifetime, revoke/unmap и синхронизацию.
+- [ ] **IPC-06:** Проверять недоверенные данные в shared memory: integer overflow, границы, формат/версия, TOCTOU, races и повторное использование буферов.
+- [ ] **IPC-07:** Связать IPC с scheduler: блокировка/пробуждение, fairness, приоритеты, ограниченная time-slice donation и отсутствие бесконечного CPU budget.
+- [ ] **IPC-08:** Реализовать capability-only доступ к каналам; исключить глобальную адресацию endpoint через угадываемые PID/числовые имена.
+- [ ] **IPC-09:** Подготовить IPC unit/integration/fuzz tests, SMP stress, fault injection, server crash/restart tests и измерения latency/throughput.
+- [ ] **IPC-10:** Проверить графический путь (shared frame buffers + notification), сетевой путь (bounded stream buffers + policy broker) и драйверные уведомления без выдачи приложениям произвольных физических адресов.
+- [ ] **IPC-11:** Зафиксировать ABI/versioning и совместимость user-space IPC libraries до объявления API стабильным.
