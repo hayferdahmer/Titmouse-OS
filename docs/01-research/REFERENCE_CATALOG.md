@@ -330,3 +330,15 @@ References are architectural study material only. No kernel ABI, Rust crate, man
 - [Fuchsia component lifecycle](https://fuchsia.dev/fuchsia-src/concepts/components/v2/lifecycle) — reference для start/stop/resolve lifecycle and component manager responsibilities.
 
 Из этих проектов заимствуются отдельные принципы: декларативные контракты и capability routing (Fuchsia), ограниченные стратегии восстановления (Erlang/OTP), минимальный Rust init (Redox), supervisor-owned task lifecycle (Hubris), on-demand activation (systemd). Их security guarantees не считаются взаимозаменяемыми. Endpoint preservation не гарантирует безопасный replay in-flight requests; process restart не прекращает DMA; PID/service name не является authority. Ни один framework, crate, IPC ABI, manifest schema или restart threshold не утверждён DEC-027.
+
+
+## Наблюдаемость, аудит и приватное журналирование — DEC-028
+- [Fuchsia Diagnostics: Logs, Inspect and Archivist](https://fuchsia.dev/fuchsia-src/concepts/components/diagnostics) — полезная модель разделения log streams, volatile kernel debug buffer и user-space Archivist. Документация также показывает, что FIFO stores могут вытеснять записи разных компонентов; Синице нужны отдельные quotas/priorities для critical audit.
+- [systemd Journal File Format](https://github.com/systemd/systemd/blob/main/docs/JOURNAL_FILE_FORMAT.md) — reference для append-oriented indexed journal и Forward Secure Sealing; не копировать формат/реализацию как готовую security guarantee.
+- [systemd journald.conf — Seal=](https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html) и [journalctl FSS options](https://www.freedesktop.org/software/systemd/man/latest/journalctl) — описание FSS, sealing/verification keys и компромисса между интервалом ключевой эволюции и CPU cost. Требуется отдельный анализ threat model и trust anchor.
+- [Rust tracing](https://github.com/tokio-rs/tracing) / [tracing-core no_std configuration](https://docs.rs/tracing-core/latest/tracing_core/) — structured instrumentation reference. no_std configuration of tracing-core still requires liballoc; это не означает пригодность полного tracing stack для раннего ядра без allocator.
+- [Rust log crate](https://github.com/rust-lang/log) — минимальный logging facade candidate/reference; no_std/target/allocator/formatting and concurrency must be audited for the exact version and integration.
+- [OpenTelemetry specification](https://opentelemetry.io/docs/specs/) — reference for metrics/traces/log data models and context propagation; not an endorsement of automatic export or network telemetry.
+- [Whonix documentation](https://www.whonix.org/wiki/Advanced_Documentation) — privacy-oriented operational reference; конкретная logging policy must be checked against current docs and not treated as an OS security proof.
+
+Ни Fuchsia Archivist, systemd journal/FSS, OpenTelemetry, tracing/log crates или Whonix policy не утверждены как зависимости/готовые компоненты. Требуется проверять версии, лицензии, allocator/no_std requirements, unsafe, concurrency, storage behavior, privacy defaults и соответствие собственным IPC/capability boundaries.
