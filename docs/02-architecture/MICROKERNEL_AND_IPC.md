@@ -190,3 +190,17 @@ Restart policy использует ограниченные бюджеты/ок
 Broker-owned stable endpoint с заменяемым server-side accept capability возможен, однако прозрачное сохранение соединений не гарантируется автоматически. Требуются generation/epoch, определённая очередь, backpressure, политика in-flight requests, cancellation, дедупликация и идемпотентность. Начальная версия может использовать безопасный disconnect/reconnect; автоматический handoff откладывается до тестируемого протокола.
 
 Сбой обычной службы ведёт к локальной изоляции/degraded mode, а не к kernel panic. Сбой root Supervisor требует отдельного watchdog/recovery policy; если безопасное управление критическими ресурсами восстановить нельзя, ОС переходит в Recovery или контролируемо останавливается. Подробности: [SERVICE_SUPERVISION.md](SERVICE_SUPERVISION.md).
+
+
+## Аудит безопасности и диагностическое журналирование — DEC-028
+
+Аудит и диагностика разделены по trust boundary и назначению. Security Audit Service принимает аутентифицированные события от ядра и доверенных системных служб через capability/identity-bound IPC. Log Manager собирает обычную диагностику user-space служб и приложений. Kernel может иметь ограниченный volatile buffer для критических ранних/аппаратных событий; это не общий logging server.
+
+- Клиент не может назначить произвольной записи доверенное происхождение: источник устанавливается IPC endpoint/capability и проверяется принимающей стороной. Приложения не получают чтение/удаление защищённого audit stream и не могут подделать kernel/supervisor records.
+- Службы могут передавать собственные события через schema-validated interface с per-source quotas, sanitization, rate limits и dropped-event accounting.
+- IPC queues/buffers bounded; logging не должен блокировать kernel critical path, нарушать real-time path или позволять одному источнику вытеснить критические события другого. При переполнении действует class-specific policy и фиксируется факт потери/агрегации.
+- Audit events не содержат credentials, key material, plaintext или полное содержимое пользовательских операций. Security event фиксирует минимум контекста, нужный для расследования.
+- Log Manager не получает автоматически право читать произвольные файлы, сетевые потоки, clipboard или app memory ради «обогащения» записей. Сбор строится на явно переданных полях события.
+- Никакой канал логирования не имеет права обходить Network Broker/DEC-021 или Zero-Telemetry policy; экспорт возможен только по явному действию пользователя.
+- Timestamping использует monotonic clock + boot identity/sequence; wall clock — отдельное поле с уровнем доверия.
+- Подробная модель, tamper evidence, retention, privacy, quotas и failure policy описаны в OBSERVABILITY_AND_AUDIT.md.
