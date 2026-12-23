@@ -177,3 +177,11 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [RustCrypto](https://github.com/RustCrypto) — каталог Rust криптографических реализаций для исследования. Каждая зависимость требует проверки лицензии, maintenance, no_std/target, unsafe, side-channel properties, тест-векторов и независимого аудита.
 
 Все ссылки — исследовательские референсы, не утверждённые зависимости и не принятые форматы. Конкретные cipher, integrity construction, KDF, key hierarchy, metadata format, recovery и anti-rollback остаются открытыми до отдельных решений и тестов.
+
+
+## TPM 2.0, measured boot и recovery
+- [Trusted Computing Group — TPM 2.0 Library Specification](https://trustedcomputinggroup.org/resource/tpm-library-specification/) — первичный нормативный источник по TPM 2.0 commands, PCR, policies, sealing и key objects. Перед реализацией закрепить конкретную редакцию спецификации и проверить поддержку целевого firmware/виртуальных платформ.
+- [UEFI Forum — UEFI Specifications](https://uefi.org/specifications) — первичный источник по UEFI Secure Boot и boot services. Secure Boot (проверка подписей) и measured boot (измерения компонентов) — связанные, но разные механизмы; нельзя считать один эквивалентом другого.
+- [Linux TPM documentation](https://docs.kernel.org/security/tpm/index.html) — инженерный референс взаимодействия ОС с TPM; Linux API и архитектуру не переносить автоматически.
+
+Эти материалы — исследовательские источники. TPM 2.0 не выбран как обязательное оборудование и не обеспечивает доверенную загрузку без корректной цепочки измерения, политики обновлений и recovery.
