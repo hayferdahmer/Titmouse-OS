@@ -354,3 +354,16 @@ References are architectural study material only. No kernel ABI, Rust crate, man
 - [awslabs/tough](https://github.com/awslabs/tough) — Rust TUF candidate already noted in DEC-020; verify exact release and delegated-role profile.
 
 Fuchsia FAR/BlobFS, OSTree, Nix, BLAKE3, Ed25519, tough and any dependency solver are references/candidates only. No package format, algorithm or dependency approved by DEC-029.
+
+
+## Сборка и supply-chain security — DEC-030
+- [cargo-xtask](https://github.com/matklad/cargo-xtask) — project-local Rust task orchestration pattern; optional convention, not an official Cargo feature or security boundary.
+- [Reproducible Builds](https://reproducible-builds.org/docs/) and [SOURCE_DATE_EPOCH specification](https://reproducible-builds.org/specs/source-date-epoch/) — timestamp normalization, archive metadata, paths and build-environment determinism. SOURCE_DATE_EPOCH must derive reproducibly from source/packaging inputs; setting it to zero is not a universal fix.
+- [SLSA Build requirements](https://slsa.dev/spec/v1.2/build-requirements) and [SLSA getting started](https://slsa.dev/how-to/get-started) — provenance completeness/authenticity/accuracy and hardened builder requirements. SLSA level is an achieved property of platform and workflow, not a label to self-assign.
+- [RustSec Advisory Database](https://rustsec.org/) — advisories consumed by cargo-audit/cargo-deny; database coverage does not prove a crate is safe.
+- [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) — dependency/license/source/advisory policy checks.
+- [cargo-vet](https://github.com/mozilla/cargo-vet) — supply-chain audit records and trust policy for dependencies; complementary to vulnerability scanning.
+- [Rust 2024 unsafe_op_in_unsafe_fn](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html) — requires explicit unsafe blocks within unsafe functions; does not eliminate unsafe or prove soundness.
+- [Writing an OS in Rust — Testing](https://os.phil-opp.com/testing/) — QEMU test transport and custom test framework reference; adapt to Titmouse architecture and current implementation stage.
+
+cargo xtask, Nix, containers, cargo-deny, cargo-vet, cargo-audit, cargo-geiger, QEMU test harness and SLSA are candidates/references. No exact toolchain, build platform, SBOM format, provenance format, SLSA level or release signing implementation is approved by DEC-030.
