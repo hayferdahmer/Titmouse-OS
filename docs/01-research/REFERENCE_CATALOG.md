@@ -1,0 +1,63 @@
+# Каталог исследовательских референсов
+
+Включение в каталог не означает одобрение зависимости, перенос кода или гарантию безопасности. Лицензии проверять на конкретном commit/tag и для всех зависимостей.
+
+## Микроядро, ОС и низкоуровневая разработка
+- [xv6-riscv](https://github.com/mit-pdos/xv6-riscv), [xv6-public](https://github.com/mit-pdos/xv6-public), [xv6 book](https://github.com/mit-pdos/xv6-riscv-book) — учебный эталон небольшого Unix-подобного ядра; изучать процессы, VM, traps, FS и syscalls. C-код, не основа ядра Синицы.
+- [Writing an OS in Rust](https://github.com/phil-opp/blog_os), [сайт](https://os.phil-opp.com/) — no_std, загрузка, прерывания, paging, allocator и Rust на x86_64.
+- [SerenityOS](https://github.com/serenityos/serenity) — читаемый пример цельной ОС, служб, графики и приложений; не микроядро.
+- [Redox kernel](https://github.com/redox-os/kernel), [Redox OS](https://github.com/redox-os/redox), [Redox Book](https://github.com/redox-os/book) — главный референс Rust OS и микроядерного разделения.
+- [seL4](https://github.com/seL4/seL4), [документация](https://docs.sel4.systems/projects/sel4/), [Microkit](https://github.com/seL4/microkit) — capabilities, минимизация ядра и формальные методы. Верификация относится к конкретным конфигурациям/свойствам, не ко всей ОС автоматически.
+- [OS tutorial](https://github.com/cfenollosa/os-tutorial) — учебные основы x86, GDT/IDT и загрузки; сверять с современным UEFI.
+- [OSDev Wiki](https://wiki.osdev.org/) — справочник, не замена официальным спецификациям CPU/UEFI/ACPI.
+- [Xous Core](https://github.com/betrusted-io/xous-core), [Xous Book](https://betrusted.io/xous-book/) — Rust microkernel, message passing и передача/заимствование страниц.
+- [Hubris](https://github.com/oxidecomputer/hubris), [документация](https://hubris.oxide.computer/) — изолированные задачи и message passing; ориентирован на embedded.
+- [Tock](https://github.com/tock/tock), [Tock Book](https://book.tockos.org/) — Rust, изоляция приложений/capsules.
+- [rux](https://github.com/sorpaas/rux) — компактный учебный Rust microkernel; проверять зрелость.
+- [coconutOS](https://github.com/coconut-os/coconutOS) — исследовательский Rust microkernel, capabilities, W^X и IOMMU/GPU isolation; заявленные свойства не заменяют аудит.
+- [Theseus](https://github.com/theseus-os/Theseus) — Rust и intralingual design.
+- [Limine protocol](https://github.com/limine-bootloader/limine-protocol) — кандидат на boot protocol; проверить UEFI/ISA support, спецификацию и лицензии до выбора.
+
+## Сеть, приватность и маршрутизация
+- [Cloudflare WARP Client](https://developers.cloudflare.com/warp-client/) — UX сетевого клиента, DNS-only/full tunnel и политики. Использует WireGuard или MASQUE в зависимости от режима; это инфраструктура провайдера, не Tor и не гарантия анонимности.
+- [Tor Project](https://www.torproject.org/ru/), [Tor Browser Design](https://spec.torproject.org/torbrowser-design) — приватность, fingerprinting resistance и ограничения анонимности.
+- [Arti](https://arti.torproject.org/) — официальный Rust Tor client; исследовать как user-space service.
+- [Qubes OS architecture](https://doc.qubes-os.org/en/latest/developer/system/architecture.html), [security design goals](https://doc.qubes-os.org/en/latest/developer/system/security-design-goals.html) — домены доверия, изоляция сетевых/USB/GUI компонентов, безопасная передача файлов и clipboard.
+- [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) — DNS filtering, локальные политики и DoH/DoT/DoQ; указан GPL-3.0, нужен copyleft review.
+- [V2Fly](https://github.com/v2fly/v2ray-core) — модульная прокси-архитектура; изучать поддерживаемый upstream.
+- [Zapret](https://github.com/flowseal/zapret-discord-youtube) — диагностика и обработка DPI-зависимых сценариев; не обещать универсальный обход блокировок, учитывать законность и риски.
+
+## Шифрование, хранилища и пароли
+- [Picocrypt](https://github.com/picocrypt/Picocrypt) — UX файлового шифрования, XChaCha20 и Argon2id. Репозиторий архивирован 7 сентября 2025 года; только исторический референс.
+- [Cryptomator](https://github.com/cryptomator/cryptomator) — encrypted vault, файловое шифрование и UX.
+- [hat.sh](https://github.com/sh-dv/hat.sh) — локальное браузерное шифрование, chunked AEAD, XChaCha20-Poly1305, Argon2id и X25519; не переносить web assumptions без threat model.
+- [Bitwarden clients](https://github.com/bitwarden/clients) — UX vault и клиентская архитектура. Есть GPL-3.0 и отдельные части Bitwarden License 1.0; проверить trademarks.
+- Не проектировать собственные шифры. Нужны проверенные библиотеки, threat model, безопасное управление ключами и backup/recovery.
+
+## Архивы и работа с файлами
+- [PeaZip](https://github.com/PeaZip/PeaZip) — UX архиватора, форматы и безопасное извлечение; проверить лицензии зависимостей.
+- [HatchZip](https://github.com/xevrion/hatchzip) — целостность архивов, crash/power-cut testing и поведение при повреждениях.
+
+## Защита, аудит и обслуживание
+- [ClamAV](https://github.com/Cisco-Talos/clamav) — антивирусный движок, сигнатуры и сканирование; не обещать полную защиту.
+- [KicomAV](https://github.com/hanul93/kicomav) — референс сигнатурного/эвристического сканирования; оценить поддержку и ложные срабатывания.
+- [Lynis](https://github.com/CISOfy/lynis) — security auditing, hardening checks и отчёты.
+- [Win11Debloat](https://github.com/Raphire/Win11Debloat) — Windows-specific scripts; изучать UX и категории настроек, не переносить скрипты напрямую.
+- [BleachBit](https://github.com/bleachbit/bleachbit) — очистка, privacy и preview перед удалением. GPL-3.0-or-later; изучать UX и безопасные правила.
+
+## Плагины, GUI и организация разработки
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) — plugin-oriented architecture; плагины Синицы работают через ограниченные API/capabilities.
+- [Linux kernel](https://github.com/torvalds/linux) — организация большого репозитория, документации, драйверов и тестов; не источник ядра Синицы.
+- [Slint](https://github.com/slint-ui/slint) — кандидат на UI framework; проверить target support, renderer, accessibility, localization, GPU path и лицензию.
+- [Orbital](https://github.com/redox-os/orbital) — display server/window manager/compositor для Redox.
+- [Orbutils](https://github.com/redox-os/orbutils) — примеры базовых пользовательских утилит.
+- [embedded-graphics](https://github.com/embedded-graphics/embedded-graphics) — no_std 2D primitives для раннего framebuffer output, не обязательно desktop compositor.
+
+## Кандидаты в Rust crates
+Исследовать, не считать утверждёнными зависимостями: x86_64 (типобезопасные x86_64 структуры), riscv (будущий порт), spin (синхронизация без std), linked_list_allocator или talc (кандидаты на heap allocator). Проверять no_std support нужной версии, MSRV/toolchain, ISA, unsafe code, audit history, лицензии и зависимости. Аллокатор выбирать после определения требований к памяти, фрагментации и SMP.
+
+## Лицензионные и эксплуатационные замечания
+GPL-3.0 компоненты, например AdGuard Home и BleachBit, требуют отдельного анализа условий распространения. Bitwarden clients имеет смешанную лицензионную модель и trademark restrictions. Picocrypt архивирован. Для проекта без очевидной лицензии нельзя предполагать право копировать или распространять код. Повторно проверять лицензии на конкретном commit/tag; вести SBOM и реестр уведомлений.
+
+## Обновление каталога
+Для каждого источника фиксировать назначение, применимые/неприменимые идеи, upstream, дату/commit проверки, лицензию, зависимости, риски, место в архитектуре и решение: изучать / прототипировать / принять / отклонить.
