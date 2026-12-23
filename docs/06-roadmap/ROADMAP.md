@@ -448,3 +448,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Реализовать forced teardown: scheduler rendezvous, IPC cancellation, capability revocation, mapping/TLB teardown, device quiescence и DMA/IOMMU safety.
 - [ ] Добавить fault injection: зависший процесс, allocation runaway, quota abuse, dirty-state spoofing, reaper under heap exhaustion, delayed IPI, DMA non-quiescence и storage failure.
 - [ ] Подобрать пороги, quotas и deadlines только по воспроизводимым workload benchmarks; не фиксировать универсальные 100–300 мс без измерений.
+
+### Этап 2B — деградированный режим и Recovery при OOM (DEC-033)
+- [ ] Определить условия входа/выхода DEGRADED_MEMORY, hysteresis и bounded progress watchdog.
+- [ ] Спроектировать Emergency Reserve Pool по измерениям; проверить изоляцию от обычных quotas и сценарии исчерпания.
+- [ ] Реализовать Admission Freeze с разделением запрещённых commitments, освобождающих операций и ограниченных Recovery exceptions.
+- [ ] Реализовать минимальный аварийный input/console path без обязательной зависимости от полноценного compositor.
+- [ ] Реализовать bounded filesystem flush/checkpoint и тесты storage hang/failure; явно маркировать partial flush.
+- [ ] Реализовать audit emergency marker/checkpoint с bounded deadline и явным статусом неполной цепочки.
+- [ ] Проверить fail-closed Network Broker при OOM/отказе Tor и сетевых служб.
+- [ ] Проверить device/DMA quiescence перед Recovery/reboot; неподтверждённые DMA pages остаются pinned/quarantined.
+- [ ] Fault injection: exhaustion аварийного резерва, отказ input/compositor, disk full/hang, audit service crash, watchdog без прогресса, Tor crash и DMA non-quiescence.
