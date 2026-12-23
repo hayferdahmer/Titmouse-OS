@@ -77,3 +77,6 @@ Disposable profile запускает приложение в отдельном
 
 ## 11. Исследовательские источники
 Fuchsia Component Framework, seL4 CSpace/derivation, Capsicum, Flatpak/XDG portals и Xous являются исследовательскими reference points. Их модели различаются: нельзя считать Fuchsia manifest routing, seL4 kernel capabilities, Capsicum descriptor mode и Xous server IDs взаимозаменяемыми. Перед выбором реализации провести threat model, API/version audit, license review и adversarial testing.
+
+## Пакетные манифесты и permission diff — DEC-029
+Пакетный манифест декларирует identity, content, entry points, runtime/dependencies и requested capabilities. Он не выдаёт полномочия. Effective grants вычисляются runtime policy по DEC-026; package signature подтверждает provenance/integrity, но не заменяет consent. При обновлении сравниваются effective grants старой и новой версии; любое расширение требует подтверждения до активации. При отказе текущая версия остаётся активной, если её trust/security status не отозван отдельно. Package code доступен как immutable/read-only view; изменяемые данные размещаются в отдельном app namespace. Uninstall отзывает capabilities/handles; shared blobs удаляются только после проверки всех active/rollback/runtime references. Физическое zeroization SSD/flash не гарантируется.
