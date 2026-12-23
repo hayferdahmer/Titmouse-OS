@@ -481,3 +481,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить проверенный заранее выделенный аварийный marker sink; не предполагать универсальную доступность NVRAM/ACPI persistent storage.
 - [ ] Fault injection: exhaustion Tier 1+Tier 2, exhaustion quarantine metadata, concurrent OOM victims, stalled CPU rendezvous, delayed DMA, IOMMU invalidation failure, device reset failure, Recovery handoff failure.
 - [ ] Подтвердить, что ни одна страница не возвращается allocator до подтверждённого прекращения CPU/device access и снятия всех references.
+
+### Этап 2E — гибридный Recovery handoff (DEC-036)
+- [ ] Спроектировать bounded In-Place Quiesce & Record без ремонта системных слотов/образов в аварийном окружении.
+- [ ] Определить минимальную versioned RecoveryReason capsule, schema validation, integrity/authentication и anti-replay semantics; исключить секреты и неограниченные логи.
+- [ ] Исследовать platform-specific persistent backends (UEFI variable, reserved RAM, ACPI ERST/pstore или boot-control storage); проверить reset persistence, atomicity, endurance, permissions и совместимость с Limine.
+- [ ] Реализовать Recovery boot request только через поддерживаемый и проверенный boot-control interface.
+- [ ] Спроектировать Cold Recovery: verified Recovery image, проверка A/B, rollback/repair и независимость от volatile state предыдущего ядра.
+- [ ] Спроектировать bounded boot-loop breaker и диагностику при недоступном/повреждённом monotonic counter.
+- [ ] Определить Trust Downgrade policy: после подтверждённого integrity/security failure запретить автоматическую TPM-assisted unlock в затронутом flow; не трактовать PCR как NVRAM flag.
+- [ ] Проверить best-effort zeroization/flush с bounded timeout; не блокировать handoff и не обещать очистку неподконтрольных копий.
+- [ ] Fault injection: повреждённая capsule, persistent sink failure, torn write, replay, reset variations, boot-loop, Recovery signature failure, TPM policy downgrade, Limine handoff interoperability и interrupted A/B recovery.
