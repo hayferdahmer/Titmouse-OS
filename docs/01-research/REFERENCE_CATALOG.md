@@ -127,3 +127,12 @@ GPL-3.0 компоненты, например AdGuard Home и BleachBit, тре
 - [OSDev Wiki: SYSCALL](https://wiki.osdev.org/SYSCALL) — учебный обзор x86-64 SYSCALL/SYSRET; сверять детали с актуальными Intel SDM и AMD APM.
 - [Intel Software Developer Manuals](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) и [AMD64 Architecture Programmer's Manual](https://www.amd.com/en/search/documentation/hub.html) — нормативные источники по MSR, syscall entry/exit, canonical addresses, paging и исключениям.
 - [Xous Core](https://github.com/betrusted-io/xous-core) — исследовать минимальный syscall surface и типизированные сообщения как пример Rust microkernel; не переносить ABI без самостоятельного threat-model и проверки.
+
+
+## User-space драйверы, IRQ и DMA/IOMMU
+- [Redox OS drivers](https://github.com/redox-os/drivers) — важный Rust-референс пользовательских драйверов для микроядра Redox (включая разные классы накопителей, сети, USB и ввода). Изучать структуру служб, взаимодействие с ядром, текущую зрелость и аппаратное покрытие; не считать весь набор production-ready и не переносить код без аудита лицензии, зависимостей и unsafe.
+- [rcore-os/virtio-drivers](https://github.com/rcore-os/virtio-drivers) — Rust/no_std референс VirtIO устройств, полезный для раннего QEMU прототипа block/net/gpu/input. Проверить текущий API, поддерживаемые версии VirtIO, лицензирование, DMA assumptions и границы unsafe; сам crate не предоставляет готовую модель изоляции Синицы.
+- [seL4 API documentation](https://docs.sel4.systems/projects/sel4/api-doc.html) — изучить IRQHandler, I/O ports, device untyped/capability model и IOMMU-related APIs. API конкретной версии seL4 не является ABI Синицы; проверять документацию и конфигурацию платформы.
+- [OSDev Wiki: PCI](https://wiki.osdev.org/PCI) — вводный материал по PCI configuration space, BAR и обнаружению устройств; для нормативных деталей использовать PCI-SIG specifications и документацию CPU/chipset.
+- [Redox kernel](https://github.com/redox-os/kernel) — сопоставлять kernel primitives и модель передачи ресурсов user-space драйверам.
+- Общие требования: MMIO mapping должен ограничиваться BAR и корректными memory attributes; IRQ forwarding должен учитывать mask/ack, level-triggered и MSI/MSI-X; DMA требует ownership protocol и, где доступно, IOMMU domain isolation. User-space не отменяет необходимости проверять драйверы, firmware и kernel boundary.
