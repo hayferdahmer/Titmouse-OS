@@ -274,3 +274,45 @@ AntiRollbackLevel фиксируется в RecoveryReason и audit:
 Уровень отражает фактическую qualification/health, а не факт обнаружения TPM. Hardened/Amnestic могут ограничивать высокорисковые операции без квалифицированного anchor; базовая загрузка старого оборудования и QEMU не блокируется автоматически. Транзакция anchor/capsule/A-B state должна иметь определённые ordering, power-loss recovery и идемпотентность. При ошибке нельзя заменять hardware anchor software counter на том же диске и продолжать заявлять anti-rollback.
 
 Обязательные проверки: TPM absent/clear/lockout/NV exhaustion, legitimate PCR changes, firmware update, authorization loss, power loss вокруг increment/commit, stale capsule/A-B replay, counter mismatch, RPMB key/controller failure, QEMU/software-only и Recovery без qualified anchor. Конкретные атрибуты, write budget, event triggers и backend matrix остаются открытыми до протокольной и аппаратной квалификации.
+## 14. Security Epoch и Boot-Attempt State — DEC-039
+### 14.1 Разделение состояния
+Security Epoch — редкая монотонная версия доверенного security state в qualified TPM NV Counter или другом qualified anchor. Boot-Attempt State — локальные попытки старта, tries, pending/confirmed slot и boot-loop breaker в Boot Control metadata. Не смешивать их и не инкрементировать аппаратный счётчик на каждый boot/shutdown.
+
+Security Epoch меняется только по versioned policy для существенных security transitions: новая подтверждённая security baseline, отзыв/замена ключа, критическое Recovery, меняющее доверенное состояние. Все переходы проходят через boot/recovery authority; user-space не может произвольно менять эпоху.
+
+Boot-Attempt State обеспечивает crash consistency, но его локальная копия может быть replayed атакующим с возможностью восстановить disk snapshot. Не заявлять, что локальный tries counter сам по себе даёт anti-rollback защиту. Для hostile replay нужна привязка к qualified monotonic anchor или явное принятие residual risk.
+
+### 14.2 TPM hybrid counter — уточнение
+TCG TPM 2.0 Part 1, §37.2.4.3 определяет counter hybrid index с TPMA_NV_ORDERLY. Его семантика специально сохраняет монотонность при orderly и non-orderly startup: после non-orderly startup значение корректируется на основании MAX_ORDERLY_COUNT, чтобы не потерять уже использованные increments. Это отличается от обычных hybrid NV indices, где volatile data может быть потеряна при нештатном shutdown.
+
+Такой counter — допустимый кандидат для Security Epoch, но не обязательное решение: проверить поддержку TPMA_NV_ORDERLY для counter index, TPM_PT_ORDERLY_COUNT, rate limiting/TPM_RC_NV_RATE, поведение reset/clear, потерю питания, TPM firmware и конкретные vendor implementation. Если свойства не квалифицированы, не использовать его как trust anchor; применить обычный NV Counter или DEC-038 degraded level. Не предполагать, что все TPM имеют одинаковый modulus, endurance или availability.
+
+### 14.3 Привязка записей к эпохе
+Boot Control, A/B metadata и Boot Handoff Capsule содержат bound_security_epoch (или эквивалент в versioned schema). Поле должно быть покрыто MAC/signature, если требуется аутентификация; оно само по себе не предотвращает подделку или replay.
+
+Управляющая запись для текущей загрузки должна быть согласована с текущим anchor. Старая эпоха не может разрешить загрузку образа ниже rollback floor. Старые capsules допускается хранить для диагностики, но они помечаются stale и не могут управлять boot/rollback. Отсутствие/неисправность anchor ведёт в DEC-038 Recovery/degraded path, а не к автоматическому повышению эпохи.
+
+### 14.4 Crash-consistent переход эпохи
+Протокол использует pending transaction, probationary boot и идемпотентное завершение:
+1. Записать новую конфигурацию в неактивный слот; проверить подписи, manifest, digest, совместимость и readback; предыдущий подтверждённый слот сохранить.
+2. Записать и проверить durable authenticated PENDING_EPOCH_TRANSITION с old/target epoch, slot digest, keyset/manifest version, transaction ID и recovery metadata.
+3. Загрузить новый слот в probationary state и выполнить boot health assessment. Простого запуска user-space или app-controlled boot_successful недостаточно.
+4. После успешной проверки boot/recovery authority выполняет monotonic increment.
+5. Зафиксировать COMMITTED для target epoch и нового активного слота.
+6. При power loss после increment, но до COMMITTED, Recovery сопоставляет anchor с pending transaction и идемпотентно завершает commit. Если increment не состоялся — безопасно возобновляет/откатывает pending transition. При противоречии — Recovery; никогда не понижать anchor автоматически.
+7. После commit старый слот ниже rollback floor исключён из обычного fallback. Recovery должен оставаться доступным и совместимым с новым trust state.
+
+Нельзя обещать атомарность TPM+disk. Нужны fault-injection tests на каждом write/flush/readback/boot/increment/commit boundary, а также повторное выполнение transaction. Boot-loop tries не расходуют Security Epoch.
+
+### 14.5 Гарантии и остаточные риски
+- Epoch binding помогает обнаруживать устаревшие управляющие записи только при доверенном anchor и аутентификации записи.
+- Старый disk snapshot может восстановить локальный Boot-Attempt State; если он не привязан к защищённому anchor, атакующий может сбросить tries/boot-loop history.
+- Anti-rollback anchor защищает только те версии/компоненты, которые реально включены в rollback policy; одна глобальная эпоха не заменяет per-component version constraints.
+- TPM/firmware compromise, physical attacks, TPM clear/lockout, vendor bugs и отсутствие qualified anchor остаются отдельными residual risks.
+- Recovery не должен автоматически понижать Security Epoch или отключать signature/integrity verification для «починки» старой установки.
+
+Нормативные ориентиры:
+- TCG TPM 2.0 Library Specification, Part 1, §37.2.4.3 (hybrid counter indices): https://trustedcomputinggroup.org/wp-content/uploads/TPM-2.0-1.83-Part-1-Architecture.pdf
+- Android Verified Boot rollback protection: https://source.android.com/docs/security/features/verifiedboot/verified-boot
+- systemd Automatic Boot Assessment: https://github.com/systemd/systemd/blob/main/docs/AUTOMATIC_BOOT_ASSESSMENT.md
+- ChromiumOS Verified Boot design: https://www.chromium.org/chromium-os/chromiumos-design-docs/verified-boot/
