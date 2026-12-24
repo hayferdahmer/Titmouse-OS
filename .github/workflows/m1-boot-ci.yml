@@ -89,6 +89,26 @@ jobs:
       - name: Boot UEFI image in QEMU
         run: cargo +1.100.1 xtask qemu-smoke
 
+      - name: "Build isolated #BP fault-test image"
+        env:
+          TITMOUSE_KERNEL_FEATURES: fault-test-bp
+        run: cargo +1.100.1 xtask build-image
+
+      - name: "Verify #BP delivery and IRETQ recovery in QEMU"
+        env:
+          TITMOUSE_QEMU_EXPECT_FAULT: bp
+        run: cargo +1.100.1 xtask qemu-smoke
+
+      - name: "Build isolated #PF fault-test image"
+        env:
+          TITMOUSE_KERNEL_FEATURES: fault-test-pf
+        run: cargo +1.100.1 xtask build-image
+
+      - name: "Verify #PF CR2 and error-code diagnostics in QEMU"
+        env:
+          TITMOUSE_QEMU_EXPECT_FAULT: pf
+        run: cargo +1.100.1 xtask qemu-smoke
+
       - name: Upload boot evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

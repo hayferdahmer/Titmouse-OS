@@ -1,6 +1,9 @@
 #![no_std]
 #![no_main]
 
+#[cfg(all(feature = "fault-test-bp", feature = "fault-test-pf"))]
+compile_error!("fault-test-bp and fault-test-pf must be built as separate images");
+
 use core::mem::align_of;
 use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
@@ -256,6 +259,47 @@ fn validate_boot_responses() -> bool {
     validate_memory_map(hhdm)
 }
 
+#[cfg(feature = "fault-test-pf")]
+#[used]
+#[unsafe(link_section = ".rodata")]
+static mut PF_TEST_READ_ONLY: u64 = 0x5449_544d_4f55_5345;
+
+#[cfg(feature = "fault-test-pf")]
+fn trigger_page_fault_test() -> ! {
+    let cr0: u64;
+    // SAFETY: CPL0 may read CR0; this profile deliberately enables CR0.WP
+    // so a write to the dedicated .rodata sentinel must raise #PF.
+    unsafe {
+        core::arch::asm!(
+            "mov {}, cr0",
+            out(reg) cr0,
+            options(nomem, nostack, preserves_flags)
+        );
+        let protected_cr0 = cr0 | (1 << 16);
+        core::arch::asm!(
+            "mov cr0, {}",
+            in(reg) protected_cr0,
+            options(nomem, nostack, preserves_flags)
+        );
+        let target = ptr::addr_of_mut!(PF_TEST_READ_ONLY);
+        core::arch::asm!(
+            "invlpg [{}]",
+            in(reg) target,
+            options(nostack, preserves_flags)
+        );
+    }
+
+    serial::write_str("TITMOUSE_FAULT_TEST_PF_BEGIN\n");
+    // SAFETY: This test intentionally writes to a kernel-owned .rodata object
+    // with CR0.WP=1. The #PF handler validates CR2 and the write-protection bits.
+    unsafe {
+        ptr::write_volatile(ptr::addr_of_mut!(PF_TEST_READ_ONLY), 0x5449_544d_4f55_5346);
+    }
+
+    serial::write_str("TITMOUSE_FAULT_TEST_PF_NO_FAULT\n");
+    halt()
+}
+
 fn halt() -> ! {
     loop {
         // SAFETY: Interrupts are disabled; HLT is the deliberate terminal state.
@@ -290,6 +334,20 @@ pub extern "C" fn kmain() -> ! {
         serial::write_str("TITMOUSE_ERROR:GDT_TSS_INIT\n");
         halt();
     }
+
+    #[cfg(feature = "fault-test-bp")]
+    {
+        serial::write_str("TITMOUSE_FAULT_TEST_BP_BEGIN\n");
+        // SAFETY: IDT is active and vector 3 has a no-error-code stub.
+        unsafe {
+            core::arch::asm!("int3");
+        }
+        serial::write_str("TITMOUSE_FAULT_TEST_BP_OK\n");
+    }
+
+    #[cfg(feature = "fault-test-pf")]
+    trigger_page_fault_test();
+
     serial::write_str("TITMOUSE_BOOT_OK\n");
     halt()
 }

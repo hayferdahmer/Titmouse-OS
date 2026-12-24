@@ -184,7 +184,7 @@ pub fn initialize() -> bool {
 
 #[cfg(target_os = "none")]
 #[unsafe(no_mangle)]
-pub extern "C" fn titmouse_trap_dispatch(frame: *const kernel::traps::TrapFrame) {
+pub extern "C" fn titmouse_trap_dispatch(frame: *const kernel::traps::TrapFrame, cr2: u64) {
     if frame.is_null() {
         serial::write_str("TITMOUSE_EXCEPTION:INVALID_FRAME\n");
         halt_from_trap();
@@ -193,14 +193,68 @@ pub extern "C" fn titmouse_trap_dispatch(frame: *const kernel::traps::TrapFrame)
     // SAFETY: The assembly common entry passes the address of its normalized,
     // fully saved TrapFrame on the active kernel/IST stack.
     let frame = unsafe { &*frame };
-    serial::write_str("TITMOUSE_EXCEPTION:vector=");
-    serial::write_u64(frame.vector);
-    serial::write_str(" error=");
-    serial::write_u64(frame.error_code);
-    serial::write_str(" rip=");
-    serial::write_u64(frame.rip);
-    serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
-    halt_from_trap()
+    match frame.vector {
+        3 => {
+            serial::write_str("TITMOUSE_EXCEPTION_BP rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\n");
+            // INT3 already saved the address after the one-byte instruction.
+            // Returning unchanged lets the common epilogue restore state via IRETQ.
+        }
+        14 => {
+            serial::write_str("TITMOUSE_EXCEPTION_PF error=");
+            serial::write_u64(frame.error_code);
+            serial::write_str(" cr2=");
+            serial::write_u64(cr2);
+            serial::write_str(" rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\n");
+
+            #[cfg(feature = "fault-test-pf")]
+            {
+                let expected_cr2 = ptr::addr_of_mut!(crate::PF_TEST_READ_ONLY) as u64;
+                let is_supervisor_write_protection_fault = frame.error_code & 0x1f == 0x3;
+                if cr2 == expected_cr2 && is_supervisor_write_protection_fault {
+                    serial::write_str("TITMOUSE_FAULT_TEST_PF_OK\n");
+                } else {
+                    serial::write_str("TITMOUSE_FAULT_TEST_PF_MISMATCH\n");
+                }
+            }
+
+            serial::write_str("TITMOUSE_TRAP_FATAL\n");
+            halt_from_trap();
+        }
+        6 => {
+            serial::write_str("TITMOUSE_EXCEPTION_UD rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+            halt_from_trap();
+        }
+        8 => {
+            serial::write_str("TITMOUSE_EXCEPTION_DF error=");
+            serial::write_u64(frame.error_code);
+            serial::write_str(" rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+            halt_from_trap();
+        }
+        2 => {
+            serial::write_str("TITMOUSE_EXCEPTION_NMI rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+            halt_from_trap();
+        }
+        _ => {
+            serial::write_str("TITMOUSE_EXCEPTION_UNHANDLED vector=");
+            serial::write_u64(frame.vector);
+            serial::write_str(" error=");
+            serial::write_u64(frame.error_code);
+            serial::write_str(" rip=");
+            serial::write_u64(frame.rip);
+            serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+            halt_from_trap();
+        }
+    }
 }
 
 #[cfg(target_os = "none")]

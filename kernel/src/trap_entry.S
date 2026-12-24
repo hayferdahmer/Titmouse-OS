@@ -104,6 +104,12 @@ titmouse_common_trap_entry:
 
     /* Hardware frame + normalized vector/error slot + 15 GPRs yields RSP%16=0. */
     cld
+    xor esi, esi
+    cmp qword ptr [rsp + 120], 14
+    jne .Lno_page_fault_cr2
+    /* Capture CR2 before entering Rust or touching any fault-prone diagnostic path. */
+    mov rsi, cr2
+.Lno_page_fault_cr2:
     mov rdi, rsp
     call titmouse_trap_dispatch
 
