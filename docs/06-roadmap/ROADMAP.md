@@ -639,3 +639,15 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить offline update bundle authorization, expiry, anti-replay, revocation and owner ceremony; до этого не считать корректную подпись пакета доказательством актуальности.
 - [ ] Реализовать UI disclosure: last verified checkpoint/version, вычислимый возраст/uncertainty, time source confidence, anchor status и список ограниченных операций.
 - [ ] Fault injection: RTC rollback/forward, TPM reset/clear/restart/absent, safe=NO, clock discontinuity, long power-off, stale/replayed/expired TUF metadata, compromised time source, witness quorum loss, offline boot/data access, rollback floor violation, offline media replay, profile downgrade и power loss.
+
+### Этап 2S — разрешение конфликтов доверенного времени (DEC-050)
+- [ ] Специфицировать registry time authorities: identity/key pinning, lifecycle, key rotation/revocation, server-list provenance and bootstrap trust.
+- [ ] Построить fault-domain graph: operator, key custody, upstream clock, hosting/ASN, DNS/CA, control plane, mirror and Tor route; не считать circuits/URLs независимыми голосами.
+- [ ] Сравнить Roughtime RFC 10049 (Experimental), NTS RFC 8915 и другие candidates: implementation maturity, Tor/Arti compatibility, bootstrap with wrong wall clock, nonce/replay, key distribution, privacy, failure modes and licenses.
+- [ ] Специфицировать correctness intervals, uncertainty/radius accounting, RTT/delay bounds, interval intersection and selection; определить minimum independent quorum, maximum tolerated correlated faults and uncertainty threshold.
+- [ ] Проверить Marzullo/NTP-style selection against Sybil, common-mode compromise, colluding servers, asymmetric delay, stale/replayed replies, missing sources and split views; не заявлять universal BFT guarantee.
+- [ ] Реализовать/специфицировать Roughtime causal measurement chain, nonce generation, response validation, malfeasance evidence, scoped quarantine/review and key-list update process.
+- [ ] Специфицировать monotonic lower-bound persistence and continuity across boot/power loss; explicitly distinguish monotonic runtime, TPM Clock, Security Epoch and calendar time.
+- [ ] Определить TrustedTimeState API and separation of wall clock, monotonic clock, trusted-time interval/uncertainty and security freshness state.
+- [ ] Спроектировать bounded/slew-based wall-clock correction and application behavior; test TLS certificate validation, Arti bootstrap, scheduler timeouts and audit timestamps.
+- [ ] Fault injection: invalid signatures, nonce replay, malformed Merkle proofs, causal-order violation, interval split, Sybil endpoints, common upstream, malicious server list, key rotation/revocation, RTC rollback, TPM reset, power-off gap, asymmetric network delay, Tor-only no-fallback, audit exhaustion, privacy leakage and recovery from TIME_UNCERTAIN.
