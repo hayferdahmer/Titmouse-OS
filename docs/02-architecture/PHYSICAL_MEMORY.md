@@ -107,11 +107,11 @@ Buddy не объявляется обязательной заменой bitmap
 ## 8. План реализации и критерии приёмки
 
 ### PHYS-01 — разбор memory map
-Текущая реализация M1.2 и тестовая матрица: [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Реализация находится в Draft PR #5; критерии ниже не отмечаются завершёнными до CI/QEMU PASS.
-- [ ] Проверять каждый response Limine, типы, длины и переполнения.
+Начальная валидация M1.2 прошла CI и QEMU в Draft PR #5; см. [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Полная PHYS-01 reservation map и allocator preparation остаются открытыми.
+- [x] Проверять необходимые M1.2 responses, типы, длины, pointer ranges и переполнения.
 - [ ] Нормализовать пригодные и зарезервированные диапазоны.
 - [ ] Консервативно исключить ядро, модули, boot structures, MMIO, framebuffer и metadata.
-- [ ] Тестировать дырки, пересечения, нулевые/невалидные диапазоны и граничные значения.
+- [x] Host tests: holes, допустимые/запрещённые пересечения, нулевые/невалидные диапазоны и граничные значения.
 
 ### PHYS-02 — bitmap allocator
 - [ ] Реализовать битовые операции без выхода за границы.
