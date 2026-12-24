@@ -22,8 +22,10 @@
 
 ## Текущий этап
 - **M0 — Engineering Baseline:** COMPLETE (GitHub Actions CI PASS).
+- **M1.1a — Limine ABI:** implementation and tests PASS in [Draft PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
+- **M1.1b — higher-half ELF, kmain, UART COM1:** implementation and ELF layout checks PASS in [Draft PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
+- Реальная загрузка в QEMU ещё не проверена; следующий этап — M1.1c (UEFI boot image + QEMU smoke boot).
 - План работ: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md).
-- **Следующий этап — M1:** минимальная загрузка Rust kernel через Limine в QEMU с диагностикой UART.
 
 Архитектурные решения остаются нормативной основой; реализация будет добавляться поэтапно с тестами и проверяемыми артефактами.
 - [Модель угроз и безопасности](docs/02-architecture/THREAT_MODEL.md)
