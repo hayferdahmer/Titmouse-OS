@@ -1,8 +1,12 @@
 #![no_std]
 #![no_main]
 
-#[cfg(all(feature = "fault-test-bp", feature = "fault-test-pf"))]
-compile_error!("fault-test-bp and fault-test-pf must be built as separate images");
+#[cfg(any(
+    all(feature = "fault-test-bp", feature = "fault-test-pf"),
+    all(feature = "fault-test-bp", feature = "fault-test-df"),
+    all(feature = "fault-test-pf", feature = "fault-test-df")
+))]
+compile_error!("fault-test-bp, fault-test-pf and fault-test-df must be built as separate images");
 
 use core::mem::align_of;
 use core::panic::PanicInfo;
@@ -347,6 +351,18 @@ pub extern "C" fn kmain() -> ! {
 
     #[cfg(feature = "fault-test-pf")]
     trigger_page_fault_test();
+
+    #[cfg(feature = "fault-test-df")]
+    {
+        serial::write_str("TITMOUSE_FAULT_TEST_DF_BEGIN\n");
+        // SAFETY: The test image has a deliberately non-present #NP gate,
+        // while the #DF gate and IST1 remain valid. The CPU must escalate.
+        unsafe {
+            core::arch::asm!("int 11");
+        }
+        serial::write_str("TITMOUSE_FAULT_TEST_DF_NO_DF\n");
+        halt();
+    }
 
     serial::write_str("TITMOUSE_BOOT_OK\n");
     halt()

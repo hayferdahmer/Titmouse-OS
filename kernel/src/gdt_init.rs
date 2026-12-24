@@ -178,6 +178,8 @@ pub fn initialize() -> bool {
             return false;
         }
         serial::write_str("TITMOUSE_IDT_OK\n");
+        #[cfg(feature = "fault-test-df")]
+        serial::write_str("TITMOUSE_DF_TEST_NP_GATE_NOT_PRESENT\n");
         true
     }
 }
@@ -235,7 +237,14 @@ pub extern "C" fn titmouse_trap_dispatch(frame: *const kernel::traps::TrapFrame,
             serial::write_u64(frame.error_code);
             serial::write_str(" rip=");
             serial::write_u64(frame.rip);
-            serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+            serial::write_str("\n");
+            #[cfg(feature = "fault-test-df")]
+            if frame.error_code == 0 {
+                serial::write_str("TITMOUSE_FAULT_TEST_DF_OK\n");
+            } else {
+                serial::write_str("TITMOUSE_FAULT_TEST_DF_MISMATCH\n");
+            }
+            serial::write_str("TITMOUSE_TRAP_FATAL\n");
             halt_from_trap();
         }
         2 => {

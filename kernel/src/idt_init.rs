@@ -113,6 +113,16 @@ pub fn initialize() -> bool {
             options(readonly, nostack, preserves_flags)
         );
 
+        #[cfg(feature = "fault-test-df")]
+        {
+            // Keep the #NP gate's type/selector/offset intact and clear only
+            // Present (bit 47 = byte 5, bit 7). Delivery of #NP will then fail
+            // a second time and the processor must escalate to genuine #DF.
+            let present_byte = ptr::addr_of_mut!(IDT).cast::<u8>().add(11 * 16 + 5);
+            let gate_flags = present_byte.read_volatile();
+            present_byte.write_volatile(gate_flags & !0x80);
+        }
+
         let mut observed = MaybeUninit::<IdtDescriptorTablePointer>::uninit();
         asm!(
             "sidt [{pointer}]",
