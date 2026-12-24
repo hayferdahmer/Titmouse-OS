@@ -1,6 +1,6 @@
 # Физическая память: учёт и выделение фреймов
 
-Статус: архитектурное решение для первой реализации; M1.2 реализует раннюю проверку Limine Memory Map/HHDM. Frame allocator ещё не реализован.
+Статус: архитектурное решение для первой реализации. M1.2 Memory Map/HHDM validation merged in main (PR #5); PHYS-01 reservation/ownership map и PHYS-02 bitmap frame allocator ещё не реализованы. Следующая реализация — M1.4a.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine), DEC-006 (Bitmap Allocator).
 
@@ -107,11 +107,23 @@ Buddy не объявляется обязательной заменой bitmap
 ## 8. План реализации и критерии приёмки
 
 ### PHYS-01 — разбор memory map
-Начальная валидация M1.2 прошла CI и QEMU в Draft PR #5; см. [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Полная PHYS-01 reservation map и allocator preparation остаются открытыми.
+Начальная валидация M1.2 прошла CI и QEMU и объединена в main через PR #5; см. [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Полная PHYS-01 reservation map и allocator preparation остаются открытыми.
 - [x] Проверять необходимые M1.2 responses, типы, длины, pointer ranges и переполнения.
 - [ ] Нормализовать пригодные и зарезервированные диапазоны.
 - [ ] Консервативно исключить ядро, модули, boot structures, MMIO, framebuffer и metadata.
 - [x] Host tests: holes, допустимые/запрещённые пересечения, нулевые/невалидные диапазоны и граничные значения.
+
+### M1.4a implementation contract (initial vertical slice)
+
+- Use 4-KiB frames and typed `PhysAddr`/`PhysFrame` values; no public raw-`u64` allocator API.
+- Start with all bitmap bits unavailable, then mark free only complete frames fully contained in validated `USABLE` entries after subtracting the reservation set. The first 1 MiB remains excluded by project policy.
+- Do not reclaim `BOOTLOADER_RECLAIMABLE`, `ACPI_RECLAIMABLE`, or any other non-USABLE type in this slice.
+- The reservation set must cover the kernel image and static kernel structures, boot information/response data still referenced, loaded modules if any, framebuffer/MMIO, bitmap storage itself, and explicit platform reservations. A range is reserved by checked half-open interval arithmetic; overlapping reservations are merged/subtracted conservatively.
+- Metadata placement is selected only inside a validated USABLE interval, page-aligned, sized with checked arithmetic, and reserved before any frame can be returned. Bitmap size is bounded by the maximum end of USABLE RAM and a documented implementation cap; sparse high MMIO addresses must not inflate it.
+- A free operation validates frame alignment, index bounds, current allocated state, and that the frame belongs to the allocator's managed set. Double-free, freeing a reserved frame, and freeing an unknown frame return typed errors and leave the bitmap unchanged.
+- Allocation reserves the bit before zeroing. The frame is not returned to the caller until all 4096 bytes have been zeroed through a checked HHDM mapping. If mapping validation fails, allocation must fail closed and retain the frame as unavailable; it must never return a potentially uncleared frame.
+- Host tests prove state transitions and boundary arithmetic. QEMU tests must prove allocated frames lie wholly inside USABLE memory, and write-pattern → free → reallocate returns a fully zeroed frame.
+- This slice is single-core with interrupts disabled. SMP concurrency, reclaim, zones, DMA/contiguous allocation and heap remain separate work.
 
 ### PHYS-02 — bitmap allocator
 - [ ] Реализовать битовые операции без выхода за границы.
