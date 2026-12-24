@@ -93,7 +93,6 @@ pub struct FrameAllocator<'a> {
     bitmap: &'a mut [u64],
     total_frames: usize,
     free_frames: usize,
-    bitmap_words: usize,
     cursor: usize,
 }
 
@@ -161,7 +160,8 @@ impl<'a> FrameAllocator<'a> {
             for move_index in index..regions.len() - 1 {
                 regions[move_index] = regions[move_index + 1];
             }
-            regions[regions.len() - 1] = FrameRegion::EMPTY;
+            let last_index = regions.len() - 1;
+            regions[last_index] = FrameRegion::EMPTY;
             active_regions -= 1;
         } else {
             regions[index].base = metadata.end_exclusive;
@@ -199,7 +199,6 @@ impl<'a> FrameAllocator<'a> {
             bitmap,
             total_frames,
             free_frames: total_frames,
-            bitmap_words,
             cursor: 0,
         })
     }
