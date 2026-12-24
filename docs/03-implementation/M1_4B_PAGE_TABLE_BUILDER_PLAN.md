@@ -92,7 +92,7 @@ NXE никогда не устанавливается до успешной CPU
 Нельзя терять текущий stack при CR3 handoff. В M1.4b он отображается в новом root по тому же virtual address; стек не переносится и не освобождается.
 
 Обязательные изменения:
-- добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header и запросить 128 KiB;
+- добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header (ID `{ COMMON_MAGIC, 0x224ef0460a8e8926, 0xe1cb0fc25f46ea3d }`) и запросить 128 KiB;
 - добавить assembly entry stub `titmouse_entry`, который захватывает исходный RSP **до Rust prologue**, затем передаёт его в `kmain(initial_rsp)`;
 - сохранить Limine stack size и initial RSP в kernel-owned boot state;
 - вычислить `stack_top = initial_rsp + 8` (Limine уже положил invalid return address), затем page-aligned range, покрывающий `[stack_top - requested_stack_size, stack_top)` с checked arithmetic;
@@ -163,7 +163,7 @@ Software walker после построения проверяет effective per
 | Kernel `.data` / `.bss`, GDT/TSS/IDT/IST | RW+NX | RW+NX |
 | Validated USABLE RAM, включая allocator metadata и page-table frames | отдельный mapping не требуется | RW+NX |
 | Kernel physical image pages, не являющиеся USABLE | согласно секции выше | alias согласно секции выше |
-| Текущий BOOTLOADER_RECLAIMABLE stack | RW+NX в том же HHDM VA | RW+NX | Отображаются только страницы, проверенные по captured RSP и Stack Size request. |
+| Текущий BOOTLOADER_RECLAIMABLE stack | отдельный kernel VMA не создаётся | RW+NX в исходном HHDM VA | Отображаются только страницы, проверенные по captured RSP и Stack Size request. |
 | Остальной BOOTLOADER_RECLAIMABLE, ACPI, reserved, holes, bad memory, MMIO/framebuffer | unmapped, если не доказана необходимость | unmapped |
 | Lower physical memory below 1 MiB | unmapped | unmapped |
 
