@@ -423,6 +423,20 @@ fn qemu_smoke() -> ExitCode {
     }
 }
 
+const REQUIRED_BOOT_MARKERS: [&str; 5] = [
+    "TITMOUSE_ENTRY",
+    "TITMOUSE_HHDM_OK",
+    "TITMOUSE_PAGING_MODE_4LVL",
+    "TITMOUSE_MEMMAP_OK",
+    "TITMOUSE_BOOT_OK",
+];
+
+fn boot_log_has_all_markers(log: &str) -> bool {
+    REQUIRED_BOOT_MARKERS
+        .iter()
+        .all(|marker| log.contains(marker))
+}
+
 fn wait_for_boot_markers(
     child: &mut Child,
     serial: &Path,
@@ -431,10 +445,11 @@ fn wait_for_boot_markers(
     let started = Instant::now();
     loop {
         let log = fs::read_to_string(serial).unwrap_or_default();
-        let has_entry = log.contains("TITMOUSE_ENTRY");
-        let has_success = log.contains("TITMOUSE_BOOT_OK");
+        if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
+            return Err("kernel emitted an error or panic marker".to_owned());
+        }
 
-        if has_entry && has_success {
+        if boot_log_has_all_markers(&log) {
             return Ok(());
         }
 
@@ -498,7 +513,7 @@ fn print_help() {
 
 #[cfg(test)]
 mod tests {
-    use super::{TaskCommand, parse_command};
+    use super::{TaskCommand, boot_log_has_all_markers, parse_command};
 
     #[test]
     fn parses_supported_commands() {
@@ -511,6 +526,21 @@ mod tests {
         assert_eq!(parse_command(Some("build-image")), TaskCommand::BuildImage);
         assert_eq!(parse_command(Some("qemu-smoke")), TaskCommand::QemuSmoke);
         assert_eq!(parse_command(Some("help")), TaskCommand::Help);
+    }
+
+    #[test]
+    fn qemu_boot_requires_all_memory_validation_markers() {
+        let partial = "TITMOUSE_ENTRY\\nTITMOUSE_HHDM_OK\\nTITMOUSE_BOOT_OK\\n";
+        assert!(!boot_log_has_all_markers(partial));
+
+        let complete = concat!(
+            "TITMOUSE_ENTRY\\n",
+            "TITMOUSE_HHDM_OK offset=18446603336221196288\\n",
+            "TITMOUSE_PAGING_MODE_4LVL\\n",
+            "TITMOUSE_MEMMAP_OK entries=12 usable=4 allocatable_bytes=123456\\n",
+            "TITMOUSE_BOOT_OK\\n"
+        );
+        assert!(boot_log_has_all_markers(complete));
     }
 
     #[test]
