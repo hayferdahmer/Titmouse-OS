@@ -1,6 +1,6 @@
 # Физическая память: учёт и выделение фреймов
 
-Статус: архитектурное решение для первой реализации. M1.2 Memory Map/HHDM validation merged in main (PR #5); PHYS-01 reservation/ownership map и PHYS-02 bitmap frame allocator ещё не реализованы. Следующая реализация — M1.4a.
+Статус: архитектурное решение для первой реализации. M1.2 Memory Map/HHDM validation merged in main (PR #5); M1.4a bitmap frame allocator реализован и прошёл exact-head M0/QEMU CI в Draft PR #11 (`eb97551`), но ещё не merged. PHYS-01/02 initial slice не должен считаться частью main до слияния PR #11.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine), DEC-006 (Bitmap Allocator).
 
