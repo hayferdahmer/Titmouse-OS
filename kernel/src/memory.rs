@@ -410,7 +410,7 @@ mod tests {
     fn hhdm_rejects_virtual_address_below_offset() {
         let hhdm = Hhdm::new(VirtAddr::new(0xffff_8000_0000_0000)).unwrap();
         assert_eq!(
-            hhdm.virt_to_phys(VirtAddr::new(0xffff_7fff_ffff_f000)),
+            hhdm.virt_to_phys(VirtAddr::new(0x0000_7fff_ffff_f000)),
             Err(AddressError::AddressBelowHhdm)
         );
     }
