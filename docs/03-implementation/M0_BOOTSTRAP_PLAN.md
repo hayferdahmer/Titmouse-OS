@@ -124,7 +124,7 @@ M0 не является готовым ядром и не реализует ke
 ## 8. GDT/IDT, allocator и isa-debug-exit: последовательность
 
 - **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
-- **M1.4a:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, explicit reservations, metadata placement, double-free и zero-on-allocation.
+- **M1.4a:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, explicit reservations, metadata placement, double-free и zero-on-allocation. Подробный контракт: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff; только после успешного M1.4a и интеграции runtime exception handlers.
 - **После M1.4:** ранний bump allocator/heap по DEC-008 — отдельный этап; не смешивать его с physical frame allocator и page-table bootstrap.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
@@ -188,7 +188,7 @@ M0 не является готовым ядром и не реализует ke
 - M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
 - The PR #4 final head 5d732bbd6d4efe9af09953982bd062f04b37d1ad passed both M0 CI and M1 UEFI/QEMU CI (run 51580831595).
 - M1.1c first-boot and M1.2 initial validation objectives pass on the pinned QEMU/OVMF configuration. Next low-level foundation is GDT/IDT and exception handling; physical frame allocation remains gated on a separate ownership/reservation and zero-on-allocation design.
-- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. Code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894; subsequent documentation-only updates were also revalidated by both CI workflows. No changes to main.
+- Historical implementation branch was work/m1-memory-validation, stacked on work/m1-uefi-qemu. Code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894. This work was later merged to main via PR #5.
 - PR #1–#5 remain Draft and unmerged.
 
 
@@ -198,4 +198,4 @@ M0 не является готовым ядром и не реализует ke
 - M0 CI remains a fast formatting, host-test and ELF build gate.
 - M1.1c adds verified Limine inputs, UEFI image creation, bounded QEMU boot and retained serial evidence.
 - No formatter auto-commit, bot merge, auto-release or signing key in ordinary CI.
-- M1.1c workflow is implemented in Draft PR #4; M0 and M1 workflows passed on its final HEAD. M1.2 extends the QEMU smoke assertions to require HHDM, explicit paging mode, memory map and boot-success markers; latest M1.2 run passed on code HEAD fa939509f5eb901a02710a179eb761650cefa8e4.
+- M1.1c was implemented in PR #4 (now merged); M0 and M1 workflows passed on its final HEAD. M1.2 extends the QEMU smoke assertions to require HHDM, explicit paging mode, memory map and boot-success markers; its final implementation HEAD fa939509f5eb901a02710a179eb761650cefa8e4 passed both workflows and was merged via PR #5.
