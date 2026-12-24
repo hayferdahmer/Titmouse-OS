@@ -33,7 +33,10 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
         TaskCommand::Unknown => {
-            eprintln!("Unknown xtask command: {}", argument.as_deref().unwrap_or_default());
+            eprintln!(
+                "Unknown xtask command: {}",
+                argument.as_deref().unwrap_or_default()
+            );
             print_help();
             ExitCode::FAILURE
         }
@@ -105,7 +108,10 @@ mod tests {
     #[test]
     fn parses_supported_commands() {
         assert_eq!(parse_command(Some("verify")), TaskCommand::Verify);
-        assert_eq!(parse_command(Some("check-kernel")), TaskCommand::CheckKernel);
+        assert_eq!(
+            parse_command(Some("check-kernel")),
+            TaskCommand::CheckKernel
+        );
         assert_eq!(parse_command(Some("test-host")), TaskCommand::TestHost);
         assert_eq!(parse_command(Some("help")), TaskCommand::Help);
     }
