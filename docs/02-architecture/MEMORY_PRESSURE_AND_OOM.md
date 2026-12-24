@@ -342,3 +342,24 @@ Recovery — отдельный boot-critical rollback domain. Его обнов
 
 ### 15.6 Референсы и residual risks
 AVB rollback index locations — логические позиции в tamper-evident storage, не обязательные TPM NV indices. TUF не заменяет hardware monotonic storage. TCG RIM/platform certificates и Fuchsia ABI revision — ориентиры для состава и совместимости, а не готовая реализация anti-rollback. Ошибки матрицы, несогласованные индексы, компрометация signing keys, TPM clear/lockout и восстановление старых snapshots остаются в threat model.
+## 16. Двухсторонняя авторизация Rollback Index — DEC-041
+### 16.1 Authorize Target vs. Commit State
+Release Authority подписывает release manifest/BOM, который связывает component/domain identity, целевой rollback index, digest образов, trust/keyset version, Security Epoch, compatibility constraints и transaction identity. Это разрешение на целевую версию, не команда немедленной записи в TPM.
+
+Boot/Recovery Authority проверяет подпись и signer role, freshness, digest фактического образа, текущий rollback floor, DEC-040 compatibility matrix и pending transaction. Только этот доверенный контур может commit-ить защищённое monotonic state. Network updater, package manager, обычные приложения, user-space drivers и обновляемые службы не имеют прямой capability записи в anchor.
+
+### 16.2 Probationary Boot
+Новый слот запускается в probationary состоянии, пока прежний подтверждённый слот сохраняется. `boot_verified` формируется только Boot/Recovery Authority по заранее заданному набору проверок: boot-chain/image integrity, критические службы, Recovery availability, состояние storage/update transaction и ограниченное health window. Достижение user-space, app-controlled флаг или одиночное сообщение обновляемой службы не являются достаточным доказательством. Таймауты/health criteria версионируются; универсальная длительность не задаётся.
+
+До успешного probationary boot rollback floor не повышается. При неудаче допускается возврат только к слоту, который не ниже уже committed floor и совместим с текущей Security Epoch.
+
+### 16.3 Индекс и защита от исчерпания
+Для каждого domain target index не ниже текущего committed floor. Равный индекс допустим только при разрешённой политике повторной установки той же security version; digest и transaction identity всё равно проверяются. Не устанавливается универсальный максимальный скачок. Для TPM NV Counter с increment-by-one нельзя выполнять неограниченный цикл инкрементов для достижения произвольного большого значения: схема версионирования, число записей, wear/rate limits и recovery semantics квалифицируются на конкретном TPM.
+
+Boot/Recovery Authority проверяет ожидаемое текущее значение, обеспечивает idempotency/rate limiting и обрабатывает TPM errors без бесконечных повторов. Несогласованность, NV exhaustion или rate/lockout переводят update flow в Recovery/degraded anti-rollback state. Multi-domain commit следует DEC-039/DEC-040: TPM и disk не считаются одной атомарной транзакцией; pending state, readback, reconciliation и fault injection обязательны.
+
+### 16.4 User-owned builds
+Пользовательские сборки могут использовать отдельный user-owned trust namespace/profile/slot или rollback domain после явной активации через доверенную Recovery/присутствие пользователя. Пользовательский ключ не подписывает vendor manifest, не понижает vendor rollback floor, не меняет глобальную Security Epoch и не подменяет vendor Recovery. Переключение trust domains требует явного подтверждения и документированного recovery path. Если custom mode ослабляет anti-rollback, UI должен явно показывать это и не заявлять vendor baseline compliance.
+
+### 16.5 Референсы и ограничения
+AVB boot-control success marking, ChromiumOS Verified Boot, IETF SUIT RFC 9019/9124 и TPM PolicySigned/PolicyAuthorize/PolicyPCR — исследовательские ориентиры. TPM policy primitives требуют явной композиции; они не означают автоматически, что два независимых условия уже enforced. Конкретный протокол должен тестироваться на power loss, replay, signer compromise, probation failure, TPM rate/lockout и Recovery.
