@@ -404,3 +404,14 @@ These references inform DEC-049/050 only. No time protocol, server list, cryptog
 - [RFC 10103 — SCITT Reference APIs](https://www.rfc-editor.org/rfc/rfc10103.html) — API взаимодействия с SCITT Transparency Services. Это интерфейсный документ; он не задаёт Root/Time Authority governance или процедуру аварийной заморозки.
 
 Эти документы — исследовательские ориентиры с разной областью применимости. Ни один не заменяет DEC-043, DEC-047…DEC-051 и собственную policy Titmouse OS.
+
+
+ 
+## Компрометация Emergency Root — DEC-053
+- [NIST SP 800-57 Part 1 Rev. 5, §7.3 and §8.3.5](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-57pt1r5.pdf) — key suspension при подозрении на компрометацию, ограничения на использование ключа в период suspension и emergency revocation. Это key-management guidance, а не готовая архитектура локального карантина Titmouse.
+- [NIST SP 800-53 Rev. 5, AC-6 and IR-4](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf) — least privilege, защита security functions, incident handling, containment, eradication, recovery и evidence handling. Это каталог организационных/системных контролей, не протокол ключевой ротации.
+- [TUF Specification — Root Metadata and Key Management](https://theupdateframework.github.io/specification/latest/) — threshold signatures, offline Root role, последовательная ротация Root metadata и отзыв/замена ключей ролей. Применяется как reference к Offline Root governance; TUF не определяет Emergency Root incident policy Titmouse.
+- [RFC 9943 — SCITT Architecture](https://www.rfc-editor.org/rfc/rfc9943.html) — подписанные statements, transparency receipts и аудируемость/обнаружение equivocation. Сам RFC прямо оставляет стратегии отзыва скомпрометированных ключей вне своей области.
+- [RFC 10103 — SCITT Reference APIs](https://www.rfc-editor.org/rfc/rfc10103.html) — REST API регистрации signed statements и получения receipts. Это интерфейс Transparency Service, не механизм авторизации emergency commands или Root rotation.
+
+Эти источники дополняют DEC-053, но не заменяют DEC-043, DEC-047…DEC-052 и собственную policy Titmouse OS.
