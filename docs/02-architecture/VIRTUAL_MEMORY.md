@@ -122,7 +122,7 @@ If a physical page is later promoted to executable code, all writable aliases (i
 
 ### 7.1.2. Expected supervisor #PF error codes
 
-All initial M1.4b permission tests execute at CPL0. The expected error code is determined by the access type and whether the page was present:
+All initial M1.4b permission tests execute at CPL0. In the table, P is the present/protection bit (bit 0), W is write access (bit 1), U is user access (bit 2), and I is instruction fetch (bit 4). The expected error code is determined by the access type and whether the page was present:
 
 | Test access | P | W | U | I | Expected code |
 |---|---:|---:|---:|---:|---:|
