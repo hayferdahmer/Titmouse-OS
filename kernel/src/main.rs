@@ -6,15 +6,12 @@ use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 
 use kernel::limine;
-use kernel::memory::{Hhdm, MemoryMapValidator, VirtAddr, MAX_MEMORY_MAP_ENTRIES};
+use kernel::memory::{Hhdm, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, VirtAddr};
 mod serial;
 
 /// Read a Limine response pointer after checking its HHDM provenance and alignment.
 /// The field itself is in the kernel image; the pointer value must refer to HHDM.
-unsafe fn read_hhdm_pointer<T>(
-    field: *const *mut T,
-    hhdm: Hhdm,
-) -> Option<NonNull<T>> {
+unsafe fn read_hhdm_pointer<T>(field: *const *mut T, hhdm: Hhdm) -> Option<NonNull<T>> {
     // SAFETY: Caller passes a field in a live request/response structure.
     let raw = unsafe { ptr::read_volatile(field) };
     let pointer = NonNull::new(raw)?;
@@ -66,17 +63,15 @@ fn validate_base_revision() -> bool {
 
 fn validate_memory_map(hhdm: Hhdm) -> bool {
     // SAFETY: Limine populated this response pointer before transferring control.
-    let response = unsafe {
-        read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response), hhdm)
-    };
+    let response =
+        unsafe { read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response), hhdm) };
     let Some(response) = response else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RESPONSE\n");
         return false;
     };
 
     // SAFETY: response passed HHDM provenance and full-range validation.
-    let response_revision =
-        unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).revision)) };
+    let response_revision = unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).revision)) };
     if response_revision != 0 {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_REVISION\n");
         return false;
@@ -97,8 +92,8 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
     };
 
     let entries_address = entries.as_ptr() as usize;
-    let Some(entries_bytes) = (entry_count as usize)
-        .checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
+    let Some(entries_bytes) =
+        (entry_count as usize).checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
     else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_OVERFLOW\n");
         return false;
@@ -125,16 +120,15 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_RANGE\n");
         return false;
     };
-    if expected_start.get() != entries_address as u64
-        || expected_end.get() != entries_end as u64
-    {
+    if expected_start.get() != entries_address as u64 || expected_end.get() != entries_end as u64 {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_RANGE\n");
         return false;
     }
 
     let mut validator = MemoryMapValidator::new();
     for index in 0..entry_count as usize {
-        let Some(slot_offset) = index.checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
+        let Some(slot_offset) =
+            index.checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
         else {
             serial::write_str("TITMOUSE_ERROR:MEMMAP_SLOT_OVERFLOW\n");
             return false;
@@ -195,16 +189,14 @@ fn hhdm_range_is_valid<T>(pointer: *mut T, hhdm: Hhdm) -> bool {
 
 fn validate_boot_responses() -> bool {
     // SAFETY: Limine populates these response pointers before handoff.
-    let hhdm_response = unsafe {
-        read_initial_response(ptr::addr_of!(limine::HHDM_REQUEST.response))
-    };
+    let hhdm_response =
+        unsafe { read_initial_response(ptr::addr_of!(limine::HHDM_REQUEST.response)) };
     let Some(hhdm_response) = hhdm_response else {
         serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
         return false;
     };
-    let paging_mode_response = unsafe {
-        read_initial_response(ptr::addr_of!(limine::PAGING_MODE_REQUEST.response))
-    };
+    let paging_mode_response =
+        unsafe { read_initial_response(ptr::addr_of!(limine::PAGING_MODE_REQUEST.response)) };
     let Some(paging_mode_response) = paging_mode_response else {
         serial::write_str("TITMOUSE_ERROR:PAGING_MODE_RESPONSE\n");
         return false;
@@ -214,8 +206,7 @@ fn validate_boot_responses() -> bool {
     // as a mapped HHDM pointer. Its offset is needed to validate both objects.
     let hhdm_revision =
         unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).revision)) };
-    let hhdm_offset =
-        unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
+    let hhdm_offset = unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
     if hhdm_revision != 0 {
         serial::write_str("TITMOUSE_ERROR:HHDM_REVISION\n");
         return false;
