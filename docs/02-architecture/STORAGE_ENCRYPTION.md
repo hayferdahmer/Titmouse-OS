@@ -251,3 +251,15 @@ Paranoid sleep policy может отключать suspend и выбирать 
 
 ## Общая модель угроз — DEC-031
 Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
+
+
+## Восстановление после потери/замены TPM — DEC-055
+Парольный и Recovery key slots независимы от TPM slot. TPM reset/replacement не должен удалять или изменять эти slots, VEK/VMK wrappers или пользовательские данные. Интерактивная разблокировка возможна только при целых и проверяемых header/keyslot metadata и действительном credential; сохранность данных не гарантируется при повреждении носителя/метаданных или потере всех credentials.
+
+При TPM absence/reset, подтверждённом TPM2_Clear, EK mismatch или потере ожидаемого NV state система классифицирует событие, записывает bounded audit event и переводит anchor в ANCHOR_DEGRADED. TPM automatic unlock отключается. Уже сохранённый rollback floor не понижается; аппаратное подтверждение его непрерывности считается недоступным. Более строгие security postures можно выбрать, но UI обязан явно показывать потерю hardware-backed anti-rollback assurance.
+
+Новый TPM не считается продолжением старого. Re-binding требует явной церемонии владельца, интерактивного password/Recovery Key, platform/TPM qualification, актуальной Root trust chain или допустимого DEC-054 bundle и отдельной Offline Root authorization. EK credential проверяется по цепочке издателя и revocation policy, но не является доказательством целостности всей платформы.
+
+Нельзя записать произвольное прежнее значение в новый TPM monotonic counter и считать его наследованием старого anchor. Требуется подписанный re-anchor record, связывающий old/new anchor identity, Security Epoch, component rollback floors, checkpoint generation, owner authorization и Offline Root authorization. Если максимальный текущий floor нельзя независимо подтвердить, re-binding запрещён; сохраняется degraded mode/Recovery/Read-Only Data Rescue.
+
+Новый TPM slot создаётся только после qualification и проверки интерактивных unlock paths; старый slot удаляется лишь после успешной атомарной ротации metadata и проверки recovery. Все переходы проходят pending/commit/reconciliation DEC-038…040 без предположения об атомарности TPM и диска. См. DEC-055 в ARCHITECTURE_CONTEXT.md.
