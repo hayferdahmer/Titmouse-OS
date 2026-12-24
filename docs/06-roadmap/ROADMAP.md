@@ -117,14 +117,13 @@
 
 
 ### M1.3 — GDT, TSS/IST и обработка исключений
-- [ ] Создать собственную GDT с фиксированными Kernel Code/Data и зарезервированными User Data/User Code селекторами.
-- [ ] Создать 64-bit TSS и отдельные статические IST stacks для #DF, NMI и #MC.
-- [ ] Установить IDT с безопасными entry stubs и корректной нормализацией stack frame/error code.
-- [ ] Оставить IF=0; не включать внешние IRQ, APIC/PIC, scheduler, allocator, heap или user mode.
-- [ ] Добавить host ABI/layout tests и UEFI/QEMU smoke markers.
-- [ ] Добавить изолированные QEMU сценарии #BP, #UD, #PF и контролируемого #DF.
-- [ ] Перенести SMEP/SMAP activation в этап VM/user-memory hardening; не включать до появления собственного page-table и UserPtr contract.
-- [ ] Framebuffer остаётся независимой необязательной задачей.
+- [ ] M1.3a: GDT selectors/descriptors, static 64-bit TSS, separate IST stacks for #DF/NMI/#MC, LGDT/far CS reload/LTR and SGDT/STR readback (implementation slice exists on work/m1-gdt-idt-exceptions; CI/QEMU acceptance pending).
+- [ ] M1.3b: IDT with safe exception entry stubs and correct stack-frame/error-code normalization.
+- [ ] Keep IF=0; do not enable external IRQs, APIC/PIC, scheduler, allocator, heap or user mode.
+- [ ] Host ABI/layout tests and UEFI/QEMU smoke markers for GDT/TSS/IDT.
+- [ ] Isolated QEMU scenarios #BP, #UD, #PF and deterministic hardware #DF; INT 8 alone tests vector-8 gate/IST delivery, not a hardware double fault.
+- [ ] Schedule SMEP/SMAP/UMIP CPU hardening after VM and user-memory access contract, but before first Ring 3 transition.
+- [ ] Framebuffer remains an independent optional task.
 
 ### Планирование потоков (DEC-009)
 - [ ] Спроектировать scheduler contract: состояния потоков, очереди готовности, блокировка/пробуждение, отмена и завершение.
