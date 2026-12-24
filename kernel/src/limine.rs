@@ -40,7 +40,7 @@ pub struct HhdmRequest {
 }
 
 #[repr(C)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MemoryMapEntry {
     pub base: u64,
     pub length: u64,
