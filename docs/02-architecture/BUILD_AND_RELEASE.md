@@ -130,3 +130,12 @@ Build/release security is evaluated against [THREAT_MODEL.md](THREAT_MODEL.md). 
 Reproducibility — evidence того, что проверенный артефакт соответствует заявленным исходникам и build recipe в границах проверенной цепочки; она не доказывает безопасность исходного кода, компилятора или самого build recipe. Recovery Root signing и build provenance остаются разными полномочиями. Fingerprint для owner out-of-band ceremony должен публиковаться/передаваться независимо от канала загрузки образа.
 
 Для Recovery release добавляются отдельные gates: Recovery Root threshold signature, platform/product compatibility, component/module digests, security version/anti-rollback policy, revocation/freshness, compatibility with current Security Epoch and at least one verified fallback Recovery. Failure любого gate запрещает выпуск как trusted Recovery.
+
+
+
+## Recovery trust bootstrap and reproducible evidence — DEC-046
+Recovery images and their build provenance require independent verification. Reproducibility establishes correspondence to declared source/build inputs within the verified chain; it does not prove source, compiler or recipe safety. DDC is a candidate technique for a defined trusting-trust threat under its assumptions, not a universal proof. A self-built Recovery image does not become trusted solely because it was built locally.
+
+Transparency evidence (for example, Rekor or SCITT statements) can make signed events and supply-chain claims auditable. It does not independently authenticate the initial issuer or prove statement truth. RFC 9162 is scoped to TLS Certificate Transparency; SCITT RFC 9943 and RFC 10103 address supply-chain statements/transparency workflows. The owner re-anchoring policy must verify issuer identity, statement policy, inclusion/consistency and independent witnesses separately.
+
+A future Read-Only Data Rescue artifact is a separate product of the Recovery build pipeline. It must have its own provenance, trust verification, minimal capability scope and tests proving source block/FS read-only behavior, no journal replay/repair, explicit export target authorization and no modification of boot partitions or trust anchors. It may access cryptod keys only after the environment passes the required trust ceremony and the owner explicitly authorizes data rescue. No pre-trust password prompt, TPM-assisted unlock or plaintext mount.
