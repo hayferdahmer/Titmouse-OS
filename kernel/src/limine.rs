@@ -13,11 +13,12 @@ pub struct BaseRevision {
 }
 
 pub const REQUESTS_START_MARKER: [u64; 4] = [
-    0xf6b8_f4b3_9de7_d1ae, 0xfab9_1a69_40fc_b9cf,
-    0x785c_6ed0_15d3_e316, 0x181e_920a_7852_b9d9,
+    0xf6b8_f4b3_9de7_d1ae,
+    0xfab9_1a69_40fc_b9cf,
+    0x785c_6ed0_15d3_e316,
+    0x181e_920a_7852_b9d9,
 ];
-pub const REQUESTS_END_MARKER: [u64; 2] =
-    [0xadc0_e053_1bb1_0d03, 0x9572_709f_3176_4c62];
+pub const REQUESTS_END_MARKER: [u64; 2] = [0xadc0_e053_1bb1_0d03, 0x9572_709f_3176_4c62];
 pub const BASE_REVISION_6: BaseRevision = BaseRevision {
     magic: [0xf956_2b2d_5c95_a6c8, 0x6a7b_3849_4453_6bdc],
     revision: 6,
@@ -26,25 +27,38 @@ const COMMON_MAGIC: [u64; 2] = [0xc7b1_dd30_df4c_8b88, 0x0a82_e883_a194_f07b];
 
 #[repr(C)]
 #[derive(Debug)]
-pub struct HhdmResponse { pub revision: u64, pub offset: u64 }
+pub struct HhdmResponse {
+    pub revision: u64,
+    pub offset: u64,
+}
 #[repr(C)]
 #[derive(Debug)]
 pub struct HhdmRequest {
-    pub id: [u64; 4], pub revision: u64, pub response: *mut HhdmResponse,
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut HhdmResponse,
 }
 
 #[repr(C)]
 #[derive(Debug)]
-pub struct MemoryMapEntry { pub base: u64, pub length: u64, pub entry_type: u64 }
+pub struct MemoryMapEntry {
+    pub base: u64,
+    pub length: u64,
+    pub entry_type: u64,
+}
 #[repr(C)]
 #[derive(Debug)]
 pub struct MemoryMapResponse {
-    pub revision: u64, pub entry_count: u64, pub entries: *mut *mut MemoryMapEntry,
+    pub revision: u64,
+    pub entry_count: u64,
+    pub entries: *mut *mut MemoryMapEntry,
 }
 #[repr(C)]
 #[derive(Debug)]
 pub struct MemoryMapRequest {
-    pub id: [u64; 4], pub revision: u64, pub response: *mut MemoryMapResponse,
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut MemoryMapResponse,
 }
 
 #[repr(C)]
@@ -87,12 +101,16 @@ pub struct Framebuffer {
 #[repr(C)]
 #[derive(Debug)]
 pub struct FramebufferResponse {
-    pub revision: u64, pub framebuffer_count: u64, pub framebuffers: *mut *mut Framebuffer,
+    pub revision: u64,
+    pub framebuffer_count: u64,
+    pub framebuffers: *mut *mut Framebuffer,
 }
 #[repr(C)]
 #[derive(Debug)]
 pub struct FramebufferRequest {
-    pub id: [u64; 4], pub revision: u64, pub response: *mut FramebufferResponse,
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut FramebufferResponse,
 }
 
 const fn request_id(feature: u64, tail: u64) -> [u64; 4] {
@@ -116,17 +134,23 @@ pub static REQUESTS_START: [u64; 4] = REQUESTS_START_MARKER;
 #[used]
 #[unsafe(link_section = ".limine_requests")]
 pub static mut HHDM_REQUEST: HhdmRequest = HhdmRequest {
-    id: HHDM_REQUEST_ID, revision: 0, response: core::ptr::null_mut(),
+    id: HHDM_REQUEST_ID,
+    revision: 0,
+    response: core::ptr::null_mut(),
 };
 #[used]
 #[unsafe(link_section = ".limine_requests")]
 pub static mut MEMORY_MAP_REQUEST: MemoryMapRequest = MemoryMapRequest {
-    id: MEMORY_MAP_REQUEST_ID, revision: 0, response: core::ptr::null_mut(),
+    id: MEMORY_MAP_REQUEST_ID,
+    revision: 0,
+    response: core::ptr::null_mut(),
 };
 #[used]
 #[unsafe(link_section = ".limine_requests")]
 pub static mut FRAMEBUFFER_REQUEST: FramebufferRequest = FramebufferRequest {
-    id: FRAMEBUFFER_REQUEST_ID, revision: 0, response: core::ptr::null_mut(),
+    id: FRAMEBUFFER_REQUEST_ID,
+    revision: 0,
+    response: core::ptr::null_mut(),
 };
 #[used]
 #[unsafe(link_section = ".limine_requests_end")]
@@ -139,7 +163,10 @@ mod tests {
 
     #[test]
     fn base_revision_and_marker_layouts() {
-        assert_eq!((size_of::<BaseRevision>(), align_of::<BaseRevision>()), (24, 8));
+        assert_eq!(
+            (size_of::<BaseRevision>(), align_of::<BaseRevision>()),
+            (24, 8)
+        );
         assert_eq!(offset_of!(BaseRevision, magic), 0);
         assert_eq!(offset_of!(BaseRevision, revision), 16);
         assert_eq!(size_of::<[u64; 4]>(), 32);
@@ -148,10 +175,16 @@ mod tests {
 
     #[test]
     fn hhdm_layout_matches_c_header() {
-        assert_eq!((size_of::<HhdmResponse>(), align_of::<HhdmResponse>()), (16, 8));
+        assert_eq!(
+            (size_of::<HhdmResponse>(), align_of::<HhdmResponse>()),
+            (16, 8)
+        );
         assert_eq!(offset_of!(HhdmResponse, revision), 0);
         assert_eq!(offset_of!(HhdmResponse, offset), 8);
-        assert_eq!((size_of::<HhdmRequest>(), align_of::<HhdmRequest>()), (48, 8));
+        assert_eq!(
+            (size_of::<HhdmRequest>(), align_of::<HhdmRequest>()),
+            (48, 8)
+        );
         assert_eq!(offset_of!(HhdmRequest, id), 0);
         assert_eq!(offset_of!(HhdmRequest, revision), 32);
         assert_eq!(offset_of!(HhdmRequest, response), 40);
@@ -159,15 +192,30 @@ mod tests {
 
     #[test]
     fn memory_map_layout_matches_c_header() {
-        assert_eq!((size_of::<MemoryMapEntry>(), align_of::<MemoryMapEntry>()), (24, 8));
+        assert_eq!(
+            (size_of::<MemoryMapEntry>(), align_of::<MemoryMapEntry>()),
+            (24, 8)
+        );
         assert_eq!(offset_of!(MemoryMapEntry, base), 0);
         assert_eq!(offset_of!(MemoryMapEntry, length), 8);
         assert_eq!(offset_of!(MemoryMapEntry, entry_type), 16);
-        assert_eq!((size_of::<MemoryMapResponse>(), align_of::<MemoryMapResponse>()), (24, 8));
+        assert_eq!(
+            (
+                size_of::<MemoryMapResponse>(),
+                align_of::<MemoryMapResponse>()
+            ),
+            (24, 8)
+        );
         assert_eq!(offset_of!(MemoryMapResponse, revision), 0);
         assert_eq!(offset_of!(MemoryMapResponse, entry_count), 8);
         assert_eq!(offset_of!(MemoryMapResponse, entries), 16);
-        assert_eq!((size_of::<MemoryMapRequest>(), align_of::<MemoryMapRequest>()), (48, 8));
+        assert_eq!(
+            (
+                size_of::<MemoryMapRequest>(),
+                align_of::<MemoryMapRequest>()
+            ),
+            (48, 8)
+        );
         assert_eq!(offset_of!(MemoryMapRequest, id), 0);
         assert_eq!(offset_of!(MemoryMapRequest, revision), 32);
         assert_eq!(offset_of!(MemoryMapRequest, response), 40);
@@ -183,7 +231,10 @@ mod tests {
         assert_eq!(offset_of!(VideoMode, memory_model), 26);
         assert_eq!(offset_of!(VideoMode, blue_mask_shift), 32);
 
-        assert_eq!((size_of::<Framebuffer>(), align_of::<Framebuffer>()), (88, 8));
+        assert_eq!(
+            (size_of::<Framebuffer>(), align_of::<Framebuffer>()),
+            (88, 8)
+        );
         assert_eq!(offset_of!(Framebuffer, address), 0);
         assert_eq!(offset_of!(Framebuffer, width), 8);
         assert_eq!(offset_of!(Framebuffer, height), 16);
@@ -197,11 +248,23 @@ mod tests {
         assert_eq!(offset_of!(Framebuffer, modes), 72);
         assert_eq!(offset_of!(Framebuffer, upright_rotation), 80);
 
-        assert_eq!((size_of::<FramebufferResponse>(), align_of::<FramebufferResponse>()), (24, 8));
+        assert_eq!(
+            (
+                size_of::<FramebufferResponse>(),
+                align_of::<FramebufferResponse>()
+            ),
+            (24, 8)
+        );
         assert_eq!(offset_of!(FramebufferResponse, revision), 0);
         assert_eq!(offset_of!(FramebufferResponse, framebuffer_count), 8);
         assert_eq!(offset_of!(FramebufferResponse, framebuffers), 16);
-        assert_eq!((size_of::<FramebufferRequest>(), align_of::<FramebufferRequest>()), (48, 8));
+        assert_eq!(
+            (
+                size_of::<FramebufferRequest>(),
+                align_of::<FramebufferRequest>()
+            ),
+            (48, 8)
+        );
         assert_eq!(offset_of!(FramebufferRequest, id), 0);
         assert_eq!(offset_of!(FramebufferRequest, revision), 32);
         assert_eq!(offset_of!(FramebufferRequest, response), 40);
@@ -209,8 +272,32 @@ mod tests {
 
     #[test]
     fn request_ids_match_pinned_limine_header() {
-        assert_eq!(HHDM_REQUEST_ID, [COMMON_MAGIC[0], COMMON_MAGIC[1], 0x48dc_f1cb_8ad2_b852, 0x6398_4e95_9a98_244b]);
-        assert_eq!(MEMORY_MAP_REQUEST_ID, [COMMON_MAGIC[0], COMMON_MAGIC[1], 0x67cf_3d9d_378a_806f, 0xe304_acdf_c50c_3c62]);
-        assert_eq!(FRAMEBUFFER_REQUEST_ID, [COMMON_MAGIC[0], COMMON_MAGIC[1], 0x9d58_27dc_d881_dd75, 0xa314_8604_f6fa_b11b]);
+        assert_eq!(
+            HHDM_REQUEST_ID,
+            [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                0x48dc_f1cb_8ad2_b852,
+                0x6398_4e95_9a98_244b
+            ]
+        );
+        assert_eq!(
+            MEMORY_MAP_REQUEST_ID,
+            [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                0x67cf_3d9d_378a_806f,
+                0xe304_acdf_c50c_3c62
+            ]
+        );
+        assert_eq!(
+            FRAMEBUFFER_REQUEST_ID,
+            [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                0x9d58_27dc_d881_dd75,
+                0xa314_8604_f6fa_b11b
+            ]
+        );
     }
 }
