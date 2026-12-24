@@ -19,7 +19,7 @@
 - [x] Собрать и проверить минимальный no_std kernel ELF для x86_64-unknown-none (Rust 1.100.1; entry в higher-half; PT_LOAD RW/RX/R/RW; без W+X).
 - [x] Создать UEFI boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64 (Actions run 51580491918).
 - [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
-- [ ] Завершить M1.2 валидацию Limine Paging Mode, HHDM и Memory Map; код и host negative tests реализуются в Draft PR #5.
+- [x] M1.2 initial validation slice: Limine Paging Mode, HHDM и Memory Map проверяются до BOOT_OK; host negative tests и QEMU markers PASS в Draft PR #5. Allocator/reclaim остаются отдельными этапами.
 - [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
 - [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
 
