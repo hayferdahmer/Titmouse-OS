@@ -33,6 +33,8 @@ Limine не является частью микроядра и не замен�
 
 ## 4. HHDM и память
 
+Текущая реализация и acceptance criteria: [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Kernel проверяет HHDM через PhysAddr/VirtAddr и отдельный Limine Paging Mode response; текущий bootstrap закрепляет 4-level paging.
+
 HHDM — виртуальное отображение физических адресов с возвращаемым загрузчиком offset. Это удобство для раннего ядра, а не capability для приложений и не замена виртуальной памяти.
 
 Правила:
