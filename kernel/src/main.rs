@@ -20,9 +20,14 @@ unsafe fn read_hhdm_pointer<T>(
     let pointer = NonNull::new(raw)?;
     let address = pointer.as_ptr() as usize;
 
-    if address % align_of::<T>() != 0
-        || hhdm.virt_to_phys(VirtAddr::new(address as u64)).is_err()
-    {
+    if address % align_of::<T>() != 0 {
+        return None;
+    }
+    let physical = hhdm.virt_to_phys(VirtAddr::new(address as u64)).ok()?;
+    let (checked_start, _) = hhdm
+        .phys_range_to_virt(physical, core::mem::size_of::<T>() as u64)
+        .ok()?;
+    if checked_start.get() != address as u64 {
         return None;
     }
 
