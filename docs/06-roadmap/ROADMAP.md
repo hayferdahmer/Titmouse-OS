@@ -672,3 +672,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Специфицировать last_good_registry continuity: integrity, lineage, expiry/freshness, revoke awareness и ограничения при TIME_UNCERTAIN.
 - [ ] Определить асимметричное восстановление: local quarantine review отдельно от Emergency freeze; активный Emergency freeze снимается только через Offline Root metadata/delegation transition.
 - [ ] Fault injection: false-positive DoS, scope violation, stolen delegated key, validly signed malicious mass replacement, stale/replayed freeze order, sequence rollback, epoch mismatch, uncertain-time expiry, Emergency Root compromise, offline operation, missing anchor, audit exhaustion, power loss and recovery.
+
+
+ 
+### Этап 2V — компрометация Emergency Root (DEC-053)
+- [ ] Формализовать forbidden actions Emergency Root и точную проверку scope/mode/domain.
+- [ ] Специфицировать EMERGENCY_ROOT_QUARANTINED, локальные доказуемые триггеры, review и невозможность снять ранее применённые freezes.
+- [ ] Определить command ID, epoch/sequence/checkpoint binding, idempotent delivery и equivocation proof.
+- [ ] Выбрать per-key/per-domain/per-target rate limits, deduplication, cooldown и blast-radius caps; протестировать legitimate parallel freezes.
+- [ ] Определить роль Witness/SCITT receipts: evidence for transparency/equivocation, но не самостоятельное доказательство истинности incident или issuer authority.
+- [ ] Специфицировать Offline Root rotation, Emergency Root key-set replacement и Security Epoch pending/commit/probation flow.
+- [ ] Fault injection: scope abuse, conflicting same-sequence commands, replay, burst/DoS, false positive, missing receipt, witness equivocation, prior-freeze preservation, offline clients, TPM failure, audit exhaustion and interrupted root rotation.
