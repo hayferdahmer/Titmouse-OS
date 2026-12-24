@@ -8,8 +8,6 @@ use core::ptr::{self, NonNull};
 use kernel::limine;
 mod serial;
 
-const MAX_MEMORY_MAP_ENTRIES: u64 = 4096;
-
 /// Accept canonical upper-half addresses under either 4-level or 5-level paging.
 /// The Limine protocol specifies that non-null response pointers are HHDM pointers.
 fn is_canonical_higher_half(address: usize) -> bool {
@@ -77,7 +75,7 @@ fn validate_boot_responses() -> bool {
     // original null value remains unchanged.
     let entries = unsafe { ptr::read_volatile(entries_field) };
 
-    if entry_count == 0 || entry_count > MAX_MEMORY_MAP_ENTRIES {
+    if entry_count == 0 {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_COUNT\n");
         return false;
     }
@@ -87,7 +85,12 @@ fn validate_boot_responses() -> bool {
         return false;
     };
     let entries_address = entries.as_ptr() as usize;
-    let entries_bytes = (entry_count as usize) * size_of::<*mut limine::MemoryMapEntry>();
+    let Some(entries_bytes) =
+        (entry_count as usize).checked_mul(size_of::<*mut limine::MemoryMapEntry>())
+    else {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
+        return false;
+    };
     let Some(entries_end) = entries_address.checked_add(entries_bytes) else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
         return false;
