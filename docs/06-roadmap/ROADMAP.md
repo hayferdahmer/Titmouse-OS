@@ -21,7 +21,7 @@
 - [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
 - [x] M1.2 initial validation slice: Limine Paging Mode, HHDM и Memory Map проверяются до BOOT_OK; host negative tests и QEMU markers PASS в Draft PR #5. Allocator/reclaim остаются отдельными этапами.
 - [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
-- [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
+- [ ] Добавить framebuffer output отдельным необязательным этапом после UART и проверки framebuffer metadata.
 
 - [x] x86-64 и принцип HAL.
 - [x] Гибридная совместимость с Windows-приложениями.
@@ -115,6 +115,16 @@
 
 Каждая крупная функция получает отдельный mini-roadmap, threat model, критерии приёмки, тестовую матрицу и лицензионную проверку.
 
+
+### M1.3 — GDT, TSS/IST и обработка исключений
+- [ ] Создать собственную GDT с фиксированными Kernel Code/Data и зарезервированными User Data/User Code селекторами.
+- [ ] Создать 64-bit TSS и отдельные статические IST stacks для #DF, NMI и #MC.
+- [ ] Установить IDT с безопасными entry stubs и корректной нормализацией stack frame/error code.
+- [ ] Оставить IF=0; не включать внешние IRQ, APIC/PIC, scheduler, allocator, heap или user mode.
+- [ ] Добавить host ABI/layout tests и UEFI/QEMU smoke markers.
+- [ ] Добавить изолированные QEMU сценарии #BP, #UD, #PF и контролируемого #DF.
+- [ ] Перенести SMEP/SMAP activation в этап VM/user-memory hardening; не включать до появления собственного page-table и UserPtr contract.
+- [ ] Framebuffer остаётся независимой необязательной задачей.
 
 ### Планирование потоков (DEC-009)
 - [ ] Спроектировать scheduler contract: состояния потоков, очереди готовности, блокировка/пробуждение, отмена и завершение.
