@@ -41,7 +41,10 @@ unsafe fn read_initial_response<T>(field: *const *mut T) -> Option<NonNull<T>> {
     let address = pointer.as_ptr() as usize;
     let virtual_address = VirtAddr::new(address as u64);
 
-    if !virtual_address.is_canonical() || address % align_of::<T>() != 0 {
+    if !virtual_address.is_canonical()
+        || address < 0xffff_8000_0000_0000
+        || address % align_of::<T>() != 0
+    {
         return None;
     }
 
