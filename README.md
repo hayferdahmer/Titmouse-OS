@@ -21,7 +21,7 @@
 - [Дорожная карта](docs/06-roadmap/ROADMAP.md)
 
 ## Текущий этап
-- **M0 — Engineering Baseline:** COMPLETE; GitHub Actions main CI PASS.
+- **M0 — Engineering Baseline:** COMPLETE; GitHub Actions M0 CI PASS on the post-documentation main HEAD (`7c9feec`), run [#51616485943](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51616485943).
 - **M1.1a — Limine ABI:** merged in [PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
 - **M1.1b — higher-half ELF, kmain, UART COM1:** merged in [PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
 - **M1.1c — UEFI + Limine + QEMU/OVMF boot:** merged in [PR #4](https://github.com/hayferdahmer/Titmouse-OS/pull/4); exact-head M0 and M1 workflows passed.
@@ -29,7 +29,7 @@
 - **M1.3a — GDT/TSS/IST:** merged in [PR #6](https://github.com/hayferdahmer/Titmouse-OS/pull/6); QEMU/OVMF evidence only.
 - **M1.3b.1 — IDT descriptor/table foundation:** merged in [PR #7](https://github.com/hayferdahmer/Titmouse-OS/pull/7); runtime IDT activation and exception entry were added in the following substeps.
 - **M1.3b.2–M1.3c — runtime exception foundation:** merged in [PR #8](https://github.com/hayferdahmer/Titmouse-OS/pull/8), [PR #9](https://github.com/hayferdahmer/Titmouse-OS/pull/9) and [PR #10](https://github.com/hayferdahmer/Titmouse-OS/pull/10): runtime IDT, normalized assembly stubs, Rust handlers, #BP recovery, #PF CR2 capture and genuine hardware #DF on IST1. Exact-head M0 and M1/QEMU checks passed.
-- **M1.4a — bitmap physical frame allocator:** merged in [PR #12](https://github.com/hayferdahmer/Titmouse-OS/pull/12). Final exact-head M0 #51615281765 and M1 UEFI/QEMU #51615281805 passed; 50 kernel tests + 6 xtask tests. Default, #BP, #PF and #DF QEMU profiles emitted the allocator marker; metadata base was 1 MiB and zero-on-reuse was verified. Frame counts vary by QEMU profile and are not hardware constants. See [M1.4 implementation plan](docs/03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- **M1.4a — bitmap physical frame allocator:** merged in [PR #12](https://github.com/hayferdahmer/Titmouse-OS/pull/12). Final exact-head M0 #51615281765 and M1 UEFI/QEMU #51615281805 passed; 50 kernel tests + 6 xtask tests. The later documentation-only main HEAD also passed M0 #51616485943. Default, #BP, #PF and #DF QEMU profiles emitted the allocator marker; metadata base was 1 MiB and zero-on-reuse was verified. Frame counts vary by QEMU profile and are not hardware constants. See [M1.4 implementation plan](docs/03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - Plans and contracts: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md), [M1.2 Memory Map/HHDM](docs/03-implementation/M1_2_MEMORY_MAP_VALIDATION.md), [Physical Memory](docs/02-architecture/PHYSICAL_MEMORY.md), [Virtual Memory](docs/02-architecture/VIRTUAL_MEMORY.md).
 
 
