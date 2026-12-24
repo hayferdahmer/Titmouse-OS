@@ -530,15 +530,15 @@ mod tests {
 
     #[test]
     fn qemu_boot_requires_all_memory_validation_markers() {
-        let partial = "TITMOUSE_ENTRY\\nTITMOUSE_HHDM_OK\\nTITMOUSE_BOOT_OK\\n";
+        let partial = "TITMOUSE_ENTRY\nTITMOUSE_HHDM_OK\nTITMOUSE_BOOT_OK\n";
         assert!(!boot_log_has_all_markers(partial));
 
         let complete = concat!(
-            "TITMOUSE_ENTRY\\n",
-            "TITMOUSE_HHDM_OK offset=18446603336221196288\\n",
-            "TITMOUSE_PAGING_MODE_4LVL\\n",
-            "TITMOUSE_MEMMAP_OK entries=12 usable=4 allocatable_bytes=123456\\n",
-            "TITMOUSE_BOOT_OK\\n"
+            "TITMOUSE_ENTRY\n",
+            "TITMOUSE_HHDM_OK offset=18446603336221196288\n",
+            "TITMOUSE_PAGING_MODE_4LVL\n",
+            "TITMOUSE_MEMMAP_OK entries=12 usable=4 allocatable_bytes=123456\n",
+            "TITMOUSE_BOOT_OK\n"
         );
         assert!(boot_log_has_all_markers(complete));
     }
