@@ -5,24 +5,9 @@ use core::mem::align_of;
 use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 
-use kernel::gdt::{
-    self, DescriptorTablePointer, TaskStateSegment, GDT_LIMIT, GDT_ENTRY_COUNT,
-    KERNEL_CODE_SELECTOR, KERNEL_DATA_SELECTOR, TSS_SELECTOR,
-};
 use kernel::limine;
 use kernel::memory::{Hhdm, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, VirtAddr};
 mod serial;
-
-const IST_STACK_SIZE: usize = 16 * 1024;
-
-#[repr(C, align(16))]
-struct IstStack([u8; IST_STACK_SIZE]);
-
-static mut GDT: [u64; GDT_ENTRY_COUNT] = gdt::initial_gdt();
-static mut TSS: TaskStateSegment = TaskStateSegment::new();
-static mut DOUBLE_FAULT_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
-static mut NMI_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
-static mut MACHINE_CHECK_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
 
 /// Read a Limine response pointer after checking its HHDM provenance and alignment.
 /// The field itself is in the kernel image; the pointer value must refer to HHDM.
@@ -268,133 +253,6 @@ fn validate_boot_responses() -> bool {
     serial::write_str("\n");
     serial::write_str("TITMOUSE_PAGING_MODE_4LVL\n");
     validate_memory_map(hhdm)
-}
-
-fn initialize_gdt_tss() -> bool {
-    // All backing objects have static storage in the kernel image, not on the
-    // Limine-provided bootstrap stack or in bootloader-reclaimable memory.
-    let df_base = ptr::addr_of_mut!(DOUBLE_FAULT_STACK.0) as *mut u8 as u64;
-    let nmi_base = ptr::addr_of_mut!(NMI_STACK.0) as *mut u8 as u64;
-    let mc_base = ptr::addr_of_mut!(MACHINE_CHECK_STACK.0) as *mut u8 as u64;
-    let Some(df_top) = df_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
-        return false;
-    };
-    let Some(nmi_top) = nmi_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
-        return false;
-    };
-    let Some(mc_top) = mc_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
-        return false;
-    };
-
-    if df_top & 0xf != 0 || nmi_top & 0xf != 0 || mc_top & 0xf != 0
-        || ranges_overlap(df_base, df_top, nmi_base, nmi_top)
-        || ranges_overlap(df_base, df_top, mc_base, mc_top)
-        || ranges_overlap(nmi_base, nmi_top, mc_base, mc_top)
-    {
-        serial::write_str("TITMOUSE_ERROR:IST_LAYOUT\n");
-        return false;
-    }
-
-    // TSS uses the architectural packed(4) layout: the first IST entry is at
-    // byte offset 36 and is not naturally 8-byte aligned. Use unaligned writes.
-    let ist = ptr::addr_of_mut!(TSS).cast::<u8>().add(36).cast::<u64>();
-    ist.write_unaligned(df_top);
-    ist.add(1).write_unaligned(nmi_top);
-    ist.add(2).write_unaligned(mc_top);
-
-    let tss_base = ptr::addr_of_mut!(TSS) as u64;
-    let [tss_low, tss_high] = gdt::tss_descriptor(
-        tss_base,
-        core::mem::size_of::<TaskStateSegment>() as u32 - 1,
-    );
-    let gdt_pointer = ptr::addr_of_mut!(GDT).cast::<u64>();
-    gdt_pointer.add(5).write_volatile(tss_low);
-    gdt_pointer.add(6).write_volatile(tss_high);
-
-    let gdtr = DescriptorTablePointer {
-        limit: GDT_LIMIT,
-        base: gdt_pointer as u64,
-    };
-    let gdtr_address = &gdtr as *const DescriptorTablePointer;
-    // SAFETY: GDT and TSS are static, correctly sized kernel objects. The far
-    // return reloads CS after LGDT; data selectors are then reloaded explicitly.
-    unsafe {
-        core::arch::asm!(
-            "lgdt [{gdtr}]",
-            "push {code_selector}",
-            "lea rax, [rip + 2f]",
-            "push rax",
-            "retfq",
-            "2:",
-            "mov ax, {data_selector}",
-            "mov ds, ax",
-            "mov es, ax",
-            "mov ss, ax",
-            gdtr = in(reg) gdtr_address,
-            code_selector = const KERNEL_CODE_SELECTOR,
-            data_selector = const KERNEL_DATA_SELECTOR,
-            out("rax") _,
-        );
-    }
-
-    // SAFETY: TSS descriptor at selector 0x28 now points to the static,
-    // initialized 104-byte TSS and has the available 64-bit TSS type.
-    unsafe {
-        core::arch::asm!(
-            "mov ax, {selector}",
-            "ltr ax",
-            selector = const TSS_SELECTOR,
-            out("rax") _,
-        );
-    }
-
-    // Read back GDTR and TR so serial evidence confirms actual CPU state.
-    let mut observed_gdtr = DescriptorTablePointer { limit: 0, base: 0 };
-    let mut observed_tr: u16 = 0;
-    // SAFETY: SGDT/STR store into writable local objects in the current stack.
-    unsafe {
-        core::arch::asm!(
-            "sgdt [{gdtr}]",
-            "str ax",
-            "mov {tr_out:x}, ax",
-            gdtr = in(reg) &mut observed_gdtr,
-            tr_out = out(reg) observed_tr,
-            out("rax") _,
-        );
-    }
-    let observed_limit = unsafe { ptr::addr_of!(observed_gdtr.limit).read_unaligned() };
-    let observed_base = unsafe { ptr::addr_of!(observed_gdtr.base).read_unaligned() };
-    if observed_limit != GDT_LIMIT || observed_base != gdt_pointer as u64 {
-        serial::write_str("TITMOUSE_ERROR:GDTR_READBACK\n");
-        return false;
-    }
-    if observed_tr != TSS_SELECTOR {
-        serial::write_str("TITMOUSE_ERROR:TR_READBACK\n");
-        return false;
-    }
-
-    serial::write_str("TITMOUSE_GDT_OK base=");
-    serial::write_u64(observed_base);
-    serial::write_str(" limit=");
-    serial::write_u64(observed_limit as u64);
-    serial::write_str("\n");
-    serial::write_str("TITMOUSE_TSS_OK selector=");
-    serial::write_u64(observed_tr as u64);
-    serial::write_str(" ist1=");
-    serial::write_u64(df_top);
-    serial::write_str(" ist2=");
-    serial::write_u64(nmi_top);
-    serial::write_str(" ist3=");
-    serial::write_u64(mc_top);
-    serial::write_str("\n");
-    true
-}
-
-fn ranges_overlap(a_start: u64, a_end: u64, b_start: u64, b_end: u64) -> bool {
-    a_start < b_end && b_start < a_end
 }
 
 fn halt() -> ! {
