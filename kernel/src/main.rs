@@ -273,15 +273,15 @@ fn initialize_gdt_tss() -> bool {
     let nmi_base = ptr::addr_of_mut!(NMI_STACK.0) as *mut u8 as u64;
     let mc_base = ptr::addr_of_mut!(MACHINE_CHECK_STACK.0) as *mut u8 as u64;
     let Some(df_top) = df_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\\n");
+        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
         return false;
     };
     let Some(nmi_top) = nmi_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\\n");
+        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
         return false;
     };
     let Some(mc_top) = mc_base.checked_add(IST_STACK_SIZE as u64) else {
-        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\\n");
+        serial::write_str("TITMOUSE_ERROR:IST_ADDRESS_OVERFLOW\n");
         return false;
     };
 
@@ -290,7 +290,7 @@ fn initialize_gdt_tss() -> bool {
         || ranges_overlap(df_base, df_top, mc_base, mc_top)
         || ranges_overlap(nmi_base, nmi_top, mc_base, mc_top)
     {
-        serial::write_str("TITMOUSE_ERROR:IST_LAYOUT\\n");
+        serial::write_str("TITMOUSE_ERROR:IST_LAYOUT\n");
         return false;
     }
 
@@ -364,11 +364,11 @@ fn initialize_gdt_tss() -> bool {
     let observed_limit = unsafe { ptr::addr_of!(observed_gdtr.limit).read_unaligned() };
     let observed_base = unsafe { ptr::addr_of!(observed_gdtr.base).read_unaligned() };
     if observed_limit != GDT_LIMIT || observed_base != gdt_pointer as u64 {
-        serial::write_str("TITMOUSE_ERROR:GDTR_READBACK\\n");
+        serial::write_str("TITMOUSE_ERROR:GDTR_READBACK\n");
         return false;
     }
     if observed_tr != TSS_SELECTOR {
-        serial::write_str("TITMOUSE_ERROR:TR_READBACK\\n");
+        serial::write_str("TITMOUSE_ERROR:TR_READBACK\n");
         return false;
     }
 
@@ -376,7 +376,7 @@ fn initialize_gdt_tss() -> bool {
     serial::write_u64(observed_base);
     serial::write_str(" limit=");
     serial::write_u64(observed_limit as u64);
-    serial::write_str("\\n");
+    serial::write_str("\n");
     serial::write_str("TITMOUSE_TSS_OK selector=");
     serial::write_u64(observed_tr as u64);
     serial::write_str(" ist1=");
@@ -385,7 +385,7 @@ fn initialize_gdt_tss() -> bool {
     serial::write_u64(nmi_top);
     serial::write_str(" ist3=");
     serial::write_u64(mc_top);
-    serial::write_str("\\n");
+    serial::write_str("\n");
     true
 }
 
