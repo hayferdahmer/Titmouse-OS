@@ -172,3 +172,9 @@ Release client должен независимо проверять подпис
 - Exact freshness windows, trusted-time sources, uncertainty bounds, mirror quorum and offline bundle policy остаются открытыми. Ни один уровень профиля не может молча понизить требование к свежести.
 
 TUF Specification — primary reference for metadata expiry/version/freeze workflow; RFC 9334 is an Informational freshness architecture (timestamps, nonces, epoch IDs), not a concrete protocol; TCG TPM 2.0 Part 2 defines TPMS_CLOCK_INFO; Whonix Time Attacks is operational security guidance, not a Titmouse normative dependency.
+
+ 
+## Управление реестром доверенных серверов времени — DEC-051
+Реестр time authorities следует обновлять через ограниченную делегированную роль, а не через один постоянно используемый Offline Root и не через безусловно доверенного единственного подписанта. Time Authority может выполнять обычные scoped changes; критические изменения требуют независимых Witness attestations по DEC-047; Offline Root сохраняет верховные revoke/rotation/recovery полномочия. Проверять delegated scope, подписи/threshold, version/parent lineage, freshness, revocation и anti-rollback до активации. TUF delegated metadata roles — основной исследовательский ориентир, но конкретная схема остаётся открытой.
+
+Обычная ротация endpoint/key не должна автоматически менять Security Epoch. Registry generation — отдельное состояние; его anti-rollback зависит от защищённой локальной истории и квалифицированного anchor. При недостаточной corroboration или подозрении на компрометацию — scoped freeze, сохранение evidence и продолжение локальной работы с последним проверенным registry при явном stale/degraded статусе. См. DEC-051 в ARCHITECTURE_CONTEXT.md.
