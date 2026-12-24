@@ -141,9 +141,21 @@ pub extern "C" fn kmain() -> ! {
     halt()
 }
 
+struct PanicWriter;
+
+impl core::fmt::Write for PanicWriter {
+    fn write_str(&mut self, message: &str) -> core::fmt::Result {
+        serial::write_str(message);
+        Ok(())
+    }
+}
+
 #[panic_handler]
-fn panic(_info: &PanicInfo<'_>) -> ! {
+fn panic(info: &PanicInfo<'_>) -> ! {
     serial::init();
-    serial::write_str("TITMOUSE_PANIC\n");
+    serial::write_str("TITMOUSE_PANIC: ");
+    let mut writer = PanicWriter;
+    let _ = core::fmt::Write::write_fmt(&mut writer, format_args!("{info}"));
+    serial::write_str("\n");
     halt()
 }
