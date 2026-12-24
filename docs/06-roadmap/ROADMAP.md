@@ -117,10 +117,12 @@
 
 
 ### M1.3 — GDT, TSS/IST и обработка исключений
-- [ ] M1.3a: GDT selectors/descriptors, static 64-bit TSS, separate IST stacks for #DF/NMI/#MC, LGDT/far CS reload/LTR and SGDT/STR readback (implementation slice exists on work/m1-gdt-idt-exceptions; CI/QEMU acceptance pending).
-- [ ] M1.3b: IDT with safe exception entry stubs and correct stack-frame/error-code normalization.
+- [x] M1.3a: GDT selectors/descriptors, static 64-bit TSS, separate IST stacks for #DF/NMI/#MC, LGDT/far CS reload/LTR and SGDT/STR readback — PASS on QEMU/OVMF, M0 CI #210 and M1 QEMU #54 (commit cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f).
+- [ ] M1.3b.1: host-testable IDT gate encoding/table builder (16-byte entries, 256 slots, DPL0 Interrupt Gate, IST policy); implementation started on work/m1-idt-foundation.
+- [ ] M1.3b.2: runtime IDT activation, IDTR readback, audited assembly stubs, normalized vector/error-code frame and Rust ABI entry.
+- [ ] M1.3b.3: minimal fatal handlers, CR2 capture for #PF, bounded UART diagnostics and controlled halt.
 - [ ] Keep IF=0; do not enable external IRQs, APIC/PIC, scheduler, allocator, heap or user mode.
-- [ ] Host ABI/layout tests and UEFI/QEMU smoke markers for GDT/TSS/IDT.
+- [ ] Host ABI/layout tests, machine-code inspection and UEFI/QEMU smoke markers for GDT/TSS/IDT.
 - [ ] Isolated QEMU scenarios #BP, #UD, #PF and deterministic hardware #DF; INT 8 alone tests vector-8 gate/IST delivery, not a hardware double fault.
 - [ ] Schedule SMEP/SMAP/UMIP CPU hardening after VM and user-memory access contract, but before first Ring 3 transition.
 - [ ] Framebuffer remains an independent optional task.

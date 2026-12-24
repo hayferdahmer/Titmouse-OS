@@ -6,6 +6,7 @@
 //! response validation, and UART handoff remain separate implementation steps.
 
 pub mod gdt;
+pub mod idt;
 pub mod limine;
 pub mod memory;
 
