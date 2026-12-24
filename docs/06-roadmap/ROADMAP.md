@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c first UEFI QEMU boot PASS in Draft PR #4; M1.2 memory-map/HHDM validation NEXT.**
+**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c first UEFI QEMU boot PASS in Draft PR #4; M1.2 initial Memory Map/HHDM validation PASS in Draft PR #5; bitmap allocator is a later milestone.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
@@ -39,7 +39,8 @@
 - [ ] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и SBOM.
 - [ ] Зафиксировать UEFI x86-64, CPU features и требования к QEMU.
 - [ ] Реализовать минимальные protocol requests: base revision, memory map, HHDM, framebuffer и module list; запрашивать дополнительные возможности только по мере необходимости.
-- [ ] Завершить проверку boot responses, HHDM pointer ranges, размеров, переполнений, выравнивания и Limine Memory Map guarantees (M1.2 in progress, Draft PR #5).
+- [x] Проверить Paging Mode, HHDM и Memory Map responses, HHDM pointer ranges, размеры, переполнения, выравнивание и Limine Base Revision 6 guarantees (M1.2 CI/QEMU PASS, Draft PR #5).
+- [ ] Проверить дополнительные framebuffer/module/ACPI responses по мере внедрения соответствующих boot features.
 - [ ] Описать boot handoff и безопасное освобождение bootloader-reclaimable memory после перехода на собственные page tables.
 - [ ] Определить формат, манифест и политику проверки загружаемых модулей; модуль не считается запущенным процессом до проверки и создания изолированного address space.
 - [ ] Вывести раннюю диагностику через framebuffer/serial без небезопасного доступа из user-space.
