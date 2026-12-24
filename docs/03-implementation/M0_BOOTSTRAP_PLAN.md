@@ -177,5 +177,16 @@ M0 не является готовым ядром и не реализует ke
 - M0 — complete; pinned Rust 1.100.1 Stable CI baseline passed.
 - M1.1a — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/2.
 - M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
-- No QEMU boot has been performed yet. The kernel's TITMOUSE_BOOT_OK serial marker is not runtime evidence until it is observed in QEMU.
-- PR #1, #2 and #3 remain Draft and unmerged; main is unchanged.
+- M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
+- The current PR head 89c957d7ca93003dc914059518665a232d2b7c9f changes only CI trigger/concurrency behavior after the successful boot. M0 CI passed on this current head; the M1 workflow revalidation for this exact head is pending.
+- M1.1c first-boot objective is demonstrated; full M1 bootable-skeleton acceptance is still pending M1.2 memory-map/HHDM validation and later negative/fault tests.
+- PR #1, #2, #3 and #4 remain Draft and unmerged; main is unchanged.
+
+
+## 14. CI workflow governance
+
+- GitHub Actions is the selected implementation platform for CI. The policy and authority boundaries are documented in [CI_WORKFLOW_GOVERNANCE.md](CI_WORKFLOW_GOVERNANCE.md).
+- M0 CI remains a fast formatting, host-test and ELF build gate.
+- M1.1c adds verified Limine inputs, UEFI image creation, bounded QEMU boot and retained serial evidence.
+- No formatter auto-commit, bot merge, auto-release or signing key in ordinary CI.
+- Current M1.1c workflow implementation is in Draft PR #4. Its green result is pending; code being committed is not test evidence.

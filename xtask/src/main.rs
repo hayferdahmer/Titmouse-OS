@@ -1,10 +1,20 @@
-use std::process::{Command, ExitCode};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitCode};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const KERNEL_ELF: &str = "target/x86_64-unknown-none/debug/kernel";
+const ISO_PATH: &str = "target/titmouse-uefi.iso";
+const LIMINE_DIR: &str = "tools/limine";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TaskCommand {
     Verify,
     CheckKernel,
     TestHost,
+    BuildImage,
+    QemuSmoke,
     Help,
     Missing,
     Unknown,
@@ -17,6 +27,8 @@ fn main() -> ExitCode {
         TaskCommand::Verify => verify(),
         TaskCommand::CheckKernel => build_kernel(),
         TaskCommand::TestHost => run_cargo(&["test", "--locked", "--workspace"]),
+        TaskCommand::BuildImage => build_image(),
+        TaskCommand::QemuSmoke => qemu_smoke(),
         TaskCommand::Help => {
             print_help();
             ExitCode::SUCCESS
@@ -41,6 +53,8 @@ fn parse_command(argument: Option<&str>) -> TaskCommand {
         Some("verify") => TaskCommand::Verify,
         Some("check-kernel") => TaskCommand::CheckKernel,
         Some("test-host") => TaskCommand::TestHost,
+        Some("build-image") => TaskCommand::BuildImage,
+        Some("qemu-smoke") => TaskCommand::QemuSmoke,
         Some("help") => TaskCommand::Help,
         None => TaskCommand::Missing,
         Some(_) => TaskCommand::Unknown,
@@ -88,9 +102,7 @@ fn build_kernel() -> ExitCode {
 }
 
 fn verify_kernel_elf() -> ExitCode {
-    const ELF_PATH: &str = "target/x86_64-unknown-none/debug/kernel";
-
-    let header = match Command::new("readelf").args(["-hW", ELF_PATH]).output() {
+    let header = match Command::new("readelf").args(["-hW", KERNEL_ELF]).output() {
         Ok(output) if output.status.success() => {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
@@ -117,7 +129,7 @@ fn verify_kernel_elf() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let sections = match Command::new("readelf").args(["-SW", ELF_PATH]).output() {
+    let sections = match Command::new("readelf").args(["-SW", KERNEL_ELF]).output() {
         Ok(output) if output.status.success() => {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
@@ -139,7 +151,7 @@ fn verify_kernel_elf() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let program_headers = match Command::new("readelf").args(["-lW", ELF_PATH]).output() {
+    let program_headers = match Command::new("readelf").args(["-lW", KERNEL_ELF]).output() {
         Ok(output) if output.status.success() => {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
@@ -195,6 +207,269 @@ fn verify_kernel_elf() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn build_image() -> ExitCode {
+    if build_kernel() != ExitCode::SUCCESS {
+        return ExitCode::FAILURE;
+    }
+
+    let limine = Path::new(LIMINE_DIR);
+    let required = ["BOOTX64.EFI", "limine-uefi-cd.bin", "3RDPARTY.md"];
+    for name in required {
+        if !limine.join(name).is_file() {
+            eprintln!(
+                "missing verified Limine input: {} (run the pinned Limine preparation step first)",
+                limine.join(name).display()
+            );
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let root = Path::new("target/boot-image/iso-root");
+    let efi_boot = root.join("EFI/BOOT");
+    let boot = root.join("boot");
+    if let Err(error) = fs::remove_dir_all("target/boot-image") {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cannot clean boot staging directory: {error}");
+            return ExitCode::FAILURE;
+        }
+    }
+    if let Err(error) = fs::create_dir_all(&efi_boot).and_then(|_| fs::create_dir_all(&boot)) {
+        eprintln!("cannot create boot staging directories: {error}");
+        return ExitCode::FAILURE;
+    }
+
+    let copies = [
+        (limine.join("BOOTX64.EFI"), efi_boot.join("BOOTX64.EFI")),
+        (
+            PathBuf::from("boot/limine.conf"),
+            efi_boot.join("limine.conf"),
+        ),
+        (PathBuf::from(KERNEL_ELF), boot.join("kernel.elf")),
+        (
+            limine.join("limine-uefi-cd.bin"),
+            boot.join("limine-uefi-cd.bin"),
+        ),
+        (limine.join("3RDPARTY.md"), root.join("3RDPARTY.md")),
+    ];
+
+    for (source, destination) in copies {
+        if let Err(error) = fs::copy(&source, &destination) {
+            eprintln!(
+                "failed to stage {} -> {}: {error}",
+                source.display(),
+                destination.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    }
+
+    if let Some(parent) = Path::new(ISO_PATH).parent() {
+        if let Err(error) = fs::create_dir_all(parent) {
+            eprintln!("cannot create ISO output directory: {error}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let result = Command::new("xorriso")
+        .args([
+            "-as",
+            "mkisofs",
+            "-R",
+            "-r",
+            "-J",
+            "--efi-boot",
+            "boot/limine-uefi-cd.bin",
+            "-efi-boot-part",
+            "--efi-boot-image",
+            "--protective-msdos-label",
+            "target/boot-image/iso-root",
+            "-o",
+            ISO_PATH,
+        ])
+        .status();
+
+    match result {
+        Ok(status) if status.success() && Path::new(ISO_PATH).is_file() => {
+            println!("UEFI image created: {ISO_PATH}");
+            println!("M1_UEFI_IMAGE_OK");
+            ExitCode::SUCCESS
+        }
+        Ok(status) => {
+            eprintln!("xorriso failed with status: {status}");
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            eprintln!("failed to execute xorriso: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn qemu_smoke() -> ExitCode {
+    if !Path::new(ISO_PATH).is_file() {
+        eprintln!("UEFI image not found; run cargo xtask build-image first");
+        return ExitCode::FAILURE;
+    }
+
+    let code = match firmware_path(
+        "TITMOUSE_OVMF_CODE",
+        &[
+            "/usr/share/OVMF/OVMF_CODE_4M.fd",
+            "/usr/share/OVMF/OVMF_CODE.fd",
+        ],
+    ) {
+        Some(path) => path,
+        None => {
+            eprintln!("OVMF_CODE firmware not found; set TITMOUSE_OVMF_CODE");
+            return ExitCode::FAILURE;
+        }
+    };
+    let vars_template = match firmware_path(
+        "TITMOUSE_OVMF_VARS",
+        &[
+            "/usr/share/OVMF/OVMF_VARS_4M.fd",
+            "/usr/share/OVMF/OVMF_VARS.fd",
+        ],
+    ) {
+        Some(path) => path,
+        None => {
+            eprintln!("OVMF_VARS template not found; set TITMOUSE_OVMF_VARS");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let run_dir = PathBuf::from(format!("target/test-artifacts/qemu-{nonce}"));
+    if let Err(error) = fs::create_dir_all(&run_dir) {
+        eprintln!("cannot create QEMU artifact directory: {error}");
+        return ExitCode::FAILURE;
+    }
+
+    let vars = run_dir.join("OVMF_VARS.fd");
+    let serial = run_dir.join("serial.log");
+    if let Err(error) = fs::copy(&vars_template, &vars) {
+        eprintln!("cannot create private OVMF_VARS copy: {error}");
+        return ExitCode::FAILURE;
+    }
+
+    let serial_arg = format!("file:{}", serial.display());
+    let code_arg = format!(
+        "if=pflash,format=raw,unit=0,readonly=on,file={}",
+        code.display()
+    );
+    let vars_arg = format!("if=pflash,format=raw,unit=1,file={}", vars.display());
+
+    let spawn = Command::new("qemu-system-x86_64")
+        .args([
+            "-machine",
+            "q35,accel=tcg",
+            "-cpu",
+            "qemu64",
+            "-m",
+            "256M",
+            "-drive",
+            &code_arg,
+            "-drive",
+            &vars_arg,
+            "-cdrom",
+            ISO_PATH,
+            "-boot",
+            "order=d",
+            "-display",
+            "none",
+            "-monitor",
+            "none",
+            "-serial",
+            &serial_arg,
+            "-no-reboot",
+            "-no-shutdown",
+        ])
+        .spawn();
+
+    let mut child = match spawn {
+        Ok(child) => child,
+        Err(error) => {
+            eprintln!("failed to start qemu-system-x86_64: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let result = wait_for_boot_markers(&mut child, &serial, Duration::from_secs(20));
+    if let Err(error) = child.kill() {
+        eprintln!("warning: failed to stop QEMU after smoke test: {error}");
+    }
+    if let Err(error) = child.wait() {
+        eprintln!("warning: failed to reap QEMU process: {error}");
+    }
+
+    let log = fs::read_to_string(&serial)
+        .unwrap_or_else(|error| format!("serial log could not be read: {error}"));
+    println!("----- QEMU serial log: {} -----", serial.display());
+    print!("{log}");
+    println!("----- end serial log -----");
+
+    match result {
+        Ok(()) => {
+            println!("M1_QEMU_BOOT_OK");
+            ExitCode::SUCCESS
+        }
+        Err(reason) => {
+            eprintln!("QEMU smoke test failed: {reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn wait_for_boot_markers(
+    child: &mut Child,
+    serial: &Path,
+    timeout: Duration,
+) -> Result<(), String> {
+    let started = Instant::now();
+    loop {
+        let log = fs::read_to_string(serial).unwrap_or_default();
+        let has_entry = log.contains("TITMOUSE_ENTRY");
+        let has_success = log.contains("TITMOUSE_BOOT_OK");
+
+        if has_entry && has_success {
+            return Ok(());
+        }
+
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|error| format!("cannot poll QEMU process: {error}"))?
+        {
+            return Err(format!(
+                "QEMU exited before both kernel markers appeared (status: {status})"
+            ));
+        }
+
+        if started.elapsed() >= timeout {
+            return Err(format!(
+                "TIMEOUT after {} seconds waiting for TITMOUSE_ENTRY and TITMOUSE_BOOT_OK",
+                timeout.as_secs()
+            ));
+        }
+
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn firmware_path(variable: &str, candidates: &[&str]) -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os(variable) {
+        let path = PathBuf::from(value);
+        return path.is_file().then_some(path);
+    }
+
+    candidates
+        .iter()
+        .map(PathBuf::from)
+        .find(|path| path.is_file())
+}
+
 fn run_cargo(args: &[&str]) -> ExitCode {
     eprintln!("+ cargo {}", args.join(" "));
     match Command::new("cargo").args(args).status() {
@@ -213,10 +488,12 @@ fn run_cargo(args: &[&str]) -> ExitCode {
 fn print_help() {
     println!("Titmouse OS xtask");
     println!(
-        "  cargo xtask verify       Run formatting, host tests and freestanding kernel ELF build"
+        "  cargo xtask verify       Formatting, host tests and freestanding kernel ELF checks"
     );
     println!("  cargo xtask test-host    Run workspace host tests");
-    println!("  cargo xtask check-kernel Build the no_std kernel ELF for x86_64-unknown-none");
+    println!("  cargo xtask check-kernel Build and inspect the x86_64-unknown-none kernel ELF");
+    println!("  cargo xtask build-image  Build the pinned Limine UEFI ISO");
+    println!("  cargo xtask qemu-smoke   Boot the ISO with OVMF and require both UART markers");
 }
 
 #[cfg(test)]
@@ -231,6 +508,8 @@ mod tests {
             TaskCommand::CheckKernel
         );
         assert_eq!(parse_command(Some("test-host")), TaskCommand::TestHost);
+        assert_eq!(parse_command(Some("build-image")), TaskCommand::BuildImage);
+        assert_eq!(parse_command(Some("qemu-smoke")), TaskCommand::QemuSmoke);
         assert_eq!(parse_command(Some("help")), TaskCommand::Help);
     }
 

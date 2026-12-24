@@ -59,6 +59,8 @@ Pinned toolchain and dependency graph, full required QEMU/integration matrix, SB
 ### Release authorization and publication
 Independent review of candidate and evidence, artifact digest re-verification after transfer/promotion, explicit release approval, offline/isolated signing ceremony according to DEC-020, TUF metadata generation/validation and publication, post-publication verification and recovery/rollback readiness.
 
+Implementation workflow policy: [CI_WORKFLOW_GOVERNANCE.md](../03-implementation/CI_WORKFLOW_GOVERNANCE.md). GitHub Actions is the current CI execution platform; required checks and bot authority boundaries are defined there.
+
 ## 5. Reproducible and hermetic builds
 
 Start by reducing uncontrolled inputs: pin compiler/linker/assembler/host tools/dependencies; use controlled build environment/container or Nix-like declarative environment after evaluation; avoid network access during compile where feasible; normalize file ordering, archive metadata, permissions, paths and timestamps; eliminate hostnames/usernames/random build IDs/ambient environment from outputs unless explicitly controlled; record all build inputs and generated sources.
@@ -103,7 +105,7 @@ CI status is not release authorization. No automatic production publication sole
 
 ## 10. Open decisions
 
-Не выбраны: CI provider, build container/Nix, exact Rust toolchain/date, custom target configuration, cargo xtask adoption, SBOM format, provenance format, SLSA target level, independent builder operators, signing hardware/ceremony, reproducibility scope, unsafe inventory tooling and release approval quorum. Эти решения требуют implementation-specific threat model and prototype.
+Не выбраны: build container/Nix, SBOM format, provenance format, SLSA target level, independent builder operators, signing hardware/ceremony, reproducibility scope, unsafe inventory tooling and release approval quorum. GitHub Actions выбран как текущий CI provider; это не выбор Release Authority и не означает, что branch protection уже настроен. Эти решения требуют implementation-specific threat model and prototype.
 
 ## 11. References
 

@@ -1,0 +1,101 @@
+name: Titmouse OS — M1 UEFI and QEMU boot
+
+on:
+  pull_request:
+    branches:
+      - work/**
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-boot-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  uefi-qemu:
+    name: Verify Limine inputs, build UEFI ISO and boot in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install pinned host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qemu-system-x86=1:8.2.2+ds-0ubuntu1.20 \
+            ovmf=2024.02-2ubuntu0.10 \
+            xorriso=1:1.5.6-1.1ubuntu3 \
+            gnupg curl
+
+      - name: Verify and prepare Limine v12.12.0 binary release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/limine-binary.tar.gz"
+          signature="$RUNNER_TEMP/limine-binary.tar.gz.sig"
+          curl --fail --location --retry 3 \
+            https://github.com/limine-bootloader/limine/releases/download/v12.12.0/limine-binary.tar.gz \
+            --output "$archive"
+          curl --fail --location --retry 3 \
+            https://github.com/limine-bootloader/limine/releases/download/v12.12.0/limine-binary.tar.gz.sig \
+            --output "$signature"
+          echo "c79f417dbda8f431c6907f1306da83205fe4200130d7d5011786d290e860ff40  $archive" | sha256sum --check
+          echo "f7328d4274103c4c86364fc7334780c3558de33f5b3b281aa422c9a07924de4a  $signature" | sha256sum --check
+          fingerprint="05D29860D0A0668AAEFB9D691F3C021BECA23821"
+          gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys "$fingerprint"
+          actual="$(gpg --with-colons --fingerprint "$fingerprint" | awk -F: '$1 == "fpr" { print $10; exit }')"
+          test "$actual" = "$fingerprint"
+          gpg --verify "$signature" "$archive"
+          mkdir -p tools/limine/extracted
+          tar -xzf "$archive" -C tools/limine/extracted
+
+          copy_unique() {
+            local name="$1"
+            mapfile -t matches < <(find tools/limine/extracted -type f -name "$name" -print)
+            if [[ "${#matches[@]}" -ne 1 ]]; then
+              echo "Expected exactly one $name in verified Limine archive; found ${#matches[@]}" >&2
+              exit 1
+            fi
+            cp "${matches[0]}" "tools/limine/$name"
+          }
+          copy_unique BOOTX64.EFI
+          copy_unique limine-uefi-cd.bin
+          copy_unique 3RDPARTY.md
+
+      - name: Record actual tool versions
+        run: |
+          qemu-system-x86_64 --version
+          xorriso --version
+          dpkg-query -W -f='${Package}=${Version}\n' qemu-system-x86 ovmf xorriso
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal \
+            --component rustfmt \
+            --component clippy \
+            --target x86_64-unknown-none
+
+      - name: Run formatting, host tests and ELF checks
+        run: cargo +1.100.1 xtask verify
+
+      - name: Build UEFI image
+        run: cargo +1.100.1 xtask build-image
+
+      - name: Boot UEFI image in QEMU
+        run: cargo +1.100.1 xtask qemu-smoke
+
+      - name: Upload boot evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: titmouse-m1-boot-evidence
+          path: |
+            target/test-artifacts/
+            target/titmouse-uefi.iso
+          if-no-files-found: warn
+          retention-days: 14

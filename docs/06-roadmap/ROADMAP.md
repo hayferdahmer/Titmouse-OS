@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c UEFI image + QEMU boot NEXT.**
+**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c first UEFI QEMU boot PASS in Draft PR #4; M1.2 memory-map/HHDM validation NEXT.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
@@ -17,10 +17,10 @@
 
 ### M1 — Bootable Rust Skeleton
 - [x] Собрать и проверить минимальный no_std kernel ELF для x86_64-unknown-none (Rust 1.100.1; entry в higher-half; PT_LOAD RW/RX/R/RW; без W+X).
-- [ ] Создать boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64.
-- [ ] Наблюдать TITMOUSE_BOOT_OK через UART в QEMU; kernel COM1 и halt/error path реализованы, runtime ещё не проверен.
+- [x] Создать UEFI boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64 (Actions run 51580491918).
+- [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
 - [ ] Завершить полную валидацию Limine responses, memory map и HHDM; ранние pointer/alignment/count/overflow checks уже добавлены.
-- [ ] Добавить QEMU smoke test с timeout, serial marker и корректной обработкой isa-debug-exit.
+- [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
 - [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
 
 - [x] x86-64 и принцип HAL.
