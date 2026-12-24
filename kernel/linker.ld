@@ -17,7 +17,7 @@ SECTIONS
 
     /* Keep delimiters and requests in protocol-defined order and a writable
        load segment. The bootloader updates Base Revision and response fields. */
-    .limine_requests : ALIGN(8)
+    .limine_requests :
     {
         KEEP(*(.limine_requests_start))
         KEEP(*(.limine_requests))
