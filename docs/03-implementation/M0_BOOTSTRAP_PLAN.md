@@ -1,6 +1,6 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **IN PROGRESS — план утверждён для реализации; код ещё не создан.**
+Статус: **M0 COMPLETE — CI PASS; M1 bootable kernel ещё не реализован.**
 Ветка работы: **work/m0-bootstrap**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
@@ -54,15 +54,16 @@ M0 не является готовым ядром и не реализует ke
 - Сначала проверить официальный precompiled target через rustup Stable. Официальный Rust platform guide указывает, что target Tier 2, freestanding ELF, без std, и доступен через rustup target add x86_64-unknown-none.
 - rust-src и llvm-tools-preview не добавлять автоматически: они нужны только если выбранный build/link/image workflow действительно их требует.
 - nightly / build-std разрешать только при выявленной блокирующей причине и отдельном документировании.
-- Зафиксировать точную версию Rust после успешной проверки CI; не угадывать номер версии заранее.
+- Зафиксирована Rust 1.100.1 Stable; CI успешно установил toolchain и проверил x86_64-unknown-none.
 - Cargo.lock обязателен для workspace и host tooling; зависимости kernel — минимальные и явно разрешённые.
 
 ## 6. Limine и protocol binding
 
 - Использовать официальный Limine bootloader release с точным tag/commit и проверяемым checksum/signature.
-- На дату подготовки плана в официальных release results обнаружен Limine v12.12.0; это кандидат для проверки, а не автоматическое разрешение на зависимость.
-- Rust crate limine v0.6.5 (MIT OR Apache-2.0) заявляет поддержку protocol base revision 6. Это кандидат на оценку, но его API, release integrity, license texts, unsafe surface и совместимость с выбранным bootloader должны быть проверены до фиксации.
-- Не использовать limine-protocol-for-rust v0.2.1 без отдельного лицензионного решения: опубликованная лицензия GPL-3.0-or-later может не соответствовать политике проекта.
+- **Выбран Limine v12.12.0** (release 2026-12-16), tag commit 6fc3a95; официальный release page показывает verified signature. Для binary asset limine-binary.tar.gz закреплён SHA-256 c79f417dbda8f431c6907f1306da83205fe4200130d7d5011786d290e860ff40 и signing fingerprint 05D29860D0A0668AAEFB9D691F3C021BECA23821.
+- **Protocol source закреплён** на verified commit 877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157; requested base revision — 6. Base revisions 0–5 помечены текущей спецификацией deprecated.
+- **Rust binding:** используем минимальные in-tree repr(C) определения из официального include/limine.h (SPDX 0BSD), только для реально используемых requests. Полный 0BSD notice сохранён в tools/licenses/LIMINE-PROTOCOL-0BSD.txt; ABI layout tests обязательны.
+- Crate limine 0.6.5 не выбран: его source включает #![feature(ptr_metadata)] и тем самым создаёт nightly dependency. Crate limine-protocol-for-rust 0.2.1 не выбран из-за GPL-3.0-or-later; старый limine-rs 0.1.2 deprecated/renamed. Подробности и checksums: tools/README.md.
 - В первом проходе запросить только необходимые ответы: base revision, bootloader info (диагностика), memory map и HHDM. Framebuffer request можно включить, но запись в framebuffer отложить до проверки размеров, pitch, bpp, memory model, masks и адресного диапазона.
 - Base revision и response revisions выбрать после проверки совместимости bootloader release, protocol specification и binding. Не копировать старые примеры с base revision 0 без проверки актуальной спецификации.
 - Лимине-ответы, указатели, счётчики, длины, арифметика диапазонов и пересечения проверяются до использования. Сами указатели не становятся доверенными только потому, что их передал bootloader.
@@ -124,10 +125,10 @@ M0 не является готовым ядром и не реализует ke
 ## 10. M0/M1 acceptance gates
 
 **M0 complete**, когда:
-- pinned toolchain/target и внешние инструменты задокументированы;
+- pinned Rust toolchain/target, Limine release, protocol revision, source commit, binding license и checksums задокументированы;
 - workspace и lockfile существуют;
 - лицензии/источники всех прямых зависимостей проверены;
-- локальный и CI build path описаны и воспроизводимы по закреплённым входам;
+- локальный build path описан; CI build path выполнен на pinned inputs и завершился PASS. Локальный запуск на Windows в этом цикле не заявляется как проверенный;
 - базовые quality checks работают.
 
 **M1 bootable skeleton complete**, когда:
