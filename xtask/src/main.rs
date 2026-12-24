@@ -423,7 +423,7 @@ fn qemu_smoke() -> ExitCode {
     }
 }
 
-const REQUIRED_BOOT_MARKERS: [&str; 7] = [
+const REQUIRED_BOOT_MARKERS: [&str; 8] = [
     "TITMOUSE_ENTRY",
     "TITMOUSE_HHDM_OK",
     "TITMOUSE_PAGING_MODE_4LVL",
