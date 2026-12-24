@@ -85,7 +85,7 @@ NXE никогда не устанавливается до успешной CPU
 
 Проверить, что `virtual_base` согласуется с linker image base, все вычисления не переполняются, а физические страницы kernel image принадлежат ожидаемому Limine `EXECUTABLE_AND_MODULES` диапазону. Не выводить физическую базу из предположения, что VMA равно физическому адресу.
 
-Официальный протокол описывает Executable Address Feature и поля physical/virtual base: [Limine protocol](https://github.com/Limine-Bootloader/limine-protocol/blob/trunk/PROTOCOL.md). Реализация обязана сверить ABI с точной закреплённой версией проекта, а не копировать случайный сторонний binding.
+Официальные источники, закреплённые проектом: [pinned Limine protocol](https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md) и [pinned include/limine.h](https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/include/limine.h). Реализация обязана сверить ABI с этой версией проекта, а не копировать случайный сторонний binding.
 
 ### 2.4. Текущий Limine stack сохраняется в новом root
 
