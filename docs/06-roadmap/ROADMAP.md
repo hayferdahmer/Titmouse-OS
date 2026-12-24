@@ -619,3 +619,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Разделить доказанное противоречие доверенного authority и неизвестное/неавторизованное мнение; определить scoped veto и incident transition DISPUTED_ROOT/RECOVERY_LOCKED.
 - [ ] Определить отдельную owner-defined quorum policy для User-Owned Root без изменения vendor trust namespace или rollback floors.
 - [ ] Fault injection: shared operator/CI, compromised upstream, fake independent rebuilders, unknown witness veto, stale checkpoint, conflicting valid checkpoints, witness timeout, owner anchor loss и silent quorum downgrade.
+### Этап 2Q — локализация equivocation доверенного Witness (DEC-048)
+- [ ] Определить canonical Evidence format: witness key/role, log origin, subject, tree size/root hash, timestamp, epoch/security version, policy context, signatures и ссылки на consistency proofs.
+- [ ] Реализовать строгую проверку checkpoint lineage: same-size/different-root rejection; consistency proof для разных размеров; различать допустимый ancestor checkpoint и доказанную несовместимость.
+- [ ] Спроектировать защищённое bounded-хранилище Witness Equivocation Evidence, retention/overflow policy, audit access и privacy-preserving export.
+- [ ] Определить authenticated, versioned, scope-bound Witness revocation records и registry lifecycle; не использовать неограниченный глобальный blacklist.
+- [ ] Реализовать TAINTED/FROZEN для конкретного log origin и затронутой истории; описать независимую процедуру release из quarantine.
+- [ ] Реализовать DEC-047 quorum recalculation с common-mode dependency graph и явными состояниями достаточного/недостаточного/неизвестного evidence; запретить silent downgrade Hardened/Amnestic.
+- [ ] Определить scoped operation blocking и критерии эскалации UPDATE_FROZEN, DISPUTED_ROOT, DISPUTED_RECOVERY; не считать число конфликтующих witnesses автоматическим доказательством Root compromise.
+- [ ] Исследовать gossip как best-effort канал: authenticated evidence exchange, replay protection, privacy, rate limits, offline behavior и отсутствие зависимости безопасности от доставки.
+- [ ] Fault injection: same-size/different-root, valid ancestor/descendant, invalid/missing proof, same key cross-scope, unknown/revoked/stale witness, split-view, shared operator/CI, timeout, offline clients, audit storage exhaustion, quorum boundary, privacy leakage, cancellation и power loss.
