@@ -107,7 +107,7 @@ Buddy не объявляется обязательной заменой bitmap
 ## 8. План реализации и критерии приёмки
 
 ### PHYS-01 — разбор memory map
-Начальная валидация M1.2 прошла CI и QEMU и объединена в main через PR #5; см. [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Полная PHYS-01 reservation map и allocator preparation остаются открытыми.
+Начальная валидация M1.2 прошла CI и QEMU и объединена в main через PR #5; спецификация M1.4: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md); см. [M1_2_MEMORY_MAP_VALIDATION.md](../03-implementation/M1_2_MEMORY_MAP_VALIDATION.md). Полная PHYS-01 reservation map и allocator preparation остаются открытыми.
 - [x] Проверять необходимые M1.2 responses, типы, длины, pointer ranges и переполнения.
 - [ ] Нормализовать пригодные и зарезервированные диапазоны.
 - [ ] Консервативно исключить ядро, модули, boot structures, MMIO, framebuffer и metadata.
