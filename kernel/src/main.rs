@@ -249,6 +249,9 @@ fn validate_boot_responses() -> bool {
         return false;
     }
 
+    serial::write_str("TITMOUSE_HHDM_OK offset=");
+    serial::write_u64(hhdm.offset().get());
+    serial::write_str("\n");
     serial::write_str("TITMOUSE_PAGING_MODE_4LVL\n");
     validate_memory_map(hhdm)
 }
