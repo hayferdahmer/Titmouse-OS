@@ -264,3 +264,18 @@ Transparency logs дают inclusion/consistency evidence для записан�
 User-Owned Root использует отдельную owner-defined policy и trust namespace. Локальные OOB anchor/source/build/hardware evidence оцениваются по реально подтверждённым категориям; локальная сборка не считается независимой, если source/toolchain не проверены. Это не меняет vendor Root/Recovery, global Security Epoch или vendor rollback floors.
 
 C2SP Witness Protocol, SCITT RFC 9943/10103, in-toto и reproducible-builds/rebuilderd — исследовательские механизмы, а не готовая политика Titmouse Root. Точные комбинации, registry, freshness, revocation и fault tests остаются открытыми.
+
+## Политика свежести metadata и доверенного времени — DEC-049
+Freshness проверяется по операции и trust domain, а не единым глобальным таймером.
+
+- Локальный запуск ранее проверенного слота и обычная работа не блокируются только потому, что внешний Witness checkpoint/receipt устарел. Обязательны локальная проверка boot chain/image integrity, совместимость и committed rollback floors.
+- Доступ к пользовательским данным не должен зависеть только от свежести внешнего Witness. Он всё равно требует доверенной локальной boot/Recovery среды, штатной аутентификации и cryptod policy; при DISPUTED_ROOT, DISPUTED_RECOVERY, UNTRUSTED или нарушенной локальной целостности key release запрещён.
+- Локальный rollback разрешён только к ранее проверенному образу, совместимому с текущими trust state и rollback floors. Он не снижает Security Epoch/rollback index и не превращает новый носитель/ключ в доверенный.
+- Сетевые обновления, Root/Recovery Root rotation, re-anchoring и commit rollback state требуют свежих metadata/evidence и достоверной оценки времени. Expired TUF metadata не становится допустимой из-за оффлайн-режима или пользовательского подтверждения.
+- Корректная подпись оффлайн-пакета не доказывает отсутствие более позднего revoke. Offline update media требует отдельной anti-replay/freshness/authorization policy; до её утверждения не считать подпись единственным достаточным условием.
+- TPM TPMS_CLOCK_INFO может помочь обнаружить разрывы монотонной последовательности, но его Clock не является UTC и advances while TPM powered. Полное выключение, TPM clear/reset, safe=NO и платформенные особенности требуют qualification. TPM Clock не измеряет гарантированно календарное время всего периода выключения.
+- Security Epoch/rollback counters фиксируют порядок доверительных переходов, не календарное время. RTC не является trust anchor.
+- Freshness state: FRESH, SOFT_STALE, HARD_STALE, TIME_UNCERTAIN, ANCHOR_DEGRADED. Интервалы и конкретные пороги остаются открытыми. При неизвестном времени критичные операции fail-closed; локальная проверенная работа может продолжаться.
+- UI показывает checkpoint/version, доверенный источник времени и confidence, anchor status и ограниченные операции. Не показывать точный возраст, если его нельзя надёжно вычислить.
+
+TUF expiry/freeze workflow, RFC 9334 freshness models (timestamp/nonce/epoch), TCG TPM 2.0 Part 2 TPMS_CLOCK_INFO и Whonix Time Attacks — исследовательские ориентиры, не готовая реализация Titmouse OS. DEC-049 не выбирает конкретный time daemon, provider, TPM vendor или числовой freshness window.
