@@ -150,7 +150,7 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
         if entry_address % align_of::<limine::MemoryMapEntry>() != 0
             || !hhdm_range_is_valid(entry_pointer.as_ptr(), hhdm)
         {
-            serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRY_POINTER\\n");
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRY_POINTER\n");
             return false;
         }
 
@@ -193,14 +193,14 @@ fn validate_boot_responses() -> bool {
         read_initial_response(ptr::addr_of!(limine::HHDM_REQUEST.response))
     };
     let Some(hhdm_response) = hhdm_response else {
-        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\\n");
+        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
         return false;
     };
     let paging_mode_response = unsafe {
         read_initial_response(ptr::addr_of!(limine::PAGING_MODE_REQUEST.response))
     };
     let Some(paging_mode_response) = paging_mode_response else {
-        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_RESPONSE\\n");
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_RESPONSE\n");
         return false;
     };
 
@@ -211,7 +211,7 @@ fn validate_boot_responses() -> bool {
     let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
         Ok(hhdm) => hhdm,
         Err(_) => {
-            serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\\n");
+            serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
             return false;
         }
     };
@@ -219,7 +219,7 @@ fn validate_boot_responses() -> bool {
     if !hhdm_range_is_valid(hhdm_response.as_ptr(), hhdm)
         || !hhdm_range_is_valid(paging_mode_response.as_ptr(), hhdm)
     {
-        serial::write_str("TITMOUSE_ERROR:BOOT_RESPONSE_RANGE\\n");
+        serial::write_str("TITMOUSE_ERROR:BOOT_RESPONSE_RANGE\n");
         return false;
     }
 
@@ -227,11 +227,11 @@ fn validate_boot_responses() -> bool {
     let paging_mode =
         unsafe { read_u64_field(ptr::addr_of!((*paging_mode_response.as_ptr()).mode)) };
     if paging_mode != 0 {
-        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_UNSUPPORTED\\n");
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_UNSUPPORTED\n");
         return false;
     }
 
-    serial::write_str("TITMOUSE_PAGING_MODE_4LVL\\n");
+    serial::write_str("TITMOUSE_PAGING_MODE_4LVL\n");
     validate_memory_map(hhdm)
 }
 
