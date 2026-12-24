@@ -99,7 +99,9 @@ fn run_cargo(args: &[&str]) -> ExitCode {
 
 fn print_help() {
     println!("Titmouse OS xtask");
-    println!("  cargo xtask verify       Run formatting, host tests and freestanding kernel ELF build");
+    println!(
+        "  cargo xtask verify       Run formatting, host tests and freestanding kernel ELF build"
+    );
     println!("  cargo xtask test-host    Run workspace host tests");
     println!("  cargo xtask check-kernel Build the no_std kernel ELF for x86_64-unknown-none");
 }
