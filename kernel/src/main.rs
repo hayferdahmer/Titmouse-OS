@@ -181,7 +181,7 @@ fn validate_memory_map(hhdm: Hhdm) -> Option<usize> {
         }
         if MemoryType::from_raw(entry.entry_type).is_immediately_usable() {
             let Some(entry_end) = entry.base.checked_add(entry.length) else {
-                serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\\n");
+                serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
                 return None;
             };
             let range_start = entry.base.max(LOWER_MEMORY_LIMIT);
@@ -189,12 +189,12 @@ fn validate_memory_map(hhdm: Hhdm) -> Option<usize> {
                 let frame_count = match usize::try_from((entry_end - range_start) / PAGE_SIZE) {
                     Ok(count) if count > 0 => count,
                     _ => {
-                        serial::write_str("TITMOUSE_ERROR:MEMMAP_FRAME_COUNT\\n");
+                        serial::write_str("TITMOUSE_ERROR:MEMMAP_FRAME_COUNT\n");
                         return None;
                     }
                 };
                 if usable_range_count >= MAX_MEMORY_MAP_ENTRIES {
-                    serial::write_str("TITMOUSE_ERROR:FRAME_REGION_LIMIT\\n");
+                    serial::write_str("TITMOUSE_ERROR:FRAME_REGION_LIMIT\n");
                     return None;
                 }
                 let descriptor = FrameRegion::new(PhysAddr::new(range_start), frame_count);
