@@ -558,3 +558,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить, когда инцидент требует повышения Security Epoch, а когда достаточно отзыва delegated role; проверить согласованность с DEC-039…DEC-041.
 - [ ] Fault injection: задержанный/подменённый revocation, freeze attack, offline device, Root threshold unavailable, compromised app key, compromised base release key, suspicious inactive slot, already-active compromised image, TPM unlock policy mismatch и power loss во время recovery.
 
+
+### Этап 2L — компрометация Offline Root и re-anchoring (DEC-043)
+- [ ] Формализовать основной Root threshold, критерии сохранения кворума и штатную последовательную Root rotation; тестировать отзыв отдельных ключей и потерю custodians.
+- [ ] Спроектировать независимый Emergency Root threshold: отдельные custodians/storage/ceremony, ограничение BREAK_GLASS_REVOKE, domain/incident binding, replay protection и аудит.
+- [ ] Реализовать UPDATE_FROZEN и DISPUTED_ROOT; запретить автоматический выбор по максимальному Root version или времени доставки и автоматический commit при конфликте.
+- [ ] Проверить корректную TUF-подобную цепочку каждой Root версии и пороговые подписи предыдущего и нового Root; различать валидную ротацию и неразрешимый конфликт.
+- [ ] Спроектировать owner-confirmed physical Recovery ceremony для утраты основного и Emergency Root: независимая проверка внешнего Recovery, boot chain, аутентификация владельца, transaction identity и anti-replay.
+- [ ] Согласовать trust re-anchoring с DEC-038…DEC-041: Security Epoch, monotonic anchor qualification, rollback floors, A/B state и crash-consistent/idempotent commit.
+- [ ] Определить безопасный отказ при недоступном/скомпрометированном Emergency Root, недоверенном Recovery media, отмене владельцем и отсутствии аппаратного monotonic anchor.
+- [ ] Проверить изоляцию User-Owned Root от vendor Root compromise и обратное отсутствие полномочий пользовательского Root над vendor floor/Recovery.
+- [ ] Fault injection: compromised primary Root threshold, compromised Emergency Root, обе цепочки недоступны, conflicting/replayed/delayed metadata, freeze attack, offline/stale clients, power loss на каждом durable boundary, TPM clear/lockout/absent, owner cancellation и восстановление после частичного re-anchoring.
