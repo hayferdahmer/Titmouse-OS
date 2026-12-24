@@ -63,7 +63,7 @@ Limine Base Revision 6 в закреплённом протоколе уже г�
 2. Убедиться, что `IA32_EFER.NXE=1`. Только после успешной CPUID-проверки установить его при необходимости через RDMSR/WRMSR с сохранением остальных EFER bits.
 3. Убедиться, что `CR0.WP=1`. Установить при необходимости read-modify-write, сохранив остальные CR0 bits.
 4. Повторно проверить register state и физическую выровненность/ширину адреса PML4.
-5. Перейти на новый стек, затем записать физический адрес PML4 в CR3.
+5. Текущий stack range уже отображён по тому же HHDM virtual address; RSP не меняется.
 
 NXE никогда не устанавливается до успешной CPUID-проверки. Для Limine Base Revision 6 WP/NXE — проверяемые гарантии protocol handoff, а не предположения приложения.
 
@@ -71,13 +71,13 @@ NXE никогда не устанавливается до успешной CPU
 
 ### 2.3. Физическая база ядра: обязательный Limine request
 
-Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Executable Address. Поэтому M1.4b должен добавить in-tree ABI определения:
+Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Executable Address и Stack Size. Поэтому M1.4b должен добавить in-tree ABI определения:
 - `ExecutableAddressRequest`;
 - `ExecutableAddressResponse { revision, physical_base, virtual_base }`;
 - request ID `{ COMMON_MAGIC, 0x71ba76863cc55f63, 0xb2644a48c516a487 }`;
 - layout/offset/size tests и проверку revision/response pointer.
 
-Проверено непосредственно по pinned protocol commit `877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157`: точное имя feature — **Executable Address**, не Kernel Address. В этом же pinned `include/limine.h` присутствует Stack Size request, но M1.4b не обязан запрашивать его, поскольку bootloader stack будет оставлен до handoff trampoline и заменён собственным allocator-backed stack.
+Проверено непосредственно по pinned protocol commit `877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157`: точное имя feature — **Executable Address**, не Kernel Address. В этом же pinned `include/limine.h` присутствует Stack Size request; M1.4b использует его для фиксации размера текущего bootloader stack.
 
 Для каждого linker VMA вычисляется физический адрес checked arithmetic:
 
@@ -87,19 +87,23 @@ NXE никогда не устанавливается до успешной CPU
 
 Официальный протокол описывает Executable Address Feature и поля physical/virtual base: [Limine protocol](https://github.com/Limine-Bootloader/limine-protocol/blob/trunk/PROTOCOL.md). Реализация обязана сверить ABI с точной закреплённой версией проекта, а не копировать случайный сторонний binding.
 
-### 2.4. Текущий Limine stack не переносится в новый root
+### 2.4. Текущий Limine stack сохраняется в новом root
 
-Не требуется отображать bootloader stack в новой таблице, если он гарантированно оставлен до handoff trampoline и не используется после него.
+Нельзя терять текущий stack при CR3 handoff. В M1.4b он отображается в новом root по тому же virtual address; стек не переносится и не освобождается.
 
-Вместо этого:
-- до CR3 выделить 16 zeroed frames (64 KiB) через FrameAllocator;
-- использовать их HHDM alias как временный новый kernel stack;
-- проверить, что весь stack range лежит в validated USABLE memory и HHDM conversion каноничен;
-- построить HHDM RW+NX mappings для этих frames;
-- в assembly trampoline переключить RSP на новый stack **до** записи CR3;
-- после записи CR3 не обращаться к старому stack и не выполнять push/pop до перехода на continuation.
+Обязательные изменения:
+- добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header и запросить 128 KiB;
+- добавить assembly entry stub `titmouse_entry`, который захватывает исходный RSP **до Rust prologue**, затем передаёт его в `kmain(initial_rsp)`;
+- сохранить Limine stack size и initial RSP в kernel-owned boot state;
+- вычислить page-aligned virtual range, покрывающий `[initial_rsp - requested_stack_size, initial_rsp + 8)` с checked arithmetic;
+- проверить, что RSP — canonical upper-half HHDM address: `Hhdm::virt_to_phys(initial_rsp)` должен успешно вернуть физический адрес, а преобразование диапазона должно быть линейным;
+- проверить, что весь соответствующий physical range лежит в validated `BOOTLOADER_RECLAIMABLE` memory-map entry и не пересекается с USABLE/другими типами;
+- отобразить **только эти страницы текущего stack** в HHDM как RW+NX. Остальные BOOTLOADER_RECLAIMABLE ranges не отображать;
+- не менять RSP во время CR3 handoff: тот же virtual stack address остаётся доступным в новом root.
 
-Это позволяет не отображать bootloader-reserved stack и не сохранять ненужные bootloader pointers. Старый Limine stack остаётся доступен только под прежним CR3; после handoff он больше не используется. Guard page для bootstrap stack не входит в этот этап: HHDM alias не предоставляет отдельной виртуальной guard-страницы. Guarded kernel stacks появятся вместе с отдельным virtual-region allocator.
+Pinned Limine Base Revision 6 protocol определяет RSP как stack в BOOTLOADER_RECLAIMABLE memory, минимум 64 KiB либо размер из Stack Size request. Сам факт, что stack находится в BOOTLOADER_RECLAIMABLE, не доказывает, что RSP является HHDM address; это отдельный runtime precondition, который проверяется до построения/активации root. Если RSP не преобразуется через HHDM или не принадлежит ожидаемому диапазону, M1.4b fail-closed и CR3 не переключает. Нельзя компенсировать это identity mapping в нижней половине.
+
+Stack Size request нужен для точной границы; отдельный contiguous allocator не требуется. Stack физические страницы не принадлежат FrameAllocator и не освобождаются в M1.4b.
 
 ### 2.5. TLB
 
@@ -159,7 +163,8 @@ Software walker после построения проверяет effective per
 | Kernel `.data` / `.bss`, GDT/TSS/IDT/IST | RW+NX | RW+NX |
 | Validated USABLE RAM, включая allocator metadata, page tables и bootstrap stack | отдельный mapping не требуется | RW+NX |
 | Kernel physical image pages, не являющиеся USABLE | согласно секции выше | alias согласно секции выше |
-| BOOTLOADER_RECLAIMABLE, ACPI, reserved, holes, bad memory, MMIO/framebuffer | unmapped, если не доказана необходимость | unmapped |
+| Текущий BOOTLOADER_RECLAIMABLE stack | RW+NX в том же HHDM VA | RW+NX | Отображаются только страницы, проверенные по captured RSP и Stack Size request. |
+| Остальной BOOTLOADER_RECLAIMABLE, ACPI, reserved, holes, bad memory, MMIO/framebuffer | unmapped, если не доказана необходимость | unmapped |
 | Lower physical memory below 1 MiB | unmapped | unmapped |
 
 HHDM строится только для validated USABLE ranges после исключения нижнего 1 MiB, плюс для явно классифицированных kernel image pages. Kernel image physical range не должен пересекаться с USABLE; пересечение — fail-closed. Ни один writable HHDM alias не может указывать на physical page, отображённую как executable kernel text.
@@ -174,14 +179,14 @@ Builder принимает только canonical upper-half addresses (48-bit m
 
 ## 4. Источник и lifecycle page-table frames
 
-Все физические страницы PML4/PDPT/PD/PT и bootstrap stack выделяются исключительно через M1.4a `FrameAllocator::alloc_zeroed_frame()`.
+Все физические страницы PML4/PDPT/PD/PT выделяются исключительно через M1.4a `FrameAllocator::alloc_zeroed_frame()`. Текущий Limine stack — отдельный bootloader-owned диапазон BOOTLOADER_RECLAIMABLE: он отображается, но не выделяется и не освобождается через FrameAllocator.
 
 Порядок:
 1. Пока активны Limine tables, получить allocator frame.
 2. Zero-on-allocation уже гарантирован контрактом FrameAllocator; дополнительно проверить HHDM range/physical width.
 3. Получить mutable table pointer через checked HHDM conversion.
 4. Инициализировать entries и только затем опубликовать parent pointer.
-5. Page-table frames и stack frames остаются allocated после handoff; не возвращать их allocator.
+5. Page-table frames остаются allocated после handoff; не возвращать их allocator. Limine stack остаётся зарезервированным bootloader-owned диапазоном.
 
 Никаких статических массивов, объявленных как сами PML4/PDPT/PD/PT; статические данные допустимы только для ограниченного build metadata/diagnostics.
 
@@ -206,10 +211,9 @@ Builder принимает только canonical upper-half addresses (48-bit m
 - NXE/WP/PGE/LA57/PCIDE/PAE состояния проверены.
 
 Trampoline:
-1. принимает root physical address, new stack HHDM top и continuation в регистрах;
-2. переключает RSP на новый stack и формирует корректное SysV entry alignment;
-3. не обращаясь к старому stack, записывает новый physical root в CR3;
-4. без stack access до первой инструкции continuation передаёт управление в kernel `.text`.
+1. принимает root physical address в регистре;
+2. записывает новый physical root в CR3 без изменения RSP;
+3. возвращается/передаёт управление в kernel `.text`, используя текущий stack, который уже mapped в новом root.
 
 Continuation читает CR3 обратно, проверяет root address, выполняет простые чтения/записи в заведомо mapped kernel state и печатает `TITMOUSE_CR3_SWITCH_OK`. Далее — software audit результата и fault profiles.
 
