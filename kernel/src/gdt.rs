@@ -12,9 +12,6 @@ pub const TSS_SELECTOR: u16 = 0x28;
 
 const DESCRIPTOR_LIMIT: u64 = 0x000f_ffff;
 const PRESENT: u64 = 1 << 47;
-const GRANULARITY: u64 = 1 << 55;
-const LONG_MODE: u64 = 1 << 53;
-const SYSTEM_SEGMENT: u64 = 0;
 const CODE_OR_DATA: u64 = 1 << 44;
 
 const fn segment_descriptor(access: u8, flags: u8) -> u64 {
@@ -59,7 +56,7 @@ pub const fn tss_descriptor(base: u64, limit: u32) -> [u64; 2] {
 }
 
 /// Architectural 64-bit TSS layout. Hardware task switching is not used.
-#[repr(C)]
+#[repr(C, packed(4))]
 pub struct TaskStateSegment {
     pub reserved0: u32,
     pub privilege_stack_table: [u64; 3],
@@ -174,7 +171,7 @@ mod tests {
     #[test]
     fn tss_layout_matches_amd64_architecture() {
         assert_eq!(size_of::<TaskStateSegment>(), 104);
-        assert_eq!(align_of::<TaskStateSegment>(), 8);
+        assert_eq!(align_of::<TaskStateSegment>(), 4);
         assert_eq!(offset_of!(TaskStateSegment, reserved0), 0);
         assert_eq!(offset_of!(TaskStateSegment, privilege_stack_table), 4);
         assert_eq!(offset_of!(TaskStateSegment, reserved1), 28);
@@ -182,7 +179,9 @@ mod tests {
         assert_eq!(offset_of!(TaskStateSegment, reserved2), 92);
         assert_eq!(offset_of!(TaskStateSegment, reserved3), 100);
         assert_eq!(offset_of!(TaskStateSegment, iomap_base), 102);
-        assert_eq!(TaskStateSegment::new().iomap_base, 104);
+        let tss = TaskStateSegment::new();
+        let iomap_base = unsafe { core::ptr::addr_of!(tss.iomap_base).read_unaligned() };
+        assert_eq!(iomap_base, 104);
     }
 
     #[test]
