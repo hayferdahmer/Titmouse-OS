@@ -545,3 +545,16 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Квалифицировать NV Counter increment semantics, rate limits, endurance, index jump policy, TPM errors, lockout и NV exhaustion; не допускать неограниченного цикла инкрементов.
 - [ ] Определить user-owned trust namespace/slot и процедуру физически подтверждённого переключения без изменения vendor trust floor или vendor Recovery.
 - [ ] Fault injection: valid signature + bad digest, stale manifest, target below/equal/above floor, probation failure, compromised updater, repeated commit, TPM rate/lockout, power loss до/после increment и переключение user/vendor trust.
+
+### Этап 2K — компрометация Release Authority (DEC-042)
+- [ ] Определить incident states и переходы UPDATE_FROZEN; описать критерии достоверного отзыва/подозрения, область затронутых roles/domains и безопасное возобновление обновлений.
+- [ ] Спроектировать независимую доставку Root/Recovery metadata, TUF freshness/expiry и защиту от freeze attacks при недоступности основного update channel.
+- [ ] Реализовать key/role revocation и threshold offline Root rotation с проверкой последовательности Root metadata и тестами потери части Root custodians.
+- [ ] Разделить signing delegations для boot/base OS и app/package repositories; проверить blast-radius при компрометации каждой роли.
+- [ ] Определить policy для подозрительного неактивного A/B-слота: исключение из boot/probation/commit, изоляция, сохранение forensic evidence и отдельное разрешение на очистку.
+- [ ] Реализовать post-compromise audit активного/предыдущего слотов по digest, signer role/key, manifest/BOM, rollback index, Security Epoch, install evidence и compromise window.
+- [ ] Определить восстановление только к образу, удовлетворяющему текущим trust/rollback floors; запретить автоматическое снижение committed floor.
+- [ ] Определить условную TPM-assisted unlock suspension на основании затронутой measured-boot/PCR/unlock policy, не применять безусловное отключение при каждом отзыве ключа.
+- [ ] Определить, когда инцидент требует повышения Security Epoch, а когда достаточно отзыва delegated role; проверить согласованность с DEC-039…DEC-041.
+- [ ] Fault injection: задержанный/подменённый revocation, freeze attack, offline device, Root threshold unavailable, compromised app key, compromised base release key, suspicious inactive slot, already-active compromised image, TPM unlock policy mismatch и power loss во время recovery.
+
