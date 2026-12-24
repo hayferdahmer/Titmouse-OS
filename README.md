@@ -29,7 +29,7 @@
 - **M1.3a — GDT/TSS/IST:** merged in [PR #6](https://github.com/hayferdahmer/Titmouse-OS/pull/6); QEMU/OVMF evidence only.
 - **M1.3b.1 — IDT descriptor/table foundation:** merged in [PR #7](https://github.com/hayferdahmer/Titmouse-OS/pull/7). This is not yet runtime IDT activation.
 - **M1.3b.2–M1.3c:** implementation exists in [PR #8](https://github.com/hayferdahmer/Titmouse-OS/pull/8), [PR #9](https://github.com/hayferdahmer/Titmouse-OS/pull/9) and [PR #10](https://github.com/hayferdahmer/Titmouse-OS/pull/10), but is not yet merged into main.
-- **M1.4a — bitmap physical frame allocator:** exact-head PASS in Draft [PR #11](https://github.com/hayferdahmer/Titmouse-OS/pull/11) (M0 CI #360, M1 UEFI/QEMU #103); not yet merged into main. QEMU verified 52,840 managed frames, metadata reservation at 1 MiB and zero-on-reuse. See [M1.4 implementation plan](docs/03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- **M1.4a — bitmap physical frame allocator:** exact-head PASS in Draft [PR #11](https://github.com/hayferdahmer/Titmouse-OS/pull/11) (M0 CI #378, M1 UEFI/QEMU #111); not yet merged into main. QEMU verified 52,840 managed frames, metadata reservation at 1 MiB and zero-on-reuse. See [M1.4 implementation plan](docs/03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - Plans and contracts: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md), [M1.2 Memory Map/HHDM](docs/03-implementation/M1_2_MEMORY_MAP_VALIDATION.md), [Physical Memory](docs/02-architecture/PHYSICAL_MEMORY.md), [Virtual Memory](docs/02-architecture/VIRTUAL_MEMORY.md).
 
 
