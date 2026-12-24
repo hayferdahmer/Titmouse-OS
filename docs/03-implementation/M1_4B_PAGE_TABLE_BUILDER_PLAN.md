@@ -94,8 +94,21 @@ NXE никогда не устанавливается до успешной CPU
 Обязательные изменения:
 - добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header (ID `{ COMMON_MAGIC, 0x224ef0460a8e8926, 0xe1cb0fc25f46ea3d }`) и запросить 128 KiB;
 - добавить assembly entry stub `titmouse_entry` и сделать его фактической linker entry point: в `kernel/linker.ld` заменить `ENTRY(kmain)` на `ENTRY(titmouse_entry)`. Иначе Limine войдёт непосредственно в Rust `kmain`, минуя захват исходного RSP;
-- первая инструкция `titmouse_entry` должна сохранить исходный RSP до любого `push`, изменения RSP или Rust prologue и передать его как первый аргумент SysV AMD64 ABI (`RDI`) в `kmain(initial_rsp)`;
-- на входе от Limine ожидается `RSP % 16 == 8`: протокол помещает invalid return address `0` на стек перед передачей управления. Поэтому нельзя выполнять прямой `call kmain` с исходным RSP. После сохранения исходного значения в `RDI` assembly stub должен выровнять рабочий RSP вниз/на 16 байт (для известного входного остатка достаточно `sub rsp, 8`), так чтобы непосредственно перед `call` выполнялось `RSP % 16 == 0`; тогда на входе в `kmain` будет требуемое SysV AMD64 состояние `RSP % 16 == 8`. Выравнивание и отсутствие промежуточных push до захвата исходного RSP проверяются в M1.4b.1.
+- первая инструкция `titmouse_entry` должна сохранить исходный RSP до любого `push`, изменения RSP или Rust prologue: `mov rdi, rsp`. Это значение передаётся как первый аргумент SysV AMD64 ABI в `kmain(initial_rsp)` и не должно изменяться последующими операциями;
+- до любого изменения рабочего RSP проверить фактическое выравнивание захваченного входного значения. Ожидаемое для текущего Limine/QEMU baseline состояние — `initial_rsp % 16 == 8`, но текст протокола не используется как доказательство 16-byte alignment самого stack top. Проверка является runtime precondition; при любом другом остатке вызов Rust запрещён, выполняется отдельный fail-closed диагностический путь;
+- нормативная последовательность для ожидаемого входа (GNU assembler, `.intel_syntax noprefix`):
+  ```asm
+  mov rdi, rsp
+  mov rax, rsp
+  and rax, 0xF
+  cmp rax, 8
+  jne .Lbad_stack
+  sub rsp, 8
+  call kmain
+  ```
+  Проверка выполняется по исходному RSP и **до** `sub rsp, 8`. Не использовать `test rsp, 0xF; jnz .Lbad_stack`: при корректном остатке 8 результат TEST ненулевой и JNZ ошибочно отвергнет валидный стек. После проверки `sub rsp, 8` обеспечивает `RSP % 16 == 0` непосредственно перед `call`; поэтому на входе в `kmain` будет `RSP % 16 == 8` по SysV AMD64 ABI;
+- ветка `.Lbad_stack` не вызывает Rust, не использует `push`, `call`, стек, форматирование или память через RSP. Она выполняет минимальную COM1 initialization и bounded serial write диагностического маркера, затем `cli; hlt` в цикле. COM1 настраивается только на ошибочном пути, чтобы не добавлять лишний I/O в happy path; параметры совпадают с `kernel/src/serial.rs::init` (115200 baud, 8N1, FIFO, modem control). Обычный kernel path позже использует штатный `serial.rs`;
+- `serial: yes` в `limine.conf` относится к serial I/O самого Limine и не считается гарантией настроенного состояния COM1 после handoff. Ранняя assembly-диагностика должна самостоятельно выставить divisor/line/FIFO/modem registers и использовать ограниченное ожидание THR-empty, чтобы неисправный UART не создавал бесконечный цикл. Никакая диагностика не должна зависеть от `serial::init()` внутри `kmain`, поскольку эта функция недоступна до успешного вызова `kmain`.
 - сохранить запрошенный размер стека (константа проекта 128 KiB, не значение из response) и captured initial RSP в kernel-owned boot state;
 - вычислить `stack_top = initial_rsp + 8`: это прямое следствие контракта Limine x86-64 entry, который помещает invalid return address `0` на стек до передачи управления; это не эвристика. Все операции — checked arithmetic;
 - запросить 128 KiB через Stack Size request. Протокол гарантирует стек размером не менее 64 KiB либо запрошенного размера, то есть при принятом запросе — не менее 128 KiB. Поле `stack_size` находится в request; `limine_stack_size_response` содержит только `revision` и **не сообщает фактически выделенный размер**. Нельзя читать или подразумевать в response поле фактического размера;
@@ -267,12 +280,12 @@ M1 UEFI/QEMU:
 
 ## 7. Разбиение реализации
 
-1. **M1.4b.1 — ABI и primitives:** Limine Executable Address и Stack Size ABI, assembly `titmouse_entry` с захватом исходного RSP до пролога, `ENTRY(titmouse_entry)` и проверка SysV AMD64 stack alignment, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется; CR3 handoff не реализуется.
+1. **M1.4b.1 — ABI и primitives:** Limine Executable Address и Stack Size ABI, assembly `titmouse_entry` с захватом исходного RSP до пролога, runtime alignment assertion с точной последовательностью выше, error-only early COM1 init/diagnostic без использования стека, `ENTRY(titmouse_entry)`, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется; CR3 handoff не реализуется.
 2. **M1.4b.2 — inactive builder:** mapping plan, 4-KiB page-table construction, HHDM/kernel mappings, software walker/audit, rollback. Всё ещё работает на Limine CR3.
 3. **M1.4b.3 — controlled handoff:** сохранённый Limine stack, assembly entry/CR3 trampoline, NXE/WP/PGE checks, CR3 activation, baseline QEMU profile.
 4. **M1.4b.4 — permission fault matrix:** RO/NX/null profiles, xtask CPU flags, exact error-code and CR2 assertions, final M0+M1 exact-head verification.
 
-Каждый срез — отдельная Draft PR/ветка с проверками на точном HEAD. Никаких merge в main до M0 и M1 PASS и ревью соответствующего среза.
+Каждый срез — отдельная Draft PR/ветка с проверками на точном HEAD. Никаких merge в main до M0 и M1 PASS и ревью соответствующего среза. Техническое заключение рецензента и отдельное разрешение владельца проекта не являются автоматически GitHub review approval: перед merge должны быть выполнены фактические требования branch protection/rulesets, включая независимое APPROVE, если оно настроено. Автор PR не должен обходить запрет GitHub на self-approval; отсутствие формального review нельзя заменять текстовым согласием владельца.
 
 ## 8. Приёмка M1.4b
 
