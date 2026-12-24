@@ -107,7 +107,10 @@ fn verify_kernel_elf() -> ExitCode {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
         Ok(output) => {
-            eprintln!("readelf -hW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -hW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -131,7 +134,10 @@ fn verify_kernel_elf() -> ExitCode {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
         Ok(output) => {
-            eprintln!("readelf -SW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -SW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -150,7 +156,10 @@ fn verify_kernel_elf() -> ExitCode {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
         Ok(output) => {
-            eprintln!("readelf -lW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -lW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -231,11 +240,11 @@ fn build_image() -> ExitCode {
 
     let copies = [
         (limine.join("BOOTX64.EFI"), efi_boot.join("BOOTX64.EFI")),
-        (PathBuf::from("boot/limine.conf"), efi_boot.join("limine.conf")),
         (
-            PathBuf::from(KERNEL_ELF),
-            boot.join("kernel.elf"),
+            PathBuf::from("boot/limine.conf"),
+            efi_boot.join("limine.conf"),
         ),
+        (PathBuf::from(KERNEL_ELF), boot.join("kernel.elf")),
         (
             limine.join("limine-uefi-cd.bin"),
             boot.join("limine-uefi-cd.bin"),
@@ -396,9 +405,8 @@ fn qemu_smoke() -> ExitCode {
         eprintln!("warning: failed to reap QEMU process: {error}");
     }
 
-    let log = fs::read_to_string(&serial).unwrap_or_else(|error| {
-        format!("serial log could not be read: {error}")
-    });
+    let log = fs::read_to_string(&serial)
+        .unwrap_or_else(|error| format!("serial log could not be read: {error}"));
     println!("----- QEMU serial log: {} -----", serial.display());
     print!("{log}");
     println!("----- end serial log -----");
@@ -479,7 +487,9 @@ fn run_cargo(args: &[&str]) -> ExitCode {
 
 fn print_help() {
     println!("Titmouse OS xtask");
-    println!("  cargo xtask verify       Formatting, host tests and freestanding kernel ELF checks");
+    println!(
+        "  cargo xtask verify       Formatting, host tests and freestanding kernel ELF checks"
+    );
     println!("  cargo xtask test-host    Run workspace host tests");
     println!("  cargo xtask check-kernel Build and inspect the x86_64-unknown-none kernel ELF");
     println!("  cargo xtask build-image  Build the pinned Limine UEFI ISO");
@@ -493,7 +503,10 @@ mod tests {
     #[test]
     fn parses_supported_commands() {
         assert_eq!(parse_command(Some("verify")), TaskCommand::Verify);
-        assert_eq!(parse_command(Some("check-kernel")), TaskCommand::CheckKernel);
+        assert_eq!(
+            parse_command(Some("check-kernel")),
+            TaskCommand::CheckKernel
+        );
         assert_eq!(parse_command(Some("test-host")), TaskCommand::TestHost);
         assert_eq!(parse_command(Some("build-image")), TaskCommand::BuildImage);
         assert_eq!(parse_command(Some("qemu-smoke")), TaskCommand::QemuSmoke);
