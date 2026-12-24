@@ -1,9 +1,6 @@
 name: Titmouse OS — M1 UEFI and QEMU boot
 
 on:
-  push:
-    branches:
-      - work/**
   pull_request:
     branches:
       - work/**
@@ -14,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: m1-boot-ci-${{ github.ref }}
+  group: m1-boot-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
