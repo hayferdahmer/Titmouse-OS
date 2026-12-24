@@ -37,16 +37,14 @@ unsafe fn read_hhdm_pointer<T>(
 /// The first HHDM response cannot be checked against its offset until the
 /// response itself has been read. Check its address shape first, then verify
 /// that it is inside the resulting HHDM.
-unsafe fn read_initial_hhdm_response() -> Option<NonNull<limine::HhdmResponse>> {
+unsafe fn read_initial_response<T>(field: *const *mut T) -> Option<NonNull<T>> {
     // SAFETY: Limine populates this request field before transferring control.
-    let raw = unsafe { ptr::read_volatile(ptr::addr_of!(limine::HHDM_REQUEST.response)) };
+    let raw = unsafe { ptr::read_volatile(field) };
     let pointer = NonNull::new(raw)?;
     let address = pointer.as_ptr() as usize;
     let virtual_address = VirtAddr::new(address as u64);
 
-    if !virtual_address.is_canonical()
-        || address % align_of::<limine::HhdmResponse>() != 0
-    {
+    if !virtual_address.is_canonical() || address % align_of::<T>() != 0 {
         return None;
     }
 
@@ -183,8 +181,10 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
 }
 
 fn validate_boot_responses() -> bool {
-    // SAFETY: Limine populated the HHDM response pointer before handoff.
-    let hhdm_response = unsafe { read_initial_hhdm_response() };
+    // SAFETY: Limine populated both response pointers before handoff.
+    let hhdm_response = unsafe {
+        read_initial_response(ptr::addr_of!(limine::HHDM_REQUEST.response))
+    };
     let Some(hhdm_response) = hhdm_response else {
         serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
         return false;
@@ -194,6 +194,14 @@ fn validate_boot_responses() -> bool {
     // pointers as HHDM virtual pointers.
     let hhdm_offset =
         unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
+    let paging_mode_response = unsafe {
+        read_initial_response(ptr::addr_of!(limine::PAGING_MODE_REQUEST.response))
+    };
+    let Some(paging_mode_response) = paging_mode_response else {
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_RESPONSE\\n");
+        return false;
+    };
+
     let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
         Ok(hhdm) => hhdm,
         Err(_) => {
