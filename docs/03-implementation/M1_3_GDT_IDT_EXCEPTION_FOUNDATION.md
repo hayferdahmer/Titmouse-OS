@@ -160,16 +160,18 @@ The following details are binding implementation constraints, not evidence that 
 Plan a distinct hardening stage after M1.4 virtual-memory foundations and before the first transition to Ring 3. That stage must include CPU feature detection, page permission policy, and a reviewed user-memory access contract (for example typed UserPtr plus copyin/copyout and narrowly scoped STAC/CLAC wrappers for SMAP). This is a scheduling dependency, not authorization to enable either feature in M1.3.
 
 
-## 11. x86-64 interrupt-stack alignment clarification
+## 11. x86-64 interrupt-stack alignment and frame clarification
 
-Do not generalize the IA-32e automatic stack-alignment rule to IST stack switching:
+Intel SDM Vol. 3A §§7.14.2–7.14.5 and AMD64 APM Vol. 2 §8.9.3 define the long-mode rules:
 
-- Intel documents automatic 16-byte RSP alignment before constructing the interrupt frame in 64-bit mode, but explicitly distinguishes stack-switch/IST cases: the OS must supply a suitably aligned RSP value in the TSS.
-- Therefore each IST top is explicitly 16-byte aligned by the kernel. Do not rely on the CPU to repair a misaligned TSS IST pointer.
-- The hardware frame contains the saved SS:RSP, RFLAGS, CS, RIP, and optionally an error code. The resulting entry RSP differs by exception class; the assembly stub must normalize alignment immediately before any Rust call.
+- In 64-bit mode, SS:RSP is pushed unconditionally, including same-CPL Ring 0 → Ring 0 delivery. IRETQ unconditionally restores SS:RSP. This is not the legacy-mode rule.
+- IA-32e aligns RSP to 16 bytes before constructing the interrupt frame. The saved pre-interrupt RSP is retained so IRETQ can restore the original (possibly unaligned) value.
+- For a stack switch or IST, the OS must provide a suitably aligned RSP in the TSS. Each IST top is therefore explicitly 16-byte aligned; do not rely on hardware to repair a misaligned TSS IST pointer.
+- The five-qword hardware frame is RIP, CS, RFLAGS, old RSP, old SS, with an optional hardware error code at the top. Assembly stubs add a vector number and synthesize error_code=0 only for vectors that do not receive a hardware error code.
+- Hardware frame alignment and the System V call-site alignment for Rust are separate contracts. The stub must preserve the frame pointer, align the call stack, and restore the original frame pointer before IRETQ.
 - M1.3b must test both error-code and no-error-code paths, and must verify the exact stack alignment at the Rust call boundary. The ABI contract is the call-site alignment, not an assumption based only on the number of hardware pushes.
 
-Normative reference: Intel SDM Vol. 3A, section “64-Bit Mode Stack Frame” (current manual, see the IA-32e alignment paragraph and its explicit IST/stack-switch qualification): https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf
+Normative reference: Intel SDM Vol. 3A, section “64-Bit Mode Stack Frame” (current manual, see the IA-32e alignment paragraph and its explicit IST/stack-switch qualification): https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf
 
 
 ## 12. M1.3a acceptance and M1.3b.1 implementation snapshot
