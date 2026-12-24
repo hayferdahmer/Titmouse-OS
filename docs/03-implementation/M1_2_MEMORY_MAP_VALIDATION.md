@@ -1,6 +1,6 @@
 # M1.2 — Memory Map and HHDM Validation
 
-Статус: **initial validation slice PASS** in Draft PR #5 (M0 CI 51584269924, M1/QEMU CI 51584269894). This document defines the M1.2 slice; it does not authorize a physical frame allocator.
+Статус: **initial validation slice merged in main via PR #5; exact-head M0 and M1/QEMU CI passed.** This document defines the M1.2 slice; it does not authorize reclaim of reserved memory or replace the PHYS-01 reservation/ownership pass.
 
 ## 1. Цель
 
