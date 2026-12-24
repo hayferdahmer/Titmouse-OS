@@ -537,3 +537,11 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] На M1–M3 использовать Security Epoch + единый system rollback index для цельного base image; подготовить миграцию к bounded vector.
 - [ ] Использовать TUF/package metadata для user-space components без отдельного TPM counter на каждый пакет; проверить snapshot replay и persistent freshness assumptions.
 - [ ] Fault injection: power loss при обновлении OS/Recovery, частичный vector update, stale BOM, dependency downgrade, несовместимый Recovery, TPM capacity/rate failure и старый disk snapshot.
+### Этап 2J — двухсторонняя авторизация Rollback Index (DEC-041)
+- [ ] Определить Release Authority signing roles и формат signed manifest: domain, target index, image digests, Security Epoch, keyset version, compatibility matrix и transaction identity.
+- [ ] Спроектировать минимальную Boot/Recovery Authority с единственным правом commit monotonic rollback state; проверить отсутствие прямых write capabilities у updater, package manager, приложений и user-space drivers.
+- [ ] Определить probationary boot state machine и независимые health criteria для kernel, critical services, storage и Recovery; не полагаться на app-controlled boot-success flag.
+- [ ] Реализовать pending/commit/reconcile протокол с readback и idempotency для отказа питания на каждом durable boundary.
+- [ ] Квалифицировать NV Counter increment semantics, rate limits, endurance, index jump policy, TPM errors, lockout и NV exhaustion; не допускать неограниченного цикла инкрементов.
+- [ ] Определить user-owned trust namespace/slot и процедуру физически подтверждённого переключения без изменения vendor trust floor или vendor Recovery.
+- [ ] Fault injection: valid signature + bad digest, stale manifest, target below/equal/above floor, probation failure, compromised updater, repeated commit, TPM rate/lockout, power loss до/после increment и переключение user/vendor trust.
