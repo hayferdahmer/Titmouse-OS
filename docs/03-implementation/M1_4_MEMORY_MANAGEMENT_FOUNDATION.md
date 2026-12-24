@@ -1,6 +1,6 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **план утверждён для реализации; код M1.4 ещё не входит в main.** Main baseline: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0` (PR #1–#7 merged).
+Статус: **план утверждён для реализации; код M1.4 ещё не входит в main.** Code-integration baseline after PR #1–#7: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; subsequent main commits synchronize documentation.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
 
