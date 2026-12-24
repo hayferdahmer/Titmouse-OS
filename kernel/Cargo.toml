@@ -4,6 +4,11 @@ version.workspace = true
 edition.workspace = true
 publish = false
 
+[features]
+default = []
+fault-test-bp = []
+fault-test-pf = []
+
 [lib]
 path = "src/lib.rs"
 crate-type = ["rlib"]

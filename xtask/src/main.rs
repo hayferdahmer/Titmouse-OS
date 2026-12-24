@@ -84,16 +84,14 @@ fn verify() -> ExitCode {
 }
 
 fn build_kernel() -> ExitCode {
-    let build_result = run_cargo(&[
-        "build",
-        "--locked",
-        "-p",
-        "kernel",
-        "--bin",
-        "kernel",
-        "--target",
-        "x86_64-unknown-none",
-    ]);
+    let mut args = vec!["build", "--locked", "-p", "kernel", "--bin", "kernel"];
+    let features = std::env::var("TITMOUSE_KERNEL_FEATURES").ok();
+    if let Some(features) = features.as_deref().filter(|value| !value.is_empty()) {
+        args.push("--features");
+        args.push(features);
+    }
+    args.extend(["--target", "x86_64-unknown-none"]);
+    let build_result = run_cargo(&args);
     if build_result != ExitCode::SUCCESS {
         return build_result;
     }
@@ -290,6 +288,21 @@ fn verify_trap_entry() -> ExitCode {
 
     if !contains_in_order(&common, &expected) || common.contains("and rsp") {
         eprintln!("common trap entry does not match the fixed-layout GPR/ABI/IRETQ contract");
+        eprintln!("{common}");
+        return ExitCode::FAILURE;
+    }
+
+    let cr2_contract = [
+        "cld",
+        "xor esi,esi",
+        "cmp qword ptr [rsp+0x78],0xe",
+        "jne",
+        "mov rsi,cr2",
+        "mov rdi,rsp",
+        "call",
+    ];
+    if !contains_in_order(&common, &cr2_contract) {
+        eprintln!("#PF CR2 must be captured in assembly before the Rust dispatch call");
         eprintln!("{common}");
         return ExitCode::FAILURE;
     }
@@ -569,20 +582,64 @@ fn qemu_smoke() -> ExitCode {
     }
 }
 
-const REQUIRED_BOOT_MARKERS: [&str; 7] = [
+const PRE_EXCEPTION_MARKERS: [&str; 7] = [
     "TITMOUSE_ENTRY",
     "TITMOUSE_HHDM_OK",
     "TITMOUSE_PAGING_MODE_4LVL",
     "TITMOUSE_MEMMAP_OK",
     "TITMOUSE_GDT_OK",
     "TITMOUSE_TSS_OK",
+    "TITMOUSE_IDT_OK",
+];
+
+const REQUIRED_BOOT_MARKERS: [&str; 8] = [
+    "TITMOUSE_ENTRY",
+    "TITMOUSE_HHDM_OK",
+    "TITMOUSE_PAGING_MODE_4LVL",
+    "TITMOUSE_MEMMAP_OK",
+    "TITMOUSE_GDT_OK",
+    "TITMOUSE_TSS_OK",
+    "TITMOUSE_IDT_OK",
     "TITMOUSE_BOOT_OK",
 ];
 
-fn boot_log_has_all_markers(log: &str) -> bool {
-    REQUIRED_BOOT_MARKERS
+fn boot_log_has_markers_for_fault(log: &str, fault: &str) -> bool {
+    let base_markers_present = PRE_EXCEPTION_MARKERS
         .iter()
-        .all(|marker| log.contains(marker))
+        .all(|marker| log.contains(marker));
+    if !base_markers_present {
+        return false;
+    }
+
+    match fault {
+        "bp" => [
+            "TITMOUSE_FAULT_TEST_BP_BEGIN",
+            "TITMOUSE_EXCEPTION_BP",
+            "TITMOUSE_FAULT_TEST_BP_OK",
+            "TITMOUSE_BOOT_OK",
+        ]
+        .iter()
+        .all(|marker| log.contains(marker)),
+        "pf" => {
+            [
+                "TITMOUSE_FAULT_TEST_PF_BEGIN",
+                "TITMOUSE_EXCEPTION_PF",
+                "TITMOUSE_FAULT_TEST_PF_OK",
+            ]
+            .iter()
+            .all(|marker| log.contains(marker))
+                && !log.contains("TITMOUSE_FAULT_TEST_PF_NO_FAULT")
+                && !log.contains("TITMOUSE_FAULT_TEST_PF_MISMATCH")
+        }
+        _ => REQUIRED_BOOT_MARKERS
+            .iter()
+            .all(|marker| log.contains(marker)),
+    }
+}
+
+fn boot_log_has_all_markers(log: &str) -> bool {
+    let fault = std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").unwrap_or_default();
+    boot_log_has_markers_for_fault(log, &fault)
 }
 
 fn wait_for_boot_markers(
@@ -661,7 +718,9 @@ fn print_help() {
 
 #[cfg(test)]
 mod tests {
-    use super::{TaskCommand, boot_log_has_all_markers, parse_command};
+    use super::{
+        TaskCommand, boot_log_has_all_markers, boot_log_has_markers_for_fault, parse_command,
+    };
 
     #[test]
     fn parses_supported_commands() {
@@ -688,9 +747,46 @@ mod tests {
             "TITMOUSE_MEMMAP_OK entries=12 usable=4 allocatable_bytes=123456\n",
             "TITMOUSE_GDT_OK base=18446744071562067968 limit=55\n",
             "TITMOUSE_TSS_OK selector=40 ist1=18446744071562072064 ist2=18446744071562088448 ist3=18446744071562104832\n",
+            "TITMOUSE_IDT_OK\n",
             "TITMOUSE_BOOT_OK\n"
         );
-        assert!(boot_log_has_all_markers(complete));
+        assert!(boot_log_has_markers_for_fault(complete, ""));
+    }
+
+    #[test]
+    fn qemu_fault_profiles_require_the_expected_exception_markers() {
+        let bp = concat!(
+            "TITMOUSE_ENTRY\n",
+            "TITMOUSE_HHDM_OK\n",
+            "TITMOUSE_PAGING_MODE_4LVL\n",
+            "TITMOUSE_MEMMAP_OK\n",
+            "TITMOUSE_GDT_OK\n",
+            "TITMOUSE_TSS_OK\n",
+            "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FAULT_TEST_BP_BEGIN\n",
+            "TITMOUSE_EXCEPTION_BP\n",
+            "TITMOUSE_FAULT_TEST_BP_OK\n",
+            "TITMOUSE_BOOT_OK\n"
+        );
+        assert!(boot_log_has_markers_for_fault(bp, "bp"));
+
+        let pf = concat!(
+            "TITMOUSE_ENTRY\n",
+            "TITMOUSE_HHDM_OK\n",
+            "TITMOUSE_PAGING_MODE_4LVL\n",
+            "TITMOUSE_MEMMAP_OK\n",
+            "TITMOUSE_GDT_OK\n",
+            "TITMOUSE_TSS_OK\n",
+            "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FAULT_TEST_PF_BEGIN\n",
+            "TITMOUSE_EXCEPTION_PF\n",
+            "TITMOUSE_FAULT_TEST_PF_OK\n"
+        );
+        assert!(boot_log_has_markers_for_fault(pf, "pf"));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_FAULT_TEST_PF_BEGIN\nTITMOUSE_EXCEPTION_PF\nTITMOUSE_FAULT_TEST_PF_NO_FAULT\n",
+            "pf"
+        ));
     }
 
     #[test]
