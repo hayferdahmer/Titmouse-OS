@@ -153,7 +153,7 @@ The following details are binding implementation constraints, not evidence that 
 - **Storage separation:** GDT, TSS and IST storage must be static kernel-owned memory, not local stack variables and not Limine reclaimable memory. IST buffers must be distinct from each other and from the boot stack. Until own page tables exist, no hardware guard-page guarantee is claimed.
 - **Load order:** Populate and validate GDT/TSS/IST first; LGDT; far reload CS; reload data selectors; LTR; only then LIDT when IDT gates using IST are fully initialized. Do not load an IDT with an active IST gate before LTR.
 - **Verification:** In QEMU, SGDT and STR readback should be checked and logged (base/limit and selector). Readback confirms the register state, not the semantic correctness of every descriptor; host bit tests and successful controlled use are also required.
-- **Double-fault test semantics:** INT 8 is a software interrupt to vector 8 and can test gate/IST routing when the gate permits it, but it does not create an architecturally generated double-fault exception. M1.3c must separately distinguish a software vector-8/IST plumbing test from a genuine deterministic #DF escalation test. The latter must prove the intended first fault and second fault sequence, and verify no triple fault/reset/timeout.
+- **Double-fault test semantics:** INT 8 is a software interrupt to vector 8 and can test gate/IST routing when the gate permits it, but it does not create an architecturally generated double-fault exception. The merged M1.3c test uses a separate deterministic fault-escalation profile, verifies genuine hardware #DF delivery on IST1, and rejects missing-#DF, mismatch, triple-fault/reset or timeout outcomes.
 
 ### SMEP/SMAP hardening dependency
 
