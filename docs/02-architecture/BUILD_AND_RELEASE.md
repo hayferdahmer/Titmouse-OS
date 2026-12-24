@@ -160,3 +160,15 @@ A valid contradiction from an already trusted, relevant authority/witness for th
 User-Owned Root has a separate owner-defined trust namespace and policy. Local evidence is assessed by the categories actually established; a local build is not independent if source/toolchain provenance is unverified. Owner trust cannot modify vendor Root/Recovery, global Security Epoch or vendor rollback floors.
 
 C2SP Witness Protocol, SCITT RFC 9943/10103, in-toto and reproducible-builds/rebuilderd are implementation references, not a ready-made Titmouse authorization policy. Exact quorum combinations, authority registry, witness onboarding/revocation, freshness and tests remain open.
+
+## Freshness и защита release metadata от Freeze — DEC-049
+Release client должен независимо проверять подписи/threshold, metadata version, expiry, snapshot/target consistency, digest, role scope, revocation и compatibility. Валидная подпись не делает metadata свежей; возрастающая version не доказывает, что клиент видел последнее опубликованное состояние.
+
+- TUF Timestamp/Snapshot/Targets expiry и rollback/freeze checks применяются по спецификации. Проверка expiry требует time input с определённой моделью доверия; обычные RTC/wall clock нельзя автоматически считать достоверными.
+- Для установки/принятия новых release artifacts, root metadata и Recovery images требуется operation-specific freshness. Expired metadata или TIME_UNCERTAIN не могут быть молча приняты как FRESH.
+- Длительно offline клиент сохраняет возможность загрузить уже проверенный слот, но не может доказать отсутствие более нового revoke/release без нового независимого evidence. Он явно сообщает об этом ограничении.
+- TPM Clock/TPMS_CLOCK_INFO и persistent monotonic anchors могут поддерживать continuity/anti-rollback только после platform qualification; они не являются универсальными календарными часами и не гарантируют измерение времени полного power-off интервала.
+- Offline release bundle требует отдельного подписанного authorization, freshness/expiry, anti-replay и revocation model. До утверждения такой модели подпись пакета сама по себе недостаточна для vendor trust transition.
+- Exact freshness windows, trusted-time sources, uncertainty bounds, mirror quorum and offline bundle policy остаются открытыми. Ни один уровень профиля не может молча понизить требование к свежести.
+
+TUF Specification — primary reference for metadata expiry/version/freeze workflow; RFC 9334 is an Informational freshness architecture (timestamps, nonces, epoch IDs), not a concrete protocol; TCG TPM 2.0 Part 2 defines TPMS_CLOCK_INFO; Whonix Time Attacks is operational security guidance, not a Titmouse normative dependency.
