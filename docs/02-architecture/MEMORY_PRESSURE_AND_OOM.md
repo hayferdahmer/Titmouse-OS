@@ -431,3 +431,17 @@ TUF описывает последовательную обычную Root rota
 6. Recovery отображает фактические уровни firmware verification, Recovery Root, OOB confirmation и anti-rollback; отсутствующая возможность не считается PASS. Fault injection покрывает firmware reset/Setup Mode, revoked signer, tampered module, stale signed Recovery, Recovery Root compromise, compromised mirror, wrong fingerprint, owner cancel, TPM absent/clear/lockout, pre-trust data access и interrupted ceremony.
 
 NIST SP 800-193 RTRec, UEFI Secure Boot, Tails verification и RFC 9019 — ориентиры для отдельных элементов, а не готовая полная реализация. Все пункты остаются архитектурными требованиями до прототипа и платформенной квалификации.
+
+
+
+## 20. Компрометация Recovery Root — DEC-045
+Выбрана лестница восстановления без отдельного четвёртого Emergency Recovery Root:
+1. **Offline Root** — штатно отзывает скомпрометированный Recovery Root и назначает новый через проверяемую threshold ceremony, если основной кворум остаётся доверенным.
+2. **Единый Emergency Root (DEC-043)** — ограниченный BREAK_GLASS_REVOKE/FREEZE для Offline Root и Recovery Root domains. Может установить DISPUTED_RECOVERY/UPDATE_FROZEN и инициировать проверенную Recovery, но не подписывает Recovery images, не назначает новый Recovery Root и не завершает re-anchoring.
+3. **Owner OOB ceremony (DEC-043/044)** — финальный путь при потере доверия к проектным корням: независимая проверка образа и нового Recovery Root fingerprint, локальная аутентификация, явное подтверждение и транзакционное закрепление.
+
+DISPUTED_RECOVERY блокирует автоматическое принятие Recovery images. Встроенный Recovery-раздел помечается QUARANTINED/UNTRUSTED; запрещены его автоматический запуск и тихое обновление до независимой проверки/замены. Неудачная проверка или отмена не открывает пользовательские данные.
+
+Recovery rollback index отделён от глобального Security Epoch. Индекс повышается Boot/Recovery Authority только через проверяемую транзакцию с qualified monotonic anchor. Security Epoch меняется только при глобальном trust transition по DEC-039/DEC-040. TPM NV — кандидат после qualification; RPMB — только для конкретного проверенного устройства. Secure Boot Platform Key не является универсальным monotonic counter. Без аппаратного anchor отображается degraded anti-rollback level; подпись/индекс на том же диске не защищают от snapshot replay.
+
+Аварийный revoke строго domain/incident-bound и не отзывает другой trust domain без явной policy. Решение требует fault injection compromised roots, stale/replayed images, quarantine, OOB mismatch/cancel, power loss и anchor failure. Документальная фиксация не означает реализации.
