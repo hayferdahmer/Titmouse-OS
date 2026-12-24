@@ -130,7 +130,7 @@
 
 ### M1.4 — Memory Management Foundation
 Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
-- [ ] **M1.4a — PHYS-02:** implementation PASS в Draft PR #11 (exact HEAD `eb97551`, M0 CI #360, M1 UEFI/QEMU #103), not merged. Compact bitmap over validated USABLE ranges, page-aligned metadata reservation, typed frame ownership, lower-1-MiB exclusion, double-free/invalid-free rejection and zero-on-allocation через checked HHDM.
+- [ ] **M1.4a — PHYS-02:** implementation PASS в Draft PR #11 (exact HEAD `eb97551`, M0 CI #378, M1 UEFI/QEMU #111), not merged. Compact bitmap over validated USABLE ranges, page-aligned metadata reservation, typed frame ownership, lower-1-MiB exclusion, double-free/invalid-free rejection and zero-on-allocation через checked HHDM.
 - [ ] **M1.4a acceptance/integration:** 45 kernel tests + 3 xtask tests PASS; QEMU allocated 3 frames, verified zero state and managed membership, then write/free/reallocate/verified all 4096 bytes zero. Serial: `regions=7 managed=52840 free=52840 metadata=1048576`. PR #11 remains Draft; merge is still pending.
 - [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
 - [ ] **M1.4b acceptance:** контролируемые #PF для RO write и NX instruction fetch; проверить CR2/error-code, page-table walk, TLB invalidation и rollback при неудачном map.
