@@ -127,3 +127,23 @@ Error-code vector set должен быть сверён с выбранным x
 - Rust x86_64 STAR selector arithmetic: https://docs.rs/x86_64/latest/x86_64/registers/model_specific/struct.Star.html
 
 Внешние учебные проекты и PR используются только как сравнительные примеры, не как нормативные источники. Все API, версии и лицензии перепроверяются перед добавлением зависимости.
+
+
+## 10. Implementation clarifications before M1.3a
+
+The following details are binding implementation constraints, not evidence that hardware activation is already implemented:
+
+- **Segment descriptors:** Kernel Code is a present ring-0 executable/readable code segment with access byte 0x9A and flags G=1, L=1, D=0. Kernel Data uses access 0x92 and G=1, L=0, D/B=0. User Data uses access 0xF2; User Code uses access 0xFA and L=1, D=0. The S bit is set for code/data descriptors. The TSS descriptor is a present ring-0 system descriptor, type 0x9 (available 64-bit TSS), S=0, G=0, L=0, D=0, with a 16-byte footprint. LTR changes its type to busy (0xB); reloading the same descriptor with LTR is not a valid reset strategy.
+- **CS reload:** LGDT does not reload CS. Use an audited far control transfer to the new kernel code selector, then reload DS/ES/SS with Kernel Data. A far return sequence is acceptable only if its stack operands, operand sizes, clobbers and assembler syntax are verified in the final disassembly. Do not treat an inline-assembly snippet copied from a tutorial as proof.
+- **FS/GS:** Do not write FS_BASE or KERNEL_GS_BASE as part of this step. Clearing FS/GS selectors is not a substitute for defining the later per-CPU MSR contract; preserve the boot state unless a specific architectural requirement and test justify changing it.
+- **TSS layout:** The 64-bit TSS is exactly 104 bytes. iomap_base is 104 (the structure size), placing the I/O bitmap beyond the TSS limit and therefore denying bitmap-authorized port access. The TSS descriptor limit is 103. Host tests must check offsets as well as total size.
+- **IST top:** Each IST pointer is the exclusive upper address of its own downward-growing stack buffer. Each buffer is separately declared, statically allocated, and aligned so its top is at least 16-byte aligned. IST1/2/3 map to #DF/NMI/#MC respectively. Do not assume that hardware automatically aligns RSP before pushing an exception frame.
+- **Rust ABI alignment:** For an IST switch, the CPU loads the configured IST top and then pushes the architectural exception frame. The resulting RSP alignment depends on the frame shape; assembly stubs must explicitly normalize stack alignment before calling Rust. M1.3a only establishes aligned stack storage and pointers; the complete entry/call ABI belongs to M1.3b.
+- **Storage separation:** GDT, TSS and IST storage must be static kernel-owned memory, not local stack variables and not Limine reclaimable memory. IST buffers must be distinct from each other and from the boot stack. Until own page tables exist, no hardware guard-page guarantee is claimed.
+- **Load order:** Populate and validate GDT/TSS/IST first; LGDT; far reload CS; reload data selectors; LTR; only then LIDT when IDT gates using IST are fully initialized. Do not load an IDT with an active IST gate before LTR.
+- **Verification:** In QEMU, SGDT and STR readback should be checked and logged (base/limit and selector). Readback confirms the register state, not the semantic correctness of every descriptor; host bit tests and successful controlled use are also required.
+- **Double-fault test semantics:** INT 8 is a software interrupt to vector 8 and can test gate/IST routing when the gate permits it, but it does not create an architecturally generated double-fault exception. M1.3c must separately distinguish a software vector-8/IST plumbing test from a genuine deterministic #DF escalation test. The latter must prove the intended first fault and second fault sequence, and verify no triple fault/reset/timeout.
+
+### SMEP/SMAP hardening dependency
+
+Plan a distinct hardening stage after M1.4 virtual-memory foundations and before the first transition to Ring 3. That stage must include CPU feature detection, page permission policy, and a reviewed user-memory access contract (for example typed UserPtr plus copyin/copyout and narrowly scoped STAC/CLAC wrappers for SMAP). This is a scheduling dependency, not authorization to enable either feature in M1.3.
