@@ -651,3 +651,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить TrustedTimeState API and separation of wall clock, monotonic clock, trusted-time interval/uncertainty and security freshness state.
 - [ ] Спроектировать bounded/slew-based wall-clock correction and application behavior; test TLS certificate validation, Arti bootstrap, scheduler timeouts and audit timestamps.
 - [ ] Fault injection: invalid signatures, nonce replay, malformed Merkle proofs, causal-order violation, interval split, Sybil endpoints, common upstream, malicious server list, key rotation/revocation, RTC rollback, TPM reset, power-off gap, asymmetric network delay, Tor-only no-fallback, audit exhaustion, privacy leakage and recovery from TIME_UNCERTAIN.
+
+ 
+### Этап 2T — управление реестром time authorities (DEC-051)
+- [ ] Спроектировать делегированную Time Authority: key/threshold, scope, срок действия, lifecycle, revocation и ограничения на массовую замену trust set.
+- [ ] Классифицировать registry changes на обычные и критические; связать критические операции с независимой corroboration по DEC-047.
+- [ ] Определить Witness attestation format: registry digest/version/scope, identity, freshness, independence evidence и anti-replay.
+- [ ] Выбрать TUF delegation profile/metadata layout и проверить expiry, version, parent lineage, freeze/rollback и key transition.
+- [ ] Специфицировать registry generation/checkpoint отдельно от Security Epoch; квалифицировать hardware-backed anti-rollback и software-degraded fallback.
+- [ ] Определить bootstrap/rotation/revocation/emergency freeze, включая компрометацию Time Authority и восстановление trust domain.
+- [ ] Fault injection: malicious valid signer, stolen delegated key, mass replacement, witness collusion/common-mode, stale/replayed registry, missing anchor, power loss during commit, downgrade, revoked role and frozen-registry recovery.
