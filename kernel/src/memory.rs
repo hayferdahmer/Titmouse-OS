@@ -74,6 +74,7 @@ pub enum AddressError {
     Overflow,
     NonCanonicalResult,
     AddressBelowHhdm,
+    ZeroLength,
 }
 
 impl Hhdm {
@@ -125,7 +126,7 @@ impl Hhdm {
         length: u64,
     ) -> Result<(VirtAddr, VirtAddr), AddressError> {
         if length == 0 {
-            return Err(AddressError::Overflow);
+            return Err(AddressError::ZeroLength);
         }
         let end = start.checked_add(length).ok_or(AddressError::Overflow)?;
         let virtual_start = self.phys_to_virt(start)?;
@@ -407,6 +408,19 @@ mod tests {
     }
 
     #[test]
+    fn hhdm_rejects_empty_or_overflowing_physical_ranges() {
+        let hhdm = Hhdm::new(VirtAddr::new(0xffff_8000_0000_0000)).unwrap();
+        assert_eq!(
+            hhdm.phys_range_to_virt(PhysAddr::new(0x1000), 0),
+            Err(AddressError::ZeroLength)
+        );
+        assert_eq!(
+            hhdm.phys_range_to_virt(PhysAddr::new(u64::MAX - 0xfff), 0x2000),
+            Err(AddressError::Overflow)
+        );
+    }
+
+    #[test]
     fn hhdm_rejects_virtual_address_below_offset() {
         let hhdm = Hhdm::new(VirtAddr::new(0xffff_8000_0000_0000)).unwrap();
         assert_eq!(
@@ -504,6 +518,30 @@ mod tests {
         assert_eq!(range.start.get(), LOWER_MEMORY_LIMIT);
         assert_eq!(range.end_exclusive.get(), 0x20_0000);
         assert_eq!(summary.allocatable_bytes, 0x10_0000);
+    }
+
+    #[test]
+    fn keeps_disjoint_usable_ranges_separate_across_reserved_holes() {
+        let entries = [
+            entry(0x100000, 0x2000, 0),
+            entry(0x102000, 0x2000, 1),
+            entry(0x104000, 0x3000, 0),
+        ];
+        let mut ranges = [None, None];
+        let mut count = 0usize;
+        let summary = for_each_allocatable_range(&entries, |range| {
+            ranges[count] = Some(range);
+            count += 1;
+        })
+        .unwrap();
+
+        assert_eq!(count, 2);
+        assert_eq!(ranges[0].unwrap().start.get(), 0x100000);
+        assert_eq!(ranges[0].unwrap().end_exclusive.get(), 0x102000);
+        assert_eq!(ranges[1].unwrap().start.get(), 0x104000);
+        assert_eq!(ranges[1].unwrap().end_exclusive.get(), 0x107000);
+        assert_eq!(summary.allocatable_regions, 2);
+        assert_eq!(summary.allocatable_bytes, 0x5000);
     }
 
     #[test]
