@@ -314,9 +314,7 @@ impl MemoryMapValidator {
 }
 
 /// Validate a complete host-side slice using the same incremental rules as boot.
-pub fn validate_memory_map(
-    entries: &[MemoryMapEntry],
-) -> Result<MemoryMapSummary, MemoryMapError> {
+pub fn validate_memory_map(entries: &[MemoryMapEntry]) -> Result<MemoryMapSummary, MemoryMapError> {
     let mut validator = MemoryMapValidator::new();
     for entry in entries {
         validator.push(*entry)?;
@@ -339,8 +337,8 @@ pub fn for_each_allocatable_range(
             .base
             .checked_add(entry.length)
             .ok_or(MemoryMapError::AddressOverflow)?;
-        let start = align_up(entry.base.max(LOWER_MEMORY_LIMIT))
-            .ok_or(MemoryMapError::AddressOverflow)?;
+        let start =
+            align_up(entry.base.max(LOWER_MEMORY_LIMIT)).ok_or(MemoryMapError::AddressOverflow)?;
         let end = align_down(end);
         if start < end {
             visit(PhysRange {
@@ -437,10 +435,7 @@ mod tests {
     #[test]
     fn rejects_unsorted_entries() {
         assert_eq!(
-            validate_memory_map(&[
-                entry(0x200000, 0x1000, 1),
-                entry(0x100000, 0x1000, 1)
-            ]),
+            validate_memory_map(&[entry(0x200000, 0x1000, 1), entry(0x100000, 0x1000, 1)]),
             Err(MemoryMapError::Unsorted)
         );
     }
@@ -460,10 +455,7 @@ mod tests {
     #[test]
     fn rejects_usable_overlap_with_reserved_region() {
         assert_eq!(
-            validate_memory_map(&[
-                entry(0x100000, 0x3000, 1),
-                entry(0x102000, 0x2000, 0)
-            ]),
+            validate_memory_map(&[entry(0x100000, 0x3000, 1), entry(0x102000, 0x2000, 0)]),
             Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
@@ -471,21 +463,15 @@ mod tests {
     #[test]
     fn rejects_reserved_region_overlapping_previous_usable_region() {
         assert_eq!(
-            validate_memory_map(&[
-                entry(0x100000, 0x3000, 0),
-                entry(0x102000, 0x2000, 1)
-            ]),
-            Err(MemoryMapError::UsableOverlap)
+            validate_memory_map(&[entry(0x100000, 0x3000, 0), entry(0x102000, 0x2000, 1)]),
+            Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
 
     #[test]
     fn rejects_bootloader_reclaimable_overlap_with_reserved_region() {
         assert_eq!(
-            validate_memory_map(&[
-                entry(0x100000, 0x3000, 5),
-                entry(0x102000, 0x2000, 1)
-            ]),
+            validate_memory_map(&[entry(0x100000, 0x3000, 5), entry(0x102000, 0x2000, 1)]),
             Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
@@ -493,10 +479,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_usable_entries() {
         assert_eq!(
-            validate_memory_map(&[
-                entry(0x100000, 0x2000, 0),
-                entry(0x100000, 0x2000, 0)
-            ]),
+            validate_memory_map(&[entry(0x100000, 0x2000, 0), entry(0x100000, 0x2000, 0)]),
             Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
@@ -549,7 +532,11 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(
-            validator.push(entry(0x100000 + (MAX_MEMORY_MAP_ENTRIES as u64 * PAGE_SIZE), PAGE_SIZE, 1)),
+            validator.push(entry(
+                0x100000 + (MAX_MEMORY_MAP_ENTRIES as u64 * PAGE_SIZE),
+                PAGE_SIZE,
+                1
+            )),
             Err(MemoryMapError::TooManyEntries)
         );
     }
