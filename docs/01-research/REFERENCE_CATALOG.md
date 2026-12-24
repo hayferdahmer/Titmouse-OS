@@ -393,3 +393,14 @@ These references inform DEC-049/050 only. No time protocol, server list, cryptog
 - [RFC 9162 — Certificate Transparency Version 2.0](https://www.rfc-editor.org/rfc/rfc9162.html) — дополнительный reference по append-only transparency logs и consistency proofs; inclusion/consistency не доказывают истинность registry entry или полномочия исходного подписанта.
 
 Эти источники дополняют DEC-051. TUF и transparency logs не заменяют Offline Root, независимую authorization identity, Witness independence analysis или локальную anti-rollback policy.
+
+
+ 
+## Экстренная заморозка Time Authority — DEC-052
+- [TUF Specification](https://theupdateframework.github.io/specification/latest/) — основной reference для делегированных ролей, threshold, version/expiry и отзыва делегирования через metadata родительской роли. TUF не задаёт автоматически emergency-freeze протокол Titmouse; terminating delegation управляет поиском target metadata, а не является механизмом экстренной блокировки ключа.
+- [NIST SP 800-57 Part 1 Rev. 5, §7.3 и §8.3.5](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-57pt1r5.pdf) — состояния ключей, временное suspension при расследовании подозрения и key revocation. При подозрении на компрометацию даже проверка старых подписей требует осторожности; NIST не предписывает конкретную модель полномочий Titmouse.
+- [RFC 9019 — A Firmware Update Architecture for Internet of Things](https://www.rfc-editor.org/rfc/rfc9019.html) — архитектура firmware update и trust anchors/authorization policies в контексте обновлений IoT. Это полезный смежный reference, но не спецификация делегированного Time Authority freeze/revoke.
+- [RFC 9943 — An Architecture for Trustworthy and Transparent Digital Supply Chains](https://www.rfc-editor.org/rfc/rfc9943.html) — SCITT architecture для подписанных supply-chain statements, transparency services и receipts. Поддерживает auditability/traceability, но не определяет управление жизненным циклом Time Authority или универсальный механизм отзыва statements.
+- [RFC 10103 — SCITT Reference APIs](https://www.rfc-editor.org/rfc/rfc10103.html) — API взаимодействия с SCITT Transparency Services. Это интерфейсный документ; он не задаёт Root/Time Authority governance или процедуру аварийной заморозки.
+
+Эти документы — исследовательские ориентиры с разной областью применимости. Ни один не заменяет DEC-043, DEC-047…DEC-051 и собственную policy Titmouse OS.
