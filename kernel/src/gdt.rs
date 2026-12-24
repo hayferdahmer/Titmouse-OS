@@ -112,6 +112,7 @@ pub const fn initial_gdt() -> [u64; GDT_ENTRY_COUNT] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core::mem::{align_of, offset_of, size_of};
 
     #[test]
     fn selector_layout_is_stable_and_sysret_compatible() {
