@@ -108,3 +108,13 @@ Metrics и tracing — отдельные opt-in/локальные каналы
 
 ## Общая модель угроз — DEC-031
 Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
+
+## Audit evidence для конфликтов доверенного времени — DEC-050
+Time Service передаёт в локальный Audit Service bounded evidence о существенных конфликтах: source identity/key version, server-list version, protocol, request/response digest or retained packet, nonce/request binding, receive order, signature/replay validation, reported timestamp/radius, calculated interval, fault-domain classification, monotonic/boot context, TrustedTimeState transition и операции, которые были ограничены.
+
+- Доказательства Roughtime malfeasance сохраняются в форме, достаточной для независимой повторной проверки nonce chain и signed responses; обычное расхождение источников маркируется как disagreement, а не как proven malfeasance.
+- Записи ограничены по размеру/частоте; exhaustion не должен бесконечно потреблять Emergency Reserve или ломать систему. Неполная запись явно помечается. Retention, encryption, forward integrity и export policy остаются предметом OBS-спецификации.
+- Никакой сетевой отчёт/telemetry не отправляется без явного пользовательского действия согласно DEC-028. Автоматическая публикация malfeasance reports может раскрывать сетевую активность и не является обязательной частью локального обнаружения.
+- Scoped temporary quarantine не равен вечному глобальному blacklist; permanent key revocation требует отдельного authority/policy process.
+
+DEC-050 не утверждает, что audit implementation или Roughtime client уже существуют.
