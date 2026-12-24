@@ -176,6 +176,6 @@ M0 не является готовым ядром и не реализует ke
 
 - M0 — complete; pinned Rust 1.100.1 Stable CI baseline passed.
 - M1.1a — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/2.
-- M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80001dd0; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
+- M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
 - No QEMU boot has been performed yet. The kernel's TITMOUSE_BOOT_OK serial marker is not runtime evidence until it is observed in QEMU.
 - PR #1, #2 and #3 remain Draft and unmerged; main is unchanged.
