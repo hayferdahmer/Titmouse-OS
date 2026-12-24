@@ -1150,3 +1150,55 @@ DEC-052 — архитектурное решение. Не выбраны чи�
 - Fault injection: validly signed scope violation, conflicting same-sequence commands, valid duplicate delivery, replay after reboot/snapshot rollback, command burst, legitimate parallel freezes, Witness equivocation/false accusation, missing transparency receipt, Emergency Root key compromise, false-positive local quarantine, previously active freeze preservation, concurrent Offline Root rotation, Security Epoch pending/commit failure, TPM absent/reset, audit exhaustion and power loss.
 
 DEC-053 — архитектурное решение. Не выбраны числовые rate limits, список всех запрещённых действий, формат команд/receipt, witness quorum, crypto suite, persistence backend или реализация. Документальная фиксация не означает работающего механизма.
+
+### DEC-054 — согласование доверия после длительного оффлайна (вопрос 29/30)
+Выбран вариант D: ограниченная автономная работа, строгий catch-up Root trust chain, транзакционное выравнивание Security Epoch и переносимый Trust Catch-Up Bundle для air-gapped устройств.
+
+**Автономное состояние и stale-state break-glass lock**
+- Устройство сохраняет возможность использовать локальную ОС и уже проверенные данные, если их локальная целостность, ключевое состояние и rollback policy остаются допустимыми. Само отсутствие сети не является основанием для общего shutdown.
+- В состояниях HARD_STALE или TIME_UNCERTAIN устройство не принимает новые BREAK_GLASS_FREEZE/REVOKE от Emergency Root, основанного только на устаревшем локальном trust metadata. Для новых аварийных распоряжений требуется актуальная подтверждённая цепочка полномочий и применимый freshness/epoch context. Исключения могут быть только явно предусмотрены отдельным доверенным recovery protocol, а не эвристикой или локальной RTC.
+- Уже принятые до перехода в stale state распоряжения сохраняют действие по DEC-052/053. Карантин/отсутствие связи не снимает ранее применённые freezes.
+- Локальная работа не даёт права принимать новые Root/Recovery/Release/Time Authority keys, понижать rollback floor, подтверждать истечение по ненадёжным часам или выполнять операции, требующие свежей внешней trust evidence. Ограничения зависят от операции и security posture по DEC-049/050.
+
+**Root metadata catch-up — непрерывная цепочка**
+- Клиент начинает с последнего локально сохранённого и защищённого Root metadata/checkpoint state. Новые Root metadata проверяются последовательно N -> N+1 -> ... -> M; нельзя просто заменить локальный root самой новой версией.
+- Для каждой версии N+1 проверяются подписи threshold ключей предыдущей доверенной версии и threshold ключей новой версии, точный version increment, формат/schema, допустимый переход ролей/делегаций, scope, lineage и anti-rollback. Повторный/устаревший пакет не становится новым состоянием; duplicate delivery обрабатывается идемпотентно.
+- Проверка срока действия Root metadata и остальных метаданных выполняется по доверенной временной модели DEC-049/050. Нельзя считать timestamp или системные часы достоверными только потому, что они пришли в одном пакете.
+- Root rotation сама по себе не является универсальным журналом всех отзывов. Клиент применяет изменения Root keys/delegations и отдельные подписанные revocation/incident records, если такие роли и форматы определены конкретной policy. Отсутствие отдельного revocation record не отменяет отзыв, выраженный новой Root/delegation metadata.
+- Неполная цепочка, пропущенная версия, неправильный threshold, несоответствие lineage, rollback, недопустимый scope или конфликт checkpoint приводят к остановке catch-up и сохранению последнего проверенного состояния. Никакого скачка к «самой новой» версии или автоматического выбора по дате/версии.
+- Catch-up не должен активировать новый код/образ ОС только потому, что обновлены Root metadata. Проверка доверия, установка образа и его активация — разные транзакции с собственными health/rollback gates.
+
+**Transparency checkpoints и Witness**
+- Если transparency log используется, клиент проверяет подписанный checkpoint, origin/log identity, tree size/root hash, inclusion proof для нужной записи и consistency proof между локальным и новым checkpoint. Witness cosignatures учитываются по независимой policy DEC-047/048; неизвестные/коррелированные Witness не превращаются в независимый кворум.
+- Merkle consistency доказывает непрерывность истории дерева между checkpoint sizes, но не истинность записей, добросовестность issuer или актуальность Root authority. Эти свойства проверяются отдельными trust policies.
+- Отсутствие сети/нового checkpoint не является доказательством equivocation. При недоказанной свежести устройство сохраняет SOFT_STALE/HARD_STALE/TIME_UNCERTAIN/ANCHOR_DEGRADED согласно DEC-049/050 и ограничивает только операции, которым нужна свежая evidence.
+- Witness checkpoint не заменяет Root metadata chain, не повышает Security Epoch сам по себе и не может назначить новый Root.
+
+**Security Epoch catch-up**
+- Новая цепочка metadata сначала полностью проверяется и подготавливается как pending trust state. Затем выполняется DEC-039/040 pending/commit/probation sequence с учётом qualified hardware anchor, monotonic generation, component rollback indices и recovery path.
+- Не повышать committed hardware rollback floor до проверки всех обязательных подписей, lineage, revocations, checkpoint policy и совместимости epoch transition. Но и не разрешать загрузку/исполнение состояния, которое уже обязано быть запрещено текущим committed floor.
+- Не предполагать атомарность диска и TPM. После сбоя загрузчик/Recovery сверяет pending capsule, committed anchor и последнюю подтверждённую metadata generation; неоднозначность переводит состояние в явный degraded/recovery path, а не в автоматический rollback.
+- Отсутствие qualified hardware anchor означает деградацию anti-rollback assurance по DEC-038. Локальный файл или внешний пакет не защищает от полного snapshot rollback сам по себе.
+- При обнаружении повышения Security Epoch старое Emergency Root не может быть использовано для новых приказов после подтверждения новой epoch/revocation. Само локальное обнаружение более высокой версии не позволяет снижать или обходить текущий committed floor.
+
+**Trust Catch-Up Bundle для air-gapped**
+- Поддерживается переносимый подписанный bundle через USB/другой физический носитель. Носитель — недоверенный транспорт; пакет проверяется так же строго, как сетевой.
+- Bundle должен содержать как минимум последовательные Root metadata с непрерывной цепочкой, требуемые delegated/revocation metadata, идентификаторы trust domain, generation/version/parent lineage, применимые Security Epoch transition records, подписанные transparency checkpoints и необходимые inclusion/consistency proofs, а также описания формата/алгоритма для проверки.
+- Если bundle содержит OS/app payload, соответствующие signed targets/snapshot metadata, digest/length и content verification; доверительный catch-up не подразумевает автоматическую установку или активацию payload.
+- Timestamp/freshness evidence включается только с проверяемой provenance и контекстом DEC-049/050. Подписанный timestamp из bundle не доказывает, что пакет всё ещё свежий в момент применения. Если невозможно подтвердить свежесть, пакет может быть проверен как историческая цепочка, но операции, требующие свежести, остаются ограниченными.
+- Bundle не может самостоятельно добавить новые trust roots, Witness keys или алгоритмы, отсутствующие в уже доверенной policy. Их bootstrap/rotation требует доверенной Root authorization и категориальной проверки DEC-047.
+- Air-gapped устройство сохраняет evidence bundle и результат проверки в bounded protected audit store. После последующей физической/сетевой синхронизации сверяет состояние с актуальными checkpoints и revocation/Root metadata; конфликт переводит зависимый trust domain в quarantine/disputed state по DEC-046…053.
+
+**Границы стандартов**
+- TUF Root update procedure — ориентир для последовательной ротации: N+1 проверяется threshold старого и нового Root, версия должна идти строго следующим шагом; промежуточные Root metadata загружаются до последней версии. TUF также отдельно проверяет expiry/freeze и другие metadata. Это не готовый протокол Security Epoch/TPM catch-up Titmouse.
+- Uptane Offline Updates — референс для подписанных metadata и payload, переносимых на removable media. Он не задаёт автоматически универсальную процедуру переноса всего Root/Recovery/Time trust state Titmouse.
+- C2SP tlog-checkpoint/tlog-proof — референсы формата подписанных checkpoints, inclusion proof и witness cosignatures. Проверка Merkle consistency нужна отдельно для доказательства продолжения дерева от ранее сохранённого checkpoint.
+- Ни один из этих стандартов не заменяет DEC-039/040, DEC-047…DEC-053 и freshness policy DEC-049/050.
+
+**Открытые вопросы и fault tests**
+- Уточнить допустимые операции в каждом stale/anchor state и правила приёма уже ранее подписанных, но доставленных с задержкой приказов.
+- Определить Trust Catch-Up Bundle schema, подписи, versioning, size/resource limits, transport UX, offline freshness semantics и совместимость версий.
+- Определить обязательные transparency logs/Witness, checkpoint frequency, consistency proof policy и поведение при недоступности журналов.
+- Fault injection: пропущенные Root versions, forged intermediate root, threshold mismatch, stale/expired metadata, rollback/snapshot restore, revoked Emergency Root delivered via USB, conflicting checkpoints, missing consistency proof, correlated Witness, partial bundle, bundle replay, corrupt removable media, uncertain time, Security Epoch pending crash, TPM absent/reset, audit exhaustion, power loss and interrupted catch-up.
+
+DEC-054 — архитектурное решение. Не выбраны bundle wire format, точные freshness windows, checkpoint cadence, Witness quorum, revocation schema, algorithms, size limits или реализация. Документальная фиксация не означает работающего catch-up клиента.
