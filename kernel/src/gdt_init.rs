@@ -10,8 +10,8 @@ use core::ptr;
 use crate::serial;
 
 use kernel::gdt::{
-    DescriptorTablePointer, GDT_ENTRY_COUNT, GDT_LIMIT, KERNEL_CODE_SELECTOR,
-    KERNEL_DATA_SELECTOR, TSS_SELECTOR, TaskStateSegment, initial_gdt, tss_descriptor,
+    DescriptorTablePointer, GDT_ENTRY_COUNT, GDT_LIMIT, KERNEL_CODE_SELECTOR, KERNEL_DATA_SELECTOR,
+    TSS_SELECTOR, TaskStateSegment, initial_gdt, tss_descriptor,
 };
 
 const IST_STACK_SIZE: usize = 16 * 1024;
@@ -105,7 +105,8 @@ pub fn initialize() -> bool {
         if !is_canonical_48(tss_base) {
             return false;
         }
-        let [tss_low, tss_high] = tss_descriptor(tss_base, size_of::<TaskStateSegment>() as u32 - 1);
+        let [tss_low, tss_high] =
+            tss_descriptor(tss_base, size_of::<TaskStateSegment>() as u32 - 1);
         let mut entries = initial_gdt();
         entries[5] = tss_low;
         entries[6] = tss_high;
