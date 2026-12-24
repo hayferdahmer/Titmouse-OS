@@ -385,3 +385,11 @@ cargo xtask, Nix, containers, cargo-deny, cargo-vet, cargo-audit, cargo-geiger, 
 - [Whonix — Time Attacks](https://www.whonix.org/wiki/Time_Attacks) and [sdwdate](https://www.whonix.org/wiki/Sdwdate) — practical time manipulation, Tor-friendly synchronization and privacy references; not normative Titmouse protocols.
 
 These references inform DEC-049/050 only. No time protocol, server list, cryptographic algorithm, trust quorum or implementation dependency is approved by their inclusion.
+
+ 
+## Управление реестром доверенных серверов времени — DEC-051
+- [TUF Specification — Metadata Roles](https://theupdateframework.io/docs/metadata/) — роли Root/Targets/Snapshot/Timestamp и delegated roles; использовать как reference для ограниченного делегирования, versioning и expiry. Не считать стандартный набор ролей готовой политикой Time Authority.
+- [TUF Specification](https://theupdateframework.io/specification/latest/) — нормативная модель metadata signatures, delegation, version/expiry и rollback/freeze protections. Конкретный metadata layout и threshold для Titmouse остаются открытыми.
+- [RFC 9162 — Certificate Transparency Version 2.0](https://www.rfc-editor.org/rfc/rfc9162.html) — дополнительный reference по append-only transparency logs и consistency proofs; inclusion/consistency не доказывают истинность registry entry или полномочия исходного подписанта.
+
+Эти источники дополняют DEC-051. TUF и transparency logs не заменяют Offline Root, независимую authorization identity, Witness independence analysis или локальную anti-rollback policy.
