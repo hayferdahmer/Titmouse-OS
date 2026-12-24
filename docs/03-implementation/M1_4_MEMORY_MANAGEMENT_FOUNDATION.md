@@ -1,0 +1,139 @@
+# M1.4 — Memory Management Foundation
+
+Статус: **план утверждён для реализации; код M1.4 ещё не входит в main.** Main baseline: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0` (PR #1–#7 merged).
+
+Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
+
+## 1. Цель и декомпозиция
+
+M1.4 разделён на два изолированных vertical slices. M1.4a создаёт безопасный источник физических фреймов, не меняя активные page tables. M1.4b использует этот allocator для построения собственного 4-level paging root и контролируемого CR3 handoff.
+
+- **M1.4a — PHYS-01/02/03 initial slice:** reservation/ownership map, bitmap frame allocator, typed ownership, zero-on-allocation через validated HHDM.
+- **M1.4b — VM bootstrap:** CPUID NX check, IA32_EFER.NXE, CR0.WP, собственные 4-level page tables, W^X, Supervisor-only kernel mappings, permission-aware HHDM aliases и CR3 handoff.
+
+M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC, DMA pool, KPTI или bootloader/ACPI reclaim. Эти функции остаются отдельными этапами.
+
+## 2. Предпосылки и текущие ограничения
+
+- M1.2 проверяет Limine Base Revision 6, 4-level paging request, HHDM arithmetic и memory map structure. Это не доказывает, что произвольный HHDM pointer mapped или что каждый физический диапазон пригоден к записи.
+- По Limine contract только полностью проверенные `USABLE` ranges могут быть кандидатами allocator. `BOOTLOADER_RECLAIMABLE` и `ACPI_RECLAIMABLE` остаются занятыми; никаких reclaim в M1.4a.
+- Нижние 1 MiB физической памяти исключены политикой проекта.
+- M1.3a и M1.3b.1 уже в main. Runtime IDT/exception handlers и #PF diagnostics находятся в PR #8–#10 и ещё не интегрированы. Поэтому M1.4a не должен намеренно вызывать faults; M1.4b fault tests и CR3 handoff не начинаются, пока PR #8–#10 не интегрированы и не перепроверены на актуальном main.
+- QEMU/OVMF не является доказательством работы на физическом железе.
+
+## 3. M1.4a — Bitmap Frame Allocator
+
+### 3.1. Единицы и представление
+
+- Размер фрейма: 4096 bytes; поддержка huge pages не входит.
+- Все публичные операции используют typed `PhysAddr`/`PhysFrame`, checked arithmetic и явные ошибки. Сырые `u64` не становятся публичным allocator API.
+- Для избежания огромной bitmap из-за sparse physical address space используется одна компактная bitmap, индексирующая только concatenated 4-KiB frames из проверенных USABLE ranges. Descriptor каждого range хранит physical base, frame count и bit offset. Holes и высокие MMIO addresses не увеличивают bitmap.
+- Число ranges ограничено уже существующим лимитом M1.2 (4096 entries); превышение, арифметическое переполнение или невозможность разместить метаданные приводит к fail-closed init error.
+- Bitmap хранит свободно/занято. Фрейм вне managed USABLE segments никогда не может быть освобождён или выделен. Metadata reservation и дополнительные reservations проверяются отдельно до изменения bitmap, чтобы invalid-free не мог освободить reserved frame.
+
+### 3.2. Инициализация и размещение metadata
+
+1. Повторно использовать только уже validated M1.2 Memory Map; allocator не принимает сырой Limine pointer.
+2. Для каждого USABLE range вычислить inward-aligned полные 4-KiB frames через checked half-open intervals. Нарушение исходного Limine alignment contract — fatal init error, не silent repair.
+3. Исключить `[0, 0x100000)` и все пересечения с explicit reservation set. В reservation set входят kernel image/static kernel storage, все boot response structures и pointer arrays, которые ещё используются, modules, framebuffer/MMIO, firmware reservations, early structures и allocator metadata. Не-USABLE ranges остаются недоступны независимо от reservation list.
+4. Суммировать число managed frames с overflow checks и вычислить bitmap bytes с checked ceil division.
+5. Найти один полностью USABLE interval, в котором можно разместить page-aligned bitmap storage. Проверить HHDM conversion и range arithmetic до записи. Если ни один interval не вмещает metadata, allocator initialization fails; нельзя размещать bitmap в RESERVED или BOOTLOADER_RECLAIMABLE памяти.
+6. Инициализировать все bits как occupied; затем пометить свободными только frames, целиком принадлежащие разрешённым USABLE subranges. Frames с bitmap metadata и explicit reservations остаются occupied.
+7. Перед первой выдачей проверить invariants: каждый free bit соответствует целому frame в одном USABLE range и не пересекается с reservation; свободные/занятые счётчики согласованы.
+
+USABLE по Limine уже исключает данные ядра и bootloader. Явная reservation set является дополнительной защитой и нужна для runtime objects/metadata, но не разрешает расширять пул за пределы USABLE.
+
+### 3.3. API и ownership
+
+- `alloc_zeroed_frame()` резервирует один свободный bit до очистки и возвращает типизированный frame только после успешного zeroing.
+- `free_frame(frame)` проверяет page alignment, принадлежность managed segment, отсутствие пересечения с metadata/explicit reservation и текущее allocated state.
+- Double-free возвращает typed error и не меняет bitmap. Free reserved/unknown/out-of-range frame также возвращает typed error и не меняет состояние.
+- Exhaustion возвращает `OutOfMemory`; wraparound cursor не должен повторно выдать frame или пропустить последний bit.
+- Начальный runtime режим single-core, IF=0. Синхронизация не маскируется как SMP-safe; контракт вызова и будущая точка locking документируются отдельно.
+
+### 3.4. Zero-on-allocation
+
+- Каждый выдаваемый frame полностью очищается: 4096 bytes через проверенный HHDM mapping до передачи вызывающему коду.
+- Проверяется весь виртуальный диапазон `[hhdm_base + phys, +4096)`: checked add, canonicality, alignment и отсутствие overflow. Arithmetic validity сама по себе не доказывает page-table presence; M1.4a опирается на validated Limine HHDM contract и подтверждает фактическую доступность в QEMU.
+- Если адрес нельзя безопасно преобразовать или проверить, frame остаётся allocated/unavailable и не возвращается. Безопасная утечка одного frame предпочтительнее выдачи неочищенной памяти.
+- Не использовать обычный Rust slice до доказательства alignment, lifetime и mapped range. Runtime zeroing — узкий audited unsafe boundary; host tests используют обычный slice.
+
+### 3.5. M1.4a тесты и acceptance
+
+Host tests:
+- пустой/полный allocator, исчерпание и повторное выделение;
+- один frame, последний bit, неполный хвост, range boundaries, arithmetic overflow;
+- несколько sparse USABLE ranges с большими физическими holes;
+- исключение нижнего 1 MiB, metadata и reservation intervals;
+- double allocation, double-free, freeing reserved/unknown/misaligned frame;
+- cursor wraparound, consistency counters и exhaustive state transitions на маленьких bitmap.
+
+QEMU/OVMF:
+- после normal M1 boot и memory validation выделить несколько фреймов;
+- проверить, что физические адреса page-aligned и каждый frame целиком лежит внутри USABLE range;
+- проверить zero-on-allocation; затем записать pattern, освободить, повторно выделить и подтвердить, что все 4096 bytes снова равны нулю;
+- проверить deterministic exhaustion на изолированном тестовом пуле, не исчерпывая системную память;
+- вывести bounded serial summary: managed/free/allocated frames, metadata range и PASS marker; не считать marker доказательством физического железа.
+
+## 4. M1.4b — собственные 4-level page tables
+
+### 4.1. CPU features и control registers
+
+- Проверить CPUID extended maximum leaf и `0x80000001:EDX.NX` (bit 20) до любого использования NX PTE bit.
+- Если NX не поддерживается, M1.4b profile завершает инициализацию явной ошибкой; не отключать W^X молча.
+- Установить `IA32_EFER.NXE` (MSR `0xC0000080`, bit 11) read-modify-write, сохранив все остальные биты.
+- Установить `CR0.WP` (bit 16), чтобы supervisor-mode writes obey read-only PTE permissions.
+- Сохранить 4-level paging invariant; 5-level mode и LA57 не включаются.
+
+### 4.2. Page-table construction
+
+- Использовать M1.4a allocator для всех новых page-table frames; page-table frame обнуляется до заполнения.
+- Реализовать checked PML4/PDPT/PD/PT indices, canonical virtual addresses, 4-KiB alignment, CPUID MAXPHYADDR validation и reserved-bit checks.
+- На первом этапе поддерживать 4-KiB leaf pages; 2-MiB/1-GiB huge pages отложить.
+- Создавать supervisor-only mappings; проверять U/S на каждом уровне hierarchy, а не только в leaf.
+- Все mapping operations имеют typed permission set; W+X запрещён независимо от caller.
+
+### 4.3. Mapping policy и alias safety
+
+- Kernel `.text`: read + execute, not writable.
+- Kernel `.rodata`: read-only + NX.
+- Kernel `.data`/`.bss`, stacks, page tables и allocator metadata: read + write + NX.
+- HHDM aliases должны быть permission-aware. Нельзя отображать весь HHDM как RW+NX, если он создаёт writable alias к physical kernel `.text`/`.rodata`: это обходит W^X через alias. HHDM alias к `.text` и `.rodata` — read-only + NX; writable RAM/data/page-table frames — RW+NX.
+- HHDM не должен автоматически включать holes, MMIO, framebuffer и reserved ranges как обычную cacheable RAM. Device mappings требуют отдельного memory-type/cache policy.
+- До CR3 switch сохранить mappings для всех live dependencies: kernel sections, текущий stack, GDT/TSS/IST, IDT/exception stubs, UART/diagnostic data, Limine responses и массивы, HHDM ranges, page-table pages и любые pointers, используемые сразу после handoff.
+- Новая root table полностью строится и проверяется до загрузки CR3. Код и стек switch trampoline должны быть корректны в старых и новых tables; переход не должен обращаться к unmapped адресам.
+
+### 4.4. TLB and fault tests
+
+- Для single-CPU bootstrap: `invlpg` для изменённой virtual page в активном address space; reload CR3 для активации нового root и требуемого локального flush. Global mappings не используются в первом срезе. SMP shootdown, PCID и INVPCID отложены.
+- `#PF` handler из интегрированной M1.3 exception foundation проверяет CR2 и error code.
+- Supervisor write to present read-only page при CR0.WP=1 ожидает error code `0x3`.
+- Supervisor instruction fetch from present NX page ожидает error code `0x11`. `0x15` означает user-mode instruction fetch violation и не ожидается до Ring 3.
+- Тесты должны подтверждать faulting VA, present/write/user/instruction bits, отсутствие triple fault и controlled fatal/recovery path.
+- Failure halfway through map must rollback newly allocated intermediate tables and release only frames still owned by the failed transaction.
+
+### 4.5. M1.4b acceptance
+
+- Собственная PML4 активна после CR3 switch; normal kernel execution, UART, GDT/TSS/IDT и exception handlers продолжают работать.
+- Page-table walker подтверждает mapping, permissions и absence of RWX/unsafe aliases.
+- RO write и NX fetch вызывают ожидаемые controlled #PF; CR2 и error-code совпадают.
+- Map/unmap/protect tests проверяют TLB invalidation и rollback; никакого SMP claim.
+
+## 5. Жёсткие исключения из M1.4
+
+Не включать: reclaim bootloader/ACPI memory, heap/GlobalAlloc, user mappings/Ring 3, process address spaces, scheduler, SMP locks/TLB shootdown, PCID/INVPCID, huge pages, KPTI, SMEP/SMAP/UMIP, DMA/IOMMU, framebuffer rendering.
+
+## 6. Порядок выполнения
+
+1. Завершить/интегрировать PR #8–#10 перед M1.4b, поскольку VM fault tests зависят от работающего IDT и #PF handler.
+2. Реализовать M1.4a в отдельной ветке от актуального main; host tests и QEMU/OVMF acceptance на точном HEAD.
+3. После M1.4a PASS и интеграции M1.3 exception foundation начать M1.4b отдельным PR.
+4. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
+
+## 7. Источники
+
+- Limine Protocol pinned Base Revision 6: https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md
+- Intel Software Developer's Manual: https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
+- AMD64 Architecture Programmer's Manual: https://docs.amd.com/
+- Rust x86_64-unknown-none target: https://doc.rust-lang.org/rustc/platform-support/x86_64-unknown-none.html
+- Existing project contracts: `docs/02-architecture/PHYSICAL_MEMORY.md` and `docs/02-architecture/VIRTUAL_MEMORY.md`.
