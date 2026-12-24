@@ -453,9 +453,8 @@ mod tests {
     fn reallocation_zeroes_the_previous_owners_pattern() {
         let mut regions = [region(0x10_0000, 2)];
         let mut bitmap = [0u64; 1];
-        let mut allocator = FrameAllocator::initialize(
-            &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-        ).unwrap();
+        let mut allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
         let mut backing = [0xa5u8; PAGE_SIZE as usize];
 
         let first = allocator
@@ -482,9 +481,8 @@ mod tests {
     fn failed_zeroing_quarantines_the_frame_instead_of_returning_it() {
         let mut regions = [region(0x10_0000, 2)];
         let mut bitmap = [0u64; 1];
-        let mut allocator = FrameAllocator::initialize(
-            &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-        ).unwrap();
+        let mut allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
 
         assert_eq!(
             allocator.allocate_with_zeroer(|_| Err(AddressError::Overflow)),
