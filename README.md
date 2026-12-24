@@ -25,7 +25,7 @@
 - **M1.1a — Limine ABI:** implementation and tests PASS in [Draft PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
 - **M1.1b — higher-half ELF, kmain, UART COM1:** implementation and ELF layout checks PASS in [Draft PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
 - M1.1c — первый UEFI boot в QEMU подтверждён; актуальный HEAD PR #4 прошёл M0 и M1 CI ([Draft PR #4](https://github.com/hayferdahmer/Titmouse-OS/pull/4), [M1 Actions run](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51580831595)).
-- **M1.2 — Memory Map/HHDM Validation:** реализация и host tests находятся в [Draft PR #5](https://github.com/hayferdahmer/Titmouse-OS/pull/5); результат CI и QEMU для этой ветки ожидается.
+- **M1.2 — Memory Map/HHDM Validation:** initial validation slice PASS — 24 kernel tests + 3 xtask tests, UEFI/QEMU boot с пятью обязательными markers ([Draft PR #5](https://github.com/hayferdahmer/Titmouse-OS/pull/5), [M0 CI](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269924), [M1/QEMU CI](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269894)).
 - План работ: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md).
 - Спецификация M1.2: [Memory Map and HHDM Validation](docs/03-implementation/M1_2_MEMORY_MAP_VALIDATION.md).
 
