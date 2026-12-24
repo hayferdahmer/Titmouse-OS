@@ -12,7 +12,7 @@ M1.4b должен построить собственный четырёхур�
 
 Входит:
 - CPUID-проверка NX и физической ширины адреса;
-- получение физической базы загруженного ядра через Limine Kernel Address Response;
+- получение физической базы загруженного ядра через Limine Executable Address Response;
 - page-aligned linker symbols для сегментов ядра;
 - typed PML4/PDPT/PD/PT primitives и PageTableBuilder;
 - 4-KiB mappings, supervisor-only, W^X и permission-aware HHDM;
@@ -56,24 +56,28 @@ Huge pages можно добавить позднее отдельным опт�
 
 Отсутствие NX, несовместимая paging mode, неизвестная физическая ширина или неподдерживаемое состояние control registers означают fail-closed. Нельзя молча отключить NX или перейти на более слабую политику.
 
+Limine Base Revision 6 в закреплённом протоколе уже гарантирует `CR0.WP=1` и `IA32_EFER.NXE=1`, если CPU поддерживает NX; Base Revision 5+ также очищает остальные неоговорённые биты CR0/CR4/EFER. Следовательно, ожидаемы `CR4.PGE=0`, `PCIDE=0` и `LA57=0`. M1.4b всё равно читает фактические регистры и проверяет эти предпосылки, чтобы обнаружить несовместимый handoff.
+
 Непосредственно перед CR3 handoff:
-1. Убедиться, что `CR4.PGE=0`; если установлен — очистить его read-modify-write, сохранив остальные биты. Это исключает перенос старых global translations через обычный CR3 reload.
-2. Убедиться, что `IA32_EFER.NXE=1`. После проверки CPUID установить его при необходимости через RDMSR/WRMSR с сохранением остальных EFER bits.
+1. Убедиться, что `CR4.PGE=0`; если неожиданно установлен — очистить его read-modify-write, сохранив остальные биты. Это исключает перенос старых global translations через обычный CR3 reload.
+2. Убедиться, что `IA32_EFER.NXE=1`. Только после успешной CPUID-проверки установить его при необходимости через RDMSR/WRMSR с сохранением остальных EFER bits.
 3. Убедиться, что `CR0.WP=1`. Установить при необходимости read-modify-write, сохранив остальные CR0 bits.
 4. Повторно проверить register state и физическую выровненность/ширину адреса PML4.
 5. Перейти на новый стек, затем записать физический адрес PML4 в CR3.
 
-Limine может уже включить WP и NXE на handoff; реализация всё равно читает и проверяет фактические регистры, а не полагается на неявное состояние загрузчика. NXE никогда не устанавливается до успешной CPUID-проверки.
+NXE никогда не устанавливается до успешной CPUID-проверки. Для Limine Base Revision 6 WP/NXE — проверяемые гарантии protocol handoff, а не предположения приложения.
 
 `CR4.PSE` не требуется, поскольку huge pages в этом этапе запрещены. `CR4.PAE` сохраняется включённым. PCID не используется.
 
 ### 2.3. Физическая база ядра: обязательный Limine request
 
 Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Kernel Address. Поэтому M1.4b должен добавить in-tree ABI определения:
-- `KernelAddressRequest`;
-- `KernelAddressResponse { revision, physical_base, virtual_base }`;
-- официальный request ID, сверенный с pinned Limine v12.12.0 header;
+- `ExecutableAddressRequest`;
+- `ExecutableAddressResponse { revision, physical_base, virtual_base }`;
+- request ID `{ COMMON_MAGIC, 0x71ba76863cc55f63, 0xb2644a48c516a487 }`;
 - layout/offset/size tests и проверку revision/response pointer.
+
+Проверено непосредственно по pinned protocol commit `877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157`: точное имя feature — **Executable Address**, не Kernel Address. В этом же pinned `include/limine.h` присутствует Stack Size request, но M1.4b не обязан запрашивать его, поскольку bootloader stack будет оставлен до handoff trampoline и заменён собственным allocator-backed stack.
 
 Для каждого linker VMA вычисляется физический адрес checked arithmetic:
 
@@ -81,7 +85,7 @@ Limine может уже включить WP и NXE на handoff; реализа
 
 Проверить, что `virtual_base` согласуется с linker image base, все вычисления не переполняются, а физические страницы kernel image принадлежат ожидаемому Limine `EXECUTABLE_AND_MODULES` диапазону. Не выводить физическую базу из предположения, что VMA равно физическому адресу.
 
-Официальный протокол описывает Kernel Address Feature и поля physical/virtual base: [Limine protocol](https://github.com/Limine-Bootloader/limine-protocol/blob/trunk/PROTOCOL.md). Реализация обязана сверить ABI с точной закреплённой версией проекта, а не копировать случайный сторонний binding.
+Официальный протокол описывает Executable Address Feature и поля physical/virtual base: [Limine protocol](https://github.com/Limine-Bootloader/limine-protocol/blob/trunk/PROTOCOL.md). Реализация обязана сверить ABI с точной закреплённой версией проекта, а не копировать случайный сторонний binding.
 
 ### 2.4. Текущий Limine stack не переносится в новый root
 
@@ -213,7 +217,7 @@ Continuation читает CR3 обратно, проверяет root address, �
 
 QEMU CPU должен явно предоставлять NX: использовать `-cpu qemu64,+nx` (или другой явно закреплённый CPU model с NX) и проверять feature внутри kernel. Текущий xtask использует `qemu64` без явного `+nx`; это следует изменить в рамках M1.4b, чтобы NX tests не зависели от неявного набора CPU flags.
 
-Каждый профиль собирается отдельно, как текущие BP/PF/DF profiles.
+Каждый профиль собирается отдельно, как текущие BP/PF/DF profiles. Существующие M1.3 default/#BP/#PF/#DF сценарии также должны быть повторно прогнаны после нового CR3, чтобы подтвердить работоспособность exception entry, IST и handler mappings под новым root.
 
 | Профиль | Доступ | Ожидаемый #PF | Проверка |
 |---|---|---:|---|
