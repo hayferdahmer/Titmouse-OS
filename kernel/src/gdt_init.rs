@@ -7,6 +7,8 @@ use core::arch::asm;
 use core::mem::{MaybeUninit, size_of};
 use core::ptr;
 
+use crate::serial;
+
 use kernel::gdt::{
     DescriptorTablePointer, GDT_ENTRY_COUNT, GDT_LIMIT, KERNEL_CODE_SELECTOR,
     KERNEL_DATA_SELECTOR, TSS_SELECTOR, TaskStateSegment, initial_gdt, tss_descriptor,
@@ -141,12 +143,31 @@ pub fn initialize() -> bool {
         );
         let loaded_tss_type = (ptr::read_volatile(gdt_ptr.add(5)) >> 40) & 0x0f;
 
-        observed_base == gdt_ptr as u64
+        let valid = observed_base == gdt_ptr as u64
             && observed_limit == GDT_LIMIT
             && tr_selector == TSS_SELECTOR
             && loaded_tss_type == 0x0b
             && KERNEL_CODE_SELECTOR == 0x08
-            && KERNEL_DATA_SELECTOR == 0x10
+            && KERNEL_DATA_SELECTOR == 0x10;
+        if !valid {
+            return false;
+        }
+
+        serial::write_str("TITMOUSE_GDT_OK base=");
+        serial::write_u64(observed_base);
+        serial::write_str(" limit=");
+        serial::write_u64(observed_limit as u64);
+        serial::write_str("\n");
+        serial::write_str("TITMOUSE_TSS_OK selector=");
+        serial::write_u64(tr_selector as u64);
+        serial::write_str(" ist1=");
+        serial::write_u64(df_top);
+        serial::write_str(" ist2=");
+        serial::write_u64(nmi_top);
+        serial::write_str(" ist3=");
+        serial::write_u64(mc_top);
+        serial::write_str("\n");
+        true
     }
 }
 
