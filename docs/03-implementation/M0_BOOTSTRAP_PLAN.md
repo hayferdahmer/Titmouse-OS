@@ -123,7 +123,7 @@ M0 не является готовым ядром и не реализует ke
 ## 8. GDT/IDT, allocator и isa-debug-exit: последовательность
 
 - **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
-- **M1.4a:** physical frame allocator по DEC-006 — implementation PASS в Draft PR #11, exact HEAD `eb97551`; 45 kernel tests + 3 xtask tests, M0 CI #360 и M1 QEMU #103 прошли. PR пока не merged. Подробный контракт: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- **M1.4a:** physical frame allocator по DEC-006 — implementation PASS в Draft PR #11, exact HEAD `eb97551`; 45 kernel tests + 3 xtask tests, M0 CI #378 и M1 QEMU #111 прошли. PR пока не merged. Подробный контракт: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff; только после успешного M1.4a и интеграции runtime exception handlers.
 - **После M1.4:** ранний bump allocator/heap по DEC-008 — отдельный этап; не смешивать его с physical frame allocator и page-table bootstrap.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
