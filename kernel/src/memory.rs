@@ -198,7 +198,7 @@ pub enum MemoryMapError {
     Unsorted,
     MisalignedUsable,
     MisalignedBootloaderReclaimable,
-    UsableOverlap,
+    ExclusiveRegionOverlap,
     CountOverflow,
     UsableBytesOverflow,
 }
@@ -222,7 +222,7 @@ pub struct MemoryMapValidator {
     summary: MemoryMapSummary,
     previous_base: Option<u64>,
     maximum_previous_end: u64,
-    previous_usable_end: u64,
+    previous_exclusive_end: u64,
 }
 
 impl MemoryMapValidator {
@@ -236,7 +236,7 @@ impl MemoryMapValidator {
             },
             previous_base: None,
             maximum_previous_end: 0,
-            previous_usable_end: 0,
+            previous_exclusive_end: 0,
         }
     }
 
@@ -268,12 +268,12 @@ impl MemoryMapValidator {
             });
         }
 
-        if memory_type.is_immediately_usable() {
-            if self.maximum_previous_end > entry.base {
-                return Err(MemoryMapError::UsableOverlap);
-            }
-        } else if self.previous_usable_end > entry.base {
-            return Err(MemoryMapError::UsableOverlap);
+        let is_exclusive = memory_type.requires_page_alignment();
+        if is_exclusive && self.maximum_previous_end > entry.base {
+            return Err(MemoryMapError::ExclusiveRegionOverlap);
+        }
+        if self.previous_exclusive_end > entry.base {
+            return Err(MemoryMapError::ExclusiveRegionOverlap);
         }
 
         self.summary.entries = self
@@ -295,11 +295,13 @@ impl MemoryMapValidator {
                     .checked_add(aligned_end - aligned_start)
                     .ok_or(MemoryMapError::UsableBytesOverflow)?;
             }
-            self.previous_usable_end = end;
         }
 
         self.previous_base = Some(entry.base);
         self.maximum_previous_end = self.maximum_previous_end.max(end);
+        if is_exclusive {
+            self.previous_exclusive_end = end;
+        }
         Ok(())
     }
 
@@ -462,7 +464,7 @@ mod tests {
                 entry(0x100000, 0x3000, 1),
                 entry(0x102000, 0x2000, 0)
             ]),
-            Err(MemoryMapError::UsableOverlap)
+            Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
 
