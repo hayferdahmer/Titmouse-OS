@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус main: PR #1–#7 объединены. M1.3b.2–M1.3c имеют PASS в PR #8–#10, но ещё не интегрированы. M1.4a имеет exact-head PASS в Draft PR #11, но также не объединён. Следующий шаг — интеграция этих проверенных foundations; M1.4b (own page tables) зависит от M1.4a и runtime exception foundation.**
+**Текущий статус main: PR #1–#10 и PR #12 объединены. M1.3 runtime exception foundation и M1.4a bitmap frame allocator прошли exact-head M0/M1 UEFI/QEMU. Их интеграция завершена; следующий не реализованный этап — M1.4b: собственные 4-level page tables, NXE/WP, permission-aware HHDM aliases и CR3 handoff.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
@@ -50,8 +50,8 @@
 Архитектура физической памяти: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md).
 - [ ] Определить границы ядра и syscall ABI.
 - [ ] Разобрать и нормализовать Limine memory map, зарезервировать занятые диапазоны.
-- [ ] Реализовать и протестировать bitmap physical frame allocator с курсором поиска.
-- [ ] Обеспечить zero-on-allocation до передачи фрейма новому владельцу.
+- [x] Реализовать initial bitmap physical frame allocator с cursor-based поиском по validated USABLE ranges (M1.4a, PR #12); full ownership/generation tracking и SMP synchronization остаются будущими задачами.
+- [x] Обеспечить zero-on-allocation до возврата фрейма вызывающему коду (M1.4a, PR #12; QEMU zero-on-reuse PASS).
 - [ ] Определить интерфейс FrameAllocator, независимый от конкретного алгоритма.
 - [ ] Определить требования SMP-синхронизации, затем реализовать конкурентный доступ.
 - [ ] Реализовать виртуальную память по [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md): отдельное address space на процесс.
@@ -65,7 +65,7 @@
 - [ ] Спроектировать временный bump allocator ранней загрузки и безопасную передачу учёта памяти.
 - [ ] Выбрать общий `no_std` heap allocator после upstream/license/unsafe/SMP audit; скрыть его за внутренним контрактом.
 - [ ] Определить OOM, alignment, locking, reentrancy и допустимые execution contexts.
-- [ ] Реализовать и протестировать zero-on-allocation, invalid-free/double-free detection и интеграцию с VM.
+- [x] Реализовать initial zero-on-allocation и best-effort invalid/double-free checks в M1.4a; интеграция с собственным VM/page-table manager остаётся будущим этапом.
 - [ ] Профилировать реальные размеры/частоты объектов; добавлять Slab size classes только при подтверждённой пользе.
 - [ ] Проверить крупные выделения через VM/FrameAllocator и согласовать их с DMA-контрактом.
 - [ ] Добавить boundary tests, fuzzing и fault injection.
@@ -119,21 +119,21 @@
 ### M1.3 — GDT, TSS/IST, IDT и обработка исключений
 - [x] M1.3a: GDT/TSS/IST, LGDT/far CS reload/LTR, SGDT/STR readback — merged PR #6; QEMU/OVMF PASS.
 - [x] M1.3b.1: host-testable IDT descriptor/table builder — merged PR #7; 256 entries, 16-byte aligned gates, DPL0 Interrupt Gate, IST policy, host tests. Runtime activation is not part of this substep.
-- [ ] M1.3b.2: runtime IDT activation, IDTR readback, audited assembly stubs, normalized vector/error-code frame and Rust ABI entry — implementation in PR #8, not yet in main.
-- [ ] M1.3b.3: Rust exception handlers, #BP return, #PF CR2 capture and bounded diagnostics — implementation in PR #9, not yet in main.
-- [ ] M1.3c: genuine hardware #DF escalation on IST1 — implementation in PR #10, not yet in main.
+- [x] M1.3b.2: runtime IDT activation, IDTR readback, audited assembly stubs, normalized vector/error-code frame and Rust ABI entry — merged in PR #8; exact-head M0/M1 passed.
+- [x] M1.3b.3: Rust exception handlers, #BP return, #PF CR2 capture and bounded diagnostics — merged in PR #9; exact-head M0/M1 passed.
+- [x] M1.3c: genuine hardware #DF escalation on IST1 — merged in PR #10; exact-head M0/M1 passed.
 - [ ] Keep IF=0; no external IRQs, APIC/PIC, scheduler, allocator, heap or user mode in M1.3.
-- [ ] Before M1.4b VM fault testing, merge and revalidate PR #8–#10 on top of current main.
+- [x] Before M1.4b VM fault testing, merge and revalidate PR #8–#10 on top of current main; combined #BP/#PF/#DF QEMU profiles passed in M1 run #51615281805.
 - [ ] Schedule SMEP/SMAP/UMIP CPU hardening after VM and user-memory access contract, but before first Ring 3 transition.
 - [ ] Framebuffer remains an independent optional task.
 
 
 ### M1.4 — Memory Management Foundation
 Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
-- [ ] **M1.4a — PHYS-02:** implementation PASS в Draft PR #11 (exact HEAD `eb97551`, M0 CI #378, M1 UEFI/QEMU #111), not merged. Compact bitmap over validated USABLE ranges, page-aligned metadata reservation, typed frame ownership, lower-1-MiB exclusion, double-free/invalid-free rejection and zero-on-allocation через checked HHDM.
-- [ ] **M1.4a acceptance/integration:** 45 kernel tests + 3 xtask tests PASS; QEMU allocated 3 frames, verified zero state and managed membership, then write/free/reallocate/verified all 4096 bytes zero. Serial: `regions=7 managed=52840 free=52840 metadata=1048576`. PR #11 remains Draft; merge is still pending.
+- [x] **M1.4a — PHYS-02:** merged in PR #12, exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`. Compact bitmap over validated USABLE ranges, `FrameRegion` descriptors with prefix bit offsets, page-aligned metadata-prefix reservation, lower-1-MiB exclusion, best-effort free-state checks and zero-on-allocation через checked HHDM.
+- [x] **M1.4a acceptance/integration:** M0 #51615281765 PASS (50 kernel + 6 xtask tests); M1 UEFI/QEMU #51615281805 PASS. Default, #BP, #PF and #DF profiles emitted `TITMOUSE_FRAME_ALLOCATOR_OK`; QEMU verified allocation, managed membership and zero-on-reuse for all 4096 bytes. Metadata base is 1 MiB; observed frame counts vary by profile and are not hardware constants.
 - [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
-- [ ] **M1.4b acceptance:** контролируемые #PF для RO write и NX instruction fetch; проверить CR2/error-code, page-table walk, TLB invalidation и rollback при неудачном map.
+- [ ] **M1.4b acceptance:** controlled #PF for supervisor RO write (`0x3`), present NX fetch (`0x11`) and non-present accesses (`0x0`/`0x2`/`0x10`); verify CR2, exact error codes, page-table walk, HHDM alias policy, TLB invalidation and rollback. See VIRTUAL_MEMORY.md §§7.1.1–7.1.2.
 - [ ] Не включать user address spaces, Ring 3, heap, scheduler, SMP TLB shootdown, PCID, huge pages, KPTI или bootloader/ACPI reclaim без отдельного milestone.
 
 ### Планирование потоков (DEC-009)
