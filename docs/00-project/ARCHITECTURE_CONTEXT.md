@@ -793,3 +793,49 @@ NIST SP 800-57, TUF, Uptane и AWS tough — исследовательские/
 - Recovery reports actual verification profile: firmware Secure Boot qualified/unavailable, Recovery Root verification status, owner OOB confirmation status, monotonic anti-rollback level. Отсутствующая функция не маскируется как PASS.
 - Fault injection: Secure Boot disabled/Setup Mode/firmware reset, unknown/revoked EFI signer, modified config/module, Recovery Root threshold loss, valid signature with stale vulnerable image, wrong OOB fingerprint, compromised mirror, owner cancellation, TPM absent/clear/lockout, pre-trust data access attempts, non-reproducible build and interrupted trust re-anchoring.
 - UEFI Secure Boot, NIST SP 800-193, Tails image verification and RFC 9019 are references for specific mechanisms; none alone defines the complete Titmouse OS Recovery trust ceremony. Requirements remain architectural until implementation and platform qualification.
+
+
+
+### DEC-045 — восстановление доверия при компрометации Recovery Root (вопрос 20/30)
+Выбрана гибридная лестница D без создания отдельного четвёртого Emergency Recovery Root keyset. Существующий Emergency Root из DEC-043 становится единым ограниченным break-glass authority для аварийного containment Offline Root и Recovery Root. Это не объединяет обычные signing roles и не даёт Emergency Root права подписывать Recovery images, выпускать обычные releases или единолично назначать новый Recovery Root.
+
+**1. Штатная ротация через Offline Root**
+- Если Offline Root threshold остаётся доверенным и доступным, он отзывает скомпрометированный Recovery Root, публикует проверяемое обновление Recovery trust metadata и назначает новый независимый Recovery Root по отдельной threshold ceremony.
+- Транзакция проверяет последовательность Root metadata, scope delegated role, keyset/version, freshness, revocation, совместимость Recovery image и anti-rollback. Нельзя считать простое увеличение metadata version достаточным доказательством корректной ротации.
+- Recovery rollback index повышается только через доверенный Boot/Recovery Authority и только после проверяемой транзакции. Recovery Root не получает права самостоятельно менять аппаратный monotonic anchor.
+
+**2. Emergency Root — единый аварийный предохранитель**
+- Emergency Root из DEC-043 получает ограниченное право BREAK_GLASS_REVOKE/FREEZE для trust domains Offline Root и Recovery Root: domain/incident-bound сообщение может пометить соответствующий keyset как revoked/disputed, перевести обновления в UPDATE_FROZEN и Recovery trust в DISPUTED_RECOVERY, остановив автоматическое принятие затронутых образов.
+- Требуются отдельная явная область полномочий, идентификатор domain и инцидента, keyset/version binding, freshness, replay protection, threshold signatures, независимое хранение, custodians и audit. Emergency Root не получает полномочия выпускать Recovery images, подписывать новый Recovery Root, менять owner trust anchor или повышать rollback floor.
+- Emergency Root может аварийно инициировать проверенную Recovery ceremony, но не может завершить re-anchoring или заставить устройство принять предложенный новый корень. Новый Recovery Root устанавливается штатным Offline Root при сохранённом доверии либо владельцем в физической OOB ceremony.
+- Не создавать отдельный Emergency Recovery Root только ради дублирования break-glass функции. При этом организационная/техническая независимость единого Emergency Root должна быть проверена: общие custodians, storage, HSM, workstation, identity provider и каналы доставки могут разрушить независимость.
+
+**3. DISPUTED_RECOVERY и локальная Recovery**
+- DISPUTED_RECOVERY вводится при подтверждённой компрометации/отзыве Recovery Root, валидном emergency freeze/revoke, конфликтующих recovery metadata или невозможности установить однозначную цепочку доверия.
+- В DISPUTED_RECOVERY запрещены автоматическое принятие новых Recovery images, тихое обновление локального Recovery-раздела, автоматический запуск локального Recovery и повышение rollback floors на основании спорного metadata.
+- Встроенный Recovery image помечается QUARANTINED/UNTRUSTED для исполнения до проверки и замены. Его байты и диагностические метаданные могут сохраняться для расследования, но наличие образа на внутреннем диске не является доказательством доверия.
+- Внешний Recovery запускается только по независимой цепочке DEC-044: квалифицированный firmware tier, проверка независимого Recovery Root там, где он остаётся доверенным, либо owner OOB ceremony при потере проектных корней. Нельзя требовать подпись уже отозванного Recovery Root как единственный способ его замены.
+- Если внешний носитель не может пройти независимую проверку, безопасное поведение — остановить re-anchoring и сохранить пользовательские данные, а не разблокировать том ради удобства.
+
+**4. Owner re-anchoring — финальный рубеж**
+- Если Offline Root и Emergency Root не могут обеспечить доверенное восстановление либо Recovery Root и его цепочка отозваны/оспорены, владелец выполняет физически инициированную локальную ceremony по DEC-043/DEC-044.
+- Владелец проверяет внешний Recovery image и fingerprint нового Recovery Root по заранее аутентифицированному OOB эталону, проходит локальную аутентификацию и явно подтверждает замену. Пароль устройства сам по себе не доказывает подлинность носителя или нового ключа.
+- Физическое присутствие — платформенно подтверждаемое локальное действие, не обязательная аппаратная кнопка. PIN/password подтверждает пользователя только в пределах своей модели; он не заменяет независимую криптографическую сверку.
+- Ceremony создаёт transaction identity и durable pending/commit state. Отмена, несовпадение fingerprint, power loss или конфликт доверия не должны приводить к частичной тихой установке нового корня.
+
+**5. Anti-rollback и Security Epoch**
+- Recovery rollback index — отдельная область anti-rollback для Recovery security versions; глобальный Security Epoch из DEC-039/DEC-040 отражает существенные изменения общей security trust state. Их нельзя смешивать или считать взаимозаменяемыми.
+- При подтверждённой замене/отзыве доверенного Recovery keyset Boot/Recovery Authority выполняет согласованную транзакцию с qualified monotonic anchor, если он доступен: verify candidate, durable pending state, authorized commit, anchor transition и idempotent reconciliation после сбоя. Атомарность TPM и диска не предполагается.
+- Старые Recovery images блокируются только если их version ниже достоверно сохранённого rollback floor и соответствующий boot/recovery verifier действительно проверяет этот floor. TPM 2.0 NV counter — предпочтительный кандидат DEC-038, но не универсальная гарантия; RPMB только на квалифицированном конкретном устройстве. Secure Boot Platform Key не является универсальным монотонным счётчиком Recovery versions.
+- Без qualified anchor уровень защиты явно отображается как SoftwareOnlyDegraded/UnavailableOrFaulted. Подпись и локальный индекс на том же диске не дают полноценной защиты от hostile disk snapshot replay.
+- Повышение Security Epoch не выполняется автоматически от любого сообщения о компрометации: оно требуется только если подтверждённо изменилось глобальное доверенное состояние по правилам DEC-039/DEC-040. Локальный Recovery rollback index может меняться отдельно.
+
+**6. Проверки**
+- Offline Root trusted / Recovery Root compromised: штатный revoke и назначение нового Recovery Root.
+- Offline Root disputed/unavailable / Emergency Root trusted: аварийный freeze/revoke Recovery domain, но без подписи нового Recovery Root.
+- Emergency Root compromised/unavailable: только независимая owner OOB ceremony; автоматическое сетевое восстановление запрещено.
+- Старый валидно подписанный образ, отозванный keyset, replay metadata, конфликт Root versions, compromised mirror, локальный Recovery quarantine, owner cancellation, wrong fingerprint, power loss до/после каждого durable boundary.
+- TPM absent/clear/lockout/NV exhaustion, counter mismatch, software-only rollback, RPMB unsupported, anchor increment failure и Recovery без monotonic anchor.
+- Проверить, что аварийное сообщение одного trust domain не отзывает автоматически другой domain без явного scope и подтверждённой связи инцидентов.
+
+DEC-045 — архитектурное решение; реализация, crypto review, platform qualification и fault-injection ещё не выполнены.
