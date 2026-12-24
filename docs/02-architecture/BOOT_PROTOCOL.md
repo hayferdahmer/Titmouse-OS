@@ -172,3 +172,31 @@ Ed25519 и ed25519-dalek — исследовательские кандидат
 
 ## Общая модель угроз — DEC-031
 Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
+
+
+
+## Trust bootstrap внешней Recovery — DEC-044
+DEC-044 дополняет DEC-019/DEC-020 и DEC-043. Внешний Recovery не получает доверие из внутреннего диска, если именно его boot chain/root keys могли быть скомпрометированы.
+
+### Platform firmware tier
+UEFI Secure Boot может аутентифицировать EFI executable по firmware signature policy до передачи управления. Это условный первый эшелон, не гарантия проверки всего Recovery payload. PK, KEK, db/dbx имеют разные роли и authenticated-variable semantics; возможность enroll/replace owner keys зависит от firmware и её User/Setup Mode. MOK — механизм отдельных boot chains, не универсальная функция UEFI и не обязательная часть ОС. Limine сам по себе не является Root of Trust. Для каждой платформы квалифицировать firmware state, key enrollment/revocation, boot manager, configuration, kernel, Recovery modules и цепочку проверки. Если нельзя доказать — tier unavailable/degraded, не PASS.
+
+### Independent Recovery Root
+Отдельный offline threshold Recovery Root подписывает только минимальные Recovery images/manifests, не обычные OS releases. Он имеет отдельные custodians, storage, ceremony, revocation/rotation и disaster recovery. Проверяются общие зависимости людей, HSM, workstation, backups, identity provider, build pipeline и delivery channels. Manifest связывает digest образа и модулей, platform/product compatibility, ABI, security version, keyset и допустимые действия. Валидная подпись не отменяет проверки отзыва, freshness, совместимости и anti-rollback.
+
+Старый/отозванный Recovery image не принимается только на основании валидной подписи. Проверяется recovery security version против qualified monotonic state. При отсутствии qualified anchor показывается DEC-038 degraded level; должен сохраняться совместимый проверенный Recovery fallback.
+
+### Owner out-of-band ceremony
+При полной утрате vendor Offline Root и Emergency Root владелец физически инициирует Recovery и сверяет полный fingerprint Recovery image и нового trust anchor с заранее аутентифицированным независимым эталоном. Несколько HTTPS/Tor/Git mirrors не считаются независимыми автоматически при общих ключах, аккаунтах, CI, hosting control plane или канале публикации. Предварительно выданная recovery card/printed fingerprint — один из возможных OOB эталонов; цифровой канал допустим после анализа независимости.
+
+SHA-256 — консервативный fingerprint candidate, но алгоритм, формат, длина отображения и SAS/QR UX остаются открытыми. Короткий код/QR только помогает сравнить полное значение и не является самостоятельным trust anchor. Несовпадение, неоднозначность или отказ владельца прерывают ceremony. Успех фиксирует digest, Root fingerprint, transaction identity и подтверждение без записи секретов в audit.
+
+### Pre-Trust Isolation
+До полной проверки Recovery chain и явного разрешения операции Recovery не запрашивает пароль/Recovery Key, не получает cryptod keys, не выполняет TPM-assisted unlock и не открывает plaintext пользовательского тома. Обнаружение block device не даёт capability на plaintext. После проверки Recovery и явного решения владельца интерактивная разблокировка возможна по DEC-015/DEC-016; автоматический TPM unlock в Recovery не включается. Диагностика до unlock ограничена несекретными необходимыми метаданными.
+
+### Reproducible Recovery artifact
+Recovery включается в reproducible/hermetic build scope: pinned inputs/toolchain, provenance, SBOM, независимые builders и сравнение digest. Побайтовая воспроизводимость — цель/проверяемый критерий, не уже достигнутая гарантия. Она не доказывает безопасность исходников, компилятора или build recipe. Невоспроизводимые inputs и отклонения документируются; owner fingerprint ceremony сохраняется.
+
+Recovery показывает фактический профиль: firmware Secure Boot qualified/unavailable, Recovery Root verification, owner OOB confirmation и anti-rollback level. Fault injection включает firmware Setup Mode/reset, revoked EFI signer, подменённый config/module, compromised Recovery Root threshold/mirror, stale signed image, неверный fingerprint, owner cancellation, TPM absent/clear/lockout, попытки доступа к данным до trust и interrupted ceremony.
+
+Референсы: UEFI Secure Boot specification, NIST SP 800-193 (RTRec), Tails image verification, RFC 9019 (trust anchor provisioning). Они поддерживают отдельные принципы, но не определяют готовую полную ceremony Titmouse OS.
