@@ -3,6 +3,8 @@
 .section .text
 .code64
 
+/* Entry stubs normalize vector/error-code state before the common trap ABI. */
+
 .macro ISR_NOERR name, vector
     .global \name
     .type \name, @function
