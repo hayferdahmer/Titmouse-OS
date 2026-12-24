@@ -17,7 +17,7 @@ This file records selected inputs for M0/M1. Build scripts must use exact versio
 - Binary asset: limine-binary.tar.gz.
 - SHA-256: c79f417dbda8f431c6907f1306da83205fe4200130d7d5011786d290e860ff40.
 - Detached signature asset: limine-binary.tar.gz.sig.
-- Signature asset SHA-256: f7328d4274103c4c86364fc7334780c3558de33b3f5b3b281aa422c9a07924de4a.
+- Signature asset SHA-256: f7328d4274103c4c86364fc7334780c3558de33f5b3b281aa422c9a07924de4a.
 - Signing key fingerprint: 05D29860D0A0668AAEFB9D691F3C021BECA23821.
 - Official release: https://github.com/limine-bootloader/limine/releases/tag/v12.12.0.
 - CI verifies SHA-256 and the detached GPG signature before extracting or using any binary.
