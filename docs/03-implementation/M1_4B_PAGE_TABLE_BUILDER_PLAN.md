@@ -18,7 +18,7 @@ M1.4b должен построить собственный четырёхур�
 - 4-KiB mappings, supervisor-only, W^X и permission-aware HHDM;
 - page-table frames только из M1.4a FrameAllocator; текущий Limine stack отображается как bootloader-owned BOOTLOADER_RECLAIMABLE range;
 - предварительная software-проверка таблиц;
-- переключение стека и CR3;
+- контролируемый переход на новый CR3 с сохранением текущего Limine stack без смены RSP;
 - fault-профили для RO, NX и non-present mappings.
 
 Не входит:
@@ -96,7 +96,7 @@ NXE никогда не устанавливается до успешной CPU
 - добавить assembly entry stub `titmouse_entry` и сделать его фактической linker entry point: в `kernel/linker.ld` заменить `ENTRY(kmain)` на `ENTRY(titmouse_entry)`. Иначе Limine войдёт непосредственно в Rust `kmain`, минуя захват исходного RSP;
 - первая инструкция `titmouse_entry` должна сохранить исходный RSP до любого `push`, изменения RSP или Rust prologue и передать его как первый аргумент SysV AMD64 ABI (`RDI`) в `kmain(initial_rsp)`;
 - на входе от Limine ожидается `RSP % 16 == 8`: протокол помещает invalid return address `0` на стек перед передачей управления. Поэтому нельзя выполнять прямой `call kmain` с исходным RSP. После сохранения исходного значения в `RDI` assembly stub должен выровнять рабочий RSP вниз/на 16 байт (для известного входного остатка достаточно `sub rsp, 8`), так чтобы непосредственно перед `call` выполнялось `RSP % 16 == 0`; тогда на входе в `kmain` будет требуемое SysV AMD64 состояние `RSP % 16 == 8`. Выравнивание и отсутствие промежуточных push до захвата исходного RSP проверяются в M1.4b.1.
-- сохранить Limine stack size и initial RSP в kernel-owned boot state;
+- сохранить запрошенный размер стека (константа проекта 128 KiB, не значение из response) и captured initial RSP в kernel-owned boot state;
 - вычислить `stack_top = initial_rsp + 8`: это прямое следствие контракта Limine x86-64 entry, который помещает invalid return address `0` на стек до передачи управления; это не эвристика. Все операции — checked arithmetic;
 - запросить 128 KiB через Stack Size request. Протокол гарантирует стек размером не менее 64 KiB либо запрошенного размера, то есть при принятом запросе — не менее 128 KiB. Поле `stack_size` находится в request; `limine_stack_size_response` содержит только `revision` и **не сообщает фактически выделенный размер**. Нельзя читать или подразумевать в response поле фактического размера;
 - отобразить page-aligned диапазон, покрывающий гарантированный используемый интервал `[stack_top - 128 KiB, stack_top)`; после округления границ проверить, что весь отображаемый физический диапазон остаётся внутри validated `BOOTLOADER_RECLAIMABLE` memory. Response pointer и revision валидируются, но не используются для получения размера.
@@ -173,7 +173,7 @@ Software walker после построения проверяет effective per
 | Kernel `.data` / `.bss`, GDT/TSS/IDT/IST | RW+NX | RW+NX |
 | Validated USABLE RAM, включая allocator metadata и page-table frames | отдельный mapping не требуется | RW+NX |
 | Kernel physical image pages, не являющиеся USABLE | согласно секции выше | alias согласно секции выше |
-| Текущий BOOTLOADER_RECLAIMABLE stack | отдельный kernel VMA не создаётся | RW+NX в исходном HHDM VA | Отображаются только страницы, проверенные по captured RSP и Stack Size request. |
+| Текущий BOOTLOADER_RECLAIMABLE stack | отдельный kernel VMA не создаётся | RW+NX в исходном HHDM VA; отображаются только страницы, проверенные по captured RSP и запрошенному размеру Stack Size. |
 | Остальной BOOTLOADER_RECLAIMABLE, ACPI, reserved, holes, bad memory, MMIO/framebuffer | unmapped, если не доказана необходимость | unmapped |
 | Lower physical memory below 1 MiB | unmapped | unmapped |
 
