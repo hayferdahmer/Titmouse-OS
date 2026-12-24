@@ -19,7 +19,7 @@
 - [x] Собрать и проверить минимальный no_std kernel ELF для x86_64-unknown-none (Rust 1.100.1; entry в higher-half; PT_LOAD RW/RX/R/RW; без W+X).
 - [x] Создать UEFI boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64 (Actions run 51580491918).
 - [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
-- [ ] Завершить полную валидацию Limine responses, memory map и HHDM; ранние pointer/alignment/count/overflow checks уже добавлены.
+- [ ] Завершить M1.2 валидацию Limine Paging Mode, HHDM и Memory Map; код и host negative tests реализуются в Draft PR #5.
 - [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
 - [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
 
@@ -39,7 +39,7 @@
 - [ ] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и SBOM.
 - [ ] Зафиксировать UEFI x86-64, CPU features и требования к QEMU.
 - [ ] Реализовать минимальные protocol requests: base revision, memory map, HHDM, framebuffer и module list; запрашивать дополнительные возможности только по мере необходимости.
-- [ ] Описать и реализовать проверку boot responses, указателей, размеров, переполнений, выравнивания и пересечений областей памяти.
+- [ ] Завершить проверку boot responses, HHDM pointer ranges, размеров, переполнений, выравнивания и Limine Memory Map guarantees (M1.2 in progress, Draft PR #5).
 - [ ] Описать boot handoff и безопасное освобождение bootloader-reclaimable memory после перехода на собственные page tables.
 - [ ] Определить формат, манифест и политику проверки загружаемых модулей; модуль не считается запущенным процессом до проверки и создания изолированного address space.
 - [ ] Вывести раннюю диагностику через framebuffer/serial без небезопасного доступа из user-space.
