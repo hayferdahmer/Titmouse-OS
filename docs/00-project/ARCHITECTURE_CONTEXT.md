@@ -947,3 +947,46 @@ DEC-047 остаётся архитектурной политикой. Треб
 - C2SP Transparency Log Witness/Checkpoint documents дают конкретные правила cosigning и consistency; RFC 9162 описывает misbehaving CT logs, но прямо отмечает, что gossip не определён этим RFC. SCITT RFC 9943/10103 описывают transparency statements/receipts и API, но не задают политику Titmouse Root authorization или готовый протокол отзыва Witness.
 
 DEC-048 — архитектурное решение; state machine, evidence encoding/storage, witness registry/revocation format, quarantine-release policy, gossip transport/privacy, quorum recalculation implementation и fault-injection остаются открытыми. Документальная фиксация не означает реализации или развёртывания Witness infrastructure.
+
+### DEC-049 — гибридная политика свежести доказательств доверия (вопрос 24/30)
+Выбран вариант D: freshness оценивается отдельно для каждой операции, trust domain и security profile. Устаревшие внешние Witness receipts/checkpoints сами по себе не делают уже проверенную локальную систему неработоспособной. Но отсутствие свежести никогда не считается подтверждением актуальности, отсутствия отзыва или согласия.
+
+**Разделение доказательств и времени:**
+- Свежесть TUF metadata (включая Timestamp/Snapshot/Targets expiry и version/rollback checks), возраст transparency checkpoint, состояние witness quorum, revocation freshness и локальная целостность boot image — разные claims. Их нельзя сводить к одному флагу trusted.
+- TUF expiration/freeze checks требуют достоверной оценки времени клиента. Подпись и возрастающая metadata version не доказывают, что клиент видел последнее опубликованное состояние; offline клиент не может доказать отсутствие более нового revoke/update без нового независимого свидетельства.
+- Для свежести применяются только qualified time evidence: проверенная синхронизированная временная база с оценкой независимости/ошибки; либо protocol challenge/nonce или epoch-based mechanism, когда соответствующий verifier доступен. Нельзя считать wall clock/RTC доверенными по умолчанию.
+- Последний подписанный timestamp/checkpoint даёт нижнюю границу наблюдавшегося состояния, но сам по себе не сообщает, сколько времени прошло после него.
+
+**TPM и monotonic time:**
+- TPM 2.0 TPMS_CLOCK_INFO (clock, resetCount, restartCount, safe) — кандидат для обнаружения discontinuity/rollback монотонного состояния в пределах квалифицированной платформы. Это не универсальные UTC-часы.
+- TPM Clock advances while TPM is powered; поведение при полном отключении питания, сбросе/clear, firmware/TPM implementation differences и persistence must be qualified. resetCount, restartCount, safe и TPM clear/reset state проверяются; safe=NO, unexpected counter changes или TPM unavailable переводят оценку времени в uncertain/degraded, а не в PASS.
+- TPM Clock/TPMS_TIME_INFO нельзя безусловно использовать как измеритель календарного времени, прошедшего во время полного выключения устройства. Для таких промежутков нужны отдельные квалифицированные time sources/anchors либо статус TIME_UNCERTAIN.
+- TPMA_NV monotonic counters / Security Epoch / rollback indices из DEC-038…DEC-041 подтверждают порядок конкретных событий, но не дают календарное время и не заменяют freshness policy.
+
+**Operation-specific policy:**
+1. **Обычная загрузка уже установленного проверенного слота и локальная работа:** разрешены при успешной локальной проверке boot chain, image integrity, compatibility и committed rollback floors. Устаревшие внешние Witness данные показываются как stale; они не блокируют сами по себе обычную работу.
+2. **Доступ к пользовательским данным:** не блокируется только из-за stale external receipts. Он по-прежнему требует локальной проверки доверенной Recovery/boot среды, штатной аутентификации и cryptod policy DEC-015/016; freshness exception не разрешает key release при DISPUTED/UNTRUSTED boot or Recovery.
+3. **Обычная локальная конфигурация и приложения:** допускаются в рамках текущих capabilities/sandbox и локальных политик. Staleness не даёт права менять vendor trust, отключать baseline или обходить package signature/digest/scope checks.
+4. **Локальный rollback/repair:** допускается только к ранее проверенному образу, который совместим с текущим trust state и не ниже committed rollback floors. Восстановление не повышает Security Epoch, не снижает rollback index и не делает новый источник доверенным. Явное подтверждение пользователя не заменяет криптографическую проверку. В профилях Hardened/Amnestic требуется более строгая owner confirmation/policy, детали остаются открытыми.
+5. **Установка сетевых обновлений, принятие новых Root/Recovery Root, re-anchoring и изменение rollback state:** требуют свежих, проверенных metadata/evidence в соответствии с TUF, DEC-047/048 и qualified time policy. Stale/expired metadata не принимаются как свежие. Если время нельзя надёжно оценить, операция откладывается/блокируется либо переводится в отдельную явно определённую recovery ceremony; молчаливого downgrade нет.
+6. **Offline update media:** отдельный будущий профиль. Наличие корректной подписи на USB не доказывает актуальность revocation/freshness. Разрешение возможно только по явно спроектированной offline authorization/expiry/anti-replay policy; пока она не определена, не считать обычную локальную подпись заменой свежести.
+
+**Уровни состояния свежести (пороговые интервалы не утверждены):**
+- FRESH — доказательства удовлетворяют operation-specific freshness window и time confidence.
+- SOFT_STALE — часть внешних evidence вышла из штатного окна; локальная проверенная работа сохраняется, новые trust-changing операции ограничены.
+- HARD_STALE — длительная/существенная потеря актуальности; блокируются операции, требующие свежего vendor trust/revocation evidence, но не автоматически вся ОС или локальный доступ к данным.
+- TIME_UNCERTAIN — нельзя надёжно определить возраст/календарный момент; не трактовать как свежесть. Для критичных операций действовать fail-closed.
+- ANCHOR_DEGRADED — TPM/monotonic anchor отсутствует, сброшен, не квалифицирован или сообщает небезопасное состояние; явно отражать фактический уровень anti-rollback/time assurance.
+
+Состояния могут быть разными для разных trust domains и доказательств. Переходы должны быть монотонными относительно уже сохранённых version/epoch/rollback floors: время или сетевой timeout не позволяют омолодить metadata. Числовые freshness windows, доверенные time providers, uncertainty bounds, offline media policy и profile-specific UX не утверждены.
+
+**Раскрытие состояния пользователю:**
+- Security Status и Recovery показывают последний подтверждённый checkpoint/metadata version, возраст только если он надёжно вычислим, источник/уровень доверия ко времени, доступность Witness quorum, anchor status и список ограниченных операций.
+- Если точный возраст неизвестен, UI показывает TIME_UNCERTAIN/нижнюю границу наблюдения, а не выдуманное число и не зелёный PASS.
+- Получение времени через Tor/Arti может быть одним из транспортных путей, но Tor сам по себе не аутентифицирует time source и не делает источники независимыми.
+
+**Проверки и reference guidance:**
+- Fault injection: RTC назад/вперёд, TPM absent/clear/reset/restart, safe=NO, Clock discontinuity, NV anchor stale/exhausted, long powered-off interval, time-source split/compromise, delayed/replayed TUF metadata, valid signature with expired metadata, stale witness quorum, offline verified boot/data access, rollback below/at floor, offline update bundle, profile downgrade attempt and power loss.
+- TUF Specification — metadata version/expiry and freeze/rollback workflow; RFC 9334 — informational architecture describing freshness via synchronized timestamps, nonces and epoch IDs, not a mandatory implementation protocol; TCG TPM 2.0 Part 2 — semantics/limits of TPMS_CLOCK_INFO; Whonix Time Attacks/sdwdate — practical threat/mitigation reference, not a Titmouse time protocol.
+
+DEC-049 — архитектурное решение. Time source architecture, trust/uncertainty model, thresholds, offline update authorization, implementation, platform qualification and fault-injection remain open. Документальная фиксация не означает наличия trusted time service или TPM-qualified support.
