@@ -46,18 +46,27 @@ impl FrameRegion {
         }
     }
 
-    pub const fn base(self) -> PhysAddr { self.base }
-    pub const fn frame_count(self) -> usize { self.frame_count }
-    pub const fn bit_start(self) -> usize { self.bit_start }
+    pub const fn base(self) -> PhysAddr {
+        self.base
+    }
+    pub const fn frame_count(self) -> usize {
+        self.frame_count
+    }
+    pub const fn bit_start(self) -> usize {
+        self.bit_start
+    }
 
     fn byte_len(self) -> Result<u64, FrameAllocatorError> {
-        let frames = u64::try_from(self.frame_count)
-            .map_err(|_| FrameAllocatorError::ArithmeticOverflow)?;
-        frames.checked_mul(PAGE_SIZE).ok_or(FrameAllocatorError::ArithmeticOverflow)
+        let frames =
+            u64::try_from(self.frame_count).map_err(|_| FrameAllocatorError::ArithmeticOverflow)?;
+        frames
+            .checked_mul(PAGE_SIZE)
+            .ok_or(FrameAllocatorError::ArithmeticOverflow)
     }
 
     fn end_exclusive(self) -> Result<PhysAddr, FrameAllocatorError> {
-        self.base.checked_add(self.byte_len()?)
+        self.base
+            .checked_add(self.byte_len()?)
             .ok_or(FrameAllocatorError::ArithmeticOverflow)
     }
 }
@@ -142,9 +151,7 @@ impl<'a> FrameAllocator<'a> {
                     return Err(FrameAllocatorError::MetadataOutsideRegion);
                 }
                 metadata_index = Some(index);
-            } else if metadata.start.get() > region.base.get()
-                && metadata.start.get() < end.get()
-            {
+            } else if metadata.start.get() > region.base.get() && metadata.start.get() < end.get() {
                 return Err(FrameAllocatorError::MetadataNotAtRegionStart);
             }
         }
@@ -179,15 +186,18 @@ impl<'a> FrameAllocator<'a> {
         let mut total_frames = 0usize;
         for region in regions.iter_mut().take(active_regions) {
             region.bit_start = total_frames;
-            total_frames = total_frames.checked_add(region.frame_count)
+            total_frames = total_frames
+                .checked_add(region.frame_count)
                 .ok_or(FrameAllocatorError::ArithmeticOverflow)?;
         }
         if total_frames == 0 {
             return Err(FrameAllocatorError::MetadataConsumesAllMemory);
         }
 
-        let bitmap_words = total_frames.checked_add(63)
-            .ok_or(FrameAllocatorError::ArithmeticOverflow)? / 64;
+        let bitmap_words = total_frames
+            .checked_add(63)
+            .ok_or(FrameAllocatorError::ArithmeticOverflow)?
+            / 64;
         if bitmap.len() < bitmap_words {
             return Err(FrameAllocatorError::BitmapTooSmall);
         }
@@ -242,7 +252,9 @@ impl<'a> FrameAllocator<'a> {
             return Err(FrameAllocatorError::DoubleFree);
         }
         self.bitmap[word] &= !mask;
-        self.free_frames = self.free_frames.checked_add(1)
+        self.free_frames = self
+            .free_frames
+            .checked_add(1)
             .ok_or(FrameAllocatorError::CorruptState)?;
         // Revisit a just-freed frame first. This makes reuse deterministic.
         self.cursor = index;
@@ -293,7 +305,9 @@ impl<'a> FrameAllocator<'a> {
             return Err(FrameAllocatorError::CorruptState);
         }
         for region in self.regions {
-            let end_index = region.bit_start.checked_add(region.frame_count)
+            let end_index = region
+                .bit_start
+                .checked_add(region.frame_count)
                 .ok_or(FrameAllocatorError::ArithmeticOverflow)?;
             if index >= region.bit_start && index < end_index {
                 let local = index - region.bit_start;
@@ -301,7 +315,9 @@ impl<'a> FrameAllocator<'a> {
                     .map_err(|_| FrameAllocatorError::ArithmeticOverflow)?
                     .checked_mul(PAGE_SIZE)
                     .ok_or(FrameAllocatorError::ArithmeticOverflow)?;
-                let address = region.base.checked_add(local_bytes)
+                let address = region
+                    .base
+                    .checked_add(local_bytes)
                     .ok_or(FrameAllocatorError::ArithmeticOverflow)?;
                 return Ok(PhysFrame(address));
             }
@@ -320,7 +336,9 @@ impl<'a> FrameAllocator<'a> {
                 let offset = address - region.base.get();
                 let local = usize::try_from(offset / PAGE_SIZE)
                     .map_err(|_| FrameAllocatorError::ArithmeticOverflow)?;
-                return region.bit_start.checked_add(local)
+                return region
+                    .bit_start
+                    .checked_add(local)
                     .ok_or(FrameAllocatorError::ArithmeticOverflow);
             }
         }
@@ -361,13 +379,18 @@ mod tests {
     fn metadata_prefix_is_removed_and_regions_get_compact_bit_offsets() {
         let mut regions = [region(0x10_0000, 4), region(0x20_0000, 3)];
         let mut bitmap = [u64::MAX; 1];
-        let allocator = FrameAllocator::initialize(
-            &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-        ).unwrap();
+        let allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
 
-        assert_eq!(allocator.stats(), FrameAllocatorStats {
-            managed_frames: 6, free_frames: 6, allocated_frames: 0, regions: 2,
-        });
+        assert_eq!(
+            allocator.stats(),
+            FrameAllocatorStats {
+                managed_frames: 6,
+                free_frames: 6,
+                allocated_frames: 0,
+                regions: 2,
+            }
+        );
         assert_eq!(allocator.regions[0].base.get(), 0x10_1000);
         assert_eq!(allocator.regions[0].bit_start, 0);
         assert_eq!(allocator.regions[1].base.get(), 0x20_0000);
@@ -378,14 +401,16 @@ mod tests {
     fn allocator_allocates_each_frame_once_then_reports_exhaustion() {
         let mut regions = [region(0x10_0000, 4)];
         let mut bitmap = [0u64; 1];
-        let mut allocator = FrameAllocator::initialize(
-            &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-        ).unwrap();
+        let mut allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
 
         let mut observed = [0u64; 3];
         for slot in &mut observed {
-            *slot = allocator.allocate_with_zeroer(|_| Ok(())).unwrap()
-                .start_address().get();
+            *slot = allocator
+                .allocate_with_zeroer(|_| Ok(()))
+                .unwrap()
+                .start_address()
+                .get();
         }
         assert_eq!(observed, [0x10_1000, 0x10_2000, 0x10_3000]);
         assert_eq!(
@@ -434,18 +459,22 @@ mod tests {
         ).unwrap();
         let mut backing = [0xa5u8; PAGE_SIZE as usize];
 
-        let first = allocator.allocate_with_zeroer(|_| {
-            backing.fill(0);
-            Ok(())
-        }).unwrap();
+        let first = allocator
+            .allocate_with_zeroer(|_| {
+                backing.fill(0);
+                Ok(())
+            })
+            .unwrap();
         assert!(backing.iter().all(|byte| *byte == 0));
         backing.fill(0x5a);
         allocator.free_frame(first).unwrap();
 
-        let second = allocator.allocate_with_zeroer(|_| {
-            backing.fill(0);
-            Ok(())
-        }).unwrap();
+        let second = allocator
+            .allocate_with_zeroer(|_| {
+                backing.fill(0);
+                Ok(())
+            })
+            .unwrap();
         assert_eq!(second, first);
         assert!(backing.iter().all(|byte| *byte == 0));
     }
@@ -474,17 +503,13 @@ mod tests {
         let mut overlapping = [region(0x10_0000, 3), region(0x10_2000, 2)];
         let mut bitmap = [0u64; 1];
         assert_eq!(
-            FrameAllocator::initialize(
-                &mut overlapping, &mut bitmap, metadata(0x10_0000, 1)
-            ).err(),
+            FrameAllocator::initialize(&mut overlapping, &mut bitmap, metadata(0x10_0000, 1)).err(),
             Some(FrameAllocatorError::UnsortedOrOverlappingRegions)
         );
 
         let mut regions = [region(0x10_0000, 3)];
         assert_eq!(
-            FrameAllocator::initialize(
-                &mut regions, &mut bitmap, metadata(0x10_1000, 1)
-            ).err(),
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_1000, 1)).err(),
             Some(FrameAllocatorError::MetadataNotAtRegionStart)
         );
     }
@@ -494,9 +519,7 @@ mod tests {
         let mut regions = [region(0x10_0000, 70)];
         let mut bitmap = [0u64; 1];
         assert_eq!(
-            FrameAllocator::initialize(
-                &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-            ).err(),
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).err(),
             Some(FrameAllocatorError::BitmapTooSmall)
         );
     }
