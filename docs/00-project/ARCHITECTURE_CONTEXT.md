@@ -617,3 +617,41 @@ TPMA_NV_POLICYWRITE, PolicyPCR, TPMA_NV_PLATFORMCREATE, OWNERREAD и други�
 - systemd/UAPI boot counting — полезный образец локального учёта tries, но сам по себе не защищает локальные данные от восстановления старого дискового snapshot.
 - ChromiumOS Verified Boot — reference architecture, не доказательство эквивалентной безопасности без собственного протокола и тестов.
 - TCG TPM 2.0 Library Specification, Part 1, §37.2.4.3 описывает counter hybrid indices; поддержка и фактическое поведение квалифицируются на устройстве.
+### DEC-040 — глобальная Security Epoch и ограниченный rollback vector (вопрос 15/30)
+Выбрана **гибридная модель C**: одна глобальная Security Epoch описывает смену корня/состояния доверия платформы; ограниченный набор логических rollback domains защищает критические слои от возврата к уязвимым версиям; остальные компоненты контролируются подписанными TUF metadata и системной политикой версий. Конкретное число аппаратных NV-индексов, их физическое размещение и backend не утверждены до qualification.
+
+**1. Разделение семантики**
+- `Security Epoch` не заменяет версии компонентов. Она меняется при критических изменениях доверия: root/delegated key revocation, смена trust policy и других заранее определённых security transitions по DEC-039.
+- `Rollback Index` — монотонный минимум допустимой версии для конкретного rollback domain. Повышение индекса может требоваться при выпуске security fix даже без смены глобального корня доверия.
+- `Compatibility Version/Constraint` — отдельное условие совместимости компонентов. Оно не является anti-rollback counter и не должно смешиваться с ним.
+
+**2. Ограниченный логический rollback vector**
+- Вводится bounded vector для небольшого числа критических domains, предварительно: Boot/Recovery Chain; Microkernel/HAL; Base System Security Services. Глобальная Security Epoch остаётся отдельным trust epoch, а не автоматически четвёртым компонентным индексом.
+- Это логические domains, а не утверждение, что каждому domain обязательно соответствует отдельный TPM NV index. Backend может хранить несколько индексов в одном защищённом объекте/структуре либо использовать несколько qualified counters — только после анализа atomicity, access policy, endurance, capacity и failure semantics.
+- Не фиксировать универсальные 4–6 индексов, 4–16 КБ или одинаковый лимит TPM NV для всех устройств. Реальные лимиты зависят от TPM implementation, firmware и выбранного NV layout; измерить и квалифицировать на каждой поддерживаемой платформе.
+- Не создавать hardware rollback index для каждого user-space драйвера, приложения или пакета. Для них использовать TUF metadata, signed package manifests, dependency constraints и локальный version state; при этом TUF без доверенного persistent freshness/rollback state не защищает от любого восстановления старого полного disk snapshot.
+- Логические domains могут быть объединены на начальном этапе. Разделять их позднее только при доказанной независимости обновления и наличии безопасного протокола миграции индексов.
+
+**3. Подписанный release manifest и compatibility matrix**
+- Каждый системный release manifest описывает состав (BOM): digest/identity, security version или rollback index, ABI/API compatibility, минимальные и допустимые версии зависимых domains, trust/keyset version, Recovery compatibility и update transaction identity.
+- Проверяющий boot chain валидирует подпись/цепочку доверия, digest, rollback floor и совместимость всего выбранного набора. Проверка не должна ограничиваться отдельной подписью каждого образа: требуется защита от mix-and-match и downgrade через несогласованные компоненты.
+- Матрица должна быть декларативной, versioned и проверяемой до commit. Нельзя разрешать манифесту самостоятельно понижать аппаратный rollback floor или объявлять несовместимый Recovery допустимым.
+- Для user-space пакетов TUF targets/delegations и package metadata задают доверенные версии и зависимости; системный package manager применяет их в sandbox/permission model. TUF role metadata и package signatures не заменяют runtime capability enforcement.
+
+**4. Независимость обновления Recovery**
+- Recovery — отдельный boot-critical rollback domain с собственным compatibility floor/rollback constraint и проверенной цепочкой подписи.
+- Recovery и основной OS slot должны обновляться как отдельные транзакции или как согласованная staged release sequence, но запрет на совместное планирование не является абсолютным правилом. Допустим общий release train только если во все моменты перехода остаётся хотя бы одна доступная, проверенная Recovery environment, совместимая с текущим и целевым trust state.
+- Перед повышением rollback floor нельзя уничтожать/делать недоступной последнюю Recovery, способную восстановить систему. Новый Recovery должен быть записан, прочитан обратно, проверен и доступен до того, как старый станет ниже floor или будет заменён.
+- Порядок main OS → Recovery либо Recovery → main OS определяется совместимостью и состоянием слотов, а не универсальным правилом. При отказе питания должна оставаться проверяемая точка восстановления; Recovery нельзя разрешать downgrade основной системы ниже активного rollback floor.
+
+**5. Поэтапное внедрение**
+- Ранний этап M1–M3: одна глобальная Security Epoch плюс один system rollback index для цельного base image; compatibility manifest уже versioned и валидируется, даже если его матрица пока компактна.
+- При появлении независимых системных обновлений добавить ограниченный vector domains и fault-injection tests для миграции/согласованности индексов.
+- User-space пакеты и модульные драйверы не получают отдельные TPM counters; их версия, подпись, dependency constraints и rollback policy управляются через TUF/package layer. Если threat model требует защиты от полного disk snapshot replay, нужен qualified persistent freshness anchor.
+
+**6. Референсы и ограничения аналогий**
+- Android Verified Boot демонстрирует rollback index locations и chained vbmeta/partition verification. Rollback index locations — абстрактные позиции в tamper-evident storage, а не обязательное соответствие одному TPM NV index на раздел; конкретный backend зависит от устройства.
+- TUF обеспечивает доверенную metadata hierarchy, delegation, version/expiry и target integrity, но не превращает обычное локальное хранилище в hardware monotonic storage.
+- TCG Reference Integrity Manifest и platform certificates — исследовательские ориентиры для описания состава/измерений платформы, не готовая схема rollback policy.
+- Fuchsia ABI revision/package versioning — полезный ориентир для совместимости, но ABI compatibility не заменяет cryptographic rollback protection.
+- Ни один референс не доказывает безопасность Titmouse OS без собственной спецификации, реализации, fault injection и аппаратной qualification.
