@@ -290,9 +290,6 @@ pub extern "C" fn kmain() -> ! {
         serial::write_str("TITMOUSE_ERROR:GDT_TSS_INIT\n");
         halt();
     }
-    serial::write_str("TITMOUSE_GDT_OK\n");
-    serial::write_str("TITMOUSE_TSS_OK ist=df,nmi,mc\n");
-
     serial::write_str("TITMOUSE_BOOT_OK\n");
     halt()
 }
