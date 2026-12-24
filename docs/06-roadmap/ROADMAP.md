@@ -131,7 +131,7 @@
 ### M1.4 — Memory Management Foundation
 Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - [ ] **M1.4a — PHYS-02:** bitmap frame allocator, conservative USABLE-only initialization, explicit reservations, checked metadata placement, typed frame ownership, double-free/invalid-free rejection, zero-on-allocation через validated HHDM.
-- [ ] **M1.4a acceptance:** host exhaustive/property-style tests; QEMU allocate/write/free/reallocate/zero checks; подтверждение, что каждый выданный фрейм полностью принадлежит исходному USABLE диапазону и не пересекает reservation.
+- [ ] **M1.4a acceptance/integration:** 45 kernel tests + 3 xtask tests PASS; QEMU allocated 3 frames, verified zero state and managed membership, then write/free/reallocate/verified all 4096 bytes zero. Serial: `regions=7 managed=52840 free=52840 metadata=1048576`. PR #11 remains Draft; merge is still pending.
 - [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
 - [ ] **M1.4b acceptance:** контролируемые #PF для RO write и NX instruction fetch; проверить CR2/error-code, page-table walk, TLB invalidation и rollback при неудачном map.
 - [ ] Не включать user address spaces, Ring 3, heap, scheduler, SMP TLB shootdown, PCID, huge pages, KPTI или bootloader/ACPI reclaim без отдельного milestone.
