@@ -54,8 +54,7 @@ fn validate_boot_responses() -> bool {
     };
 
     // SAFETY: hhdm passed null, canonical-address and alignment checks.
-    let hhdm_offset =
-        unsafe { read_u64_field(ptr::addr_of!((*hhdm.as_ptr()).offset)) };
+    let hhdm_offset = unsafe { read_u64_field(ptr::addr_of!((*hhdm.as_ptr()).offset)) };
     if !is_canonical_higher_half(hhdm_offset as usize) || hhdm_offset & 0xfff != 0 {
         serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
         return false;
@@ -71,9 +70,7 @@ fn validate_boot_responses() -> bool {
     };
 
     // SAFETY: memory_map passed null, canonical-address and alignment checks.
-    let entry_count = unsafe {
-        read_u64_field(ptr::addr_of!((*memory_map.as_ptr()).entry_count))
-    };
+    let entry_count = unsafe { read_u64_field(ptr::addr_of!((*memory_map.as_ptr()).entry_count)) };
     // SAFETY: Form a raw field pointer from the validated response object.
     let entries_field = unsafe { ptr::addr_of!((*memory_map.as_ptr()).entries) };
     // SAFETY: Read the loader-populated pointer field without assuming its
@@ -90,8 +87,7 @@ fn validate_boot_responses() -> bool {
         return false;
     };
     let entries_address = entries.as_ptr() as usize;
-    let entries_bytes =
-        (entry_count as usize) * size_of::<*mut limine::MemoryMapEntry>();
+    let entries_bytes = (entry_count as usize) * size_of::<*mut limine::MemoryMapEntry>();
     let Some(entries_end) = entries_address.checked_add(entries_bytes) else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
         return false;
