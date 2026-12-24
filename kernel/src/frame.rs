@@ -532,12 +532,8 @@ mod tests {
     fn allocations_walk_fragmented_regions_without_allocating_holes() {
         let mut regions = [region(0x10_0000, 2), region(0x30_0000, 2)];
         let mut bitmap = [0u64; 1];
-        let mut allocator = FrameAllocator::initialize(
-            &mut regions,
-            &mut bitmap,
-            metadata(0x10_0000, 1),
-        )
-        .unwrap();
+        let mut allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
 
         let first = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
         let second = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
@@ -558,12 +554,7 @@ mod tests {
         let mut regions = [region(0x10_0000, 4)];
         let mut bitmap = [0u64; 1024];
         assert_eq!(
-            FrameAllocator::initialize(
-                &mut regions,
-                &mut bitmap,
-                metadata(0x10_0000, 1)
-            )
-            .err(),
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).err(),
             Some(FrameAllocatorError::InvalidMetadataRange)
         );
     }
