@@ -279,3 +279,18 @@ Freshness проверяется по операции и trust domain, а не 
 - UI показывает checkpoint/version, доверенный источник времени и confidence, anchor status и ограниченные операции. Не показывать точный возраст, если его нельзя надёжно вычислить.
 
 TUF expiry/freeze workflow, RFC 9334 freshness models (timestamp/nonce/epoch), TCG TPM 2.0 Part 2 TPMS_CLOCK_INFO и Whonix Time Attacks — исследовательские ориентиры, не готовая реализация Titmouse OS. DEC-049 не выбирает конкретный time daemon, provider, TPM vendor или числовой freshness window.
+
+## Разрешение конфликтов доверенного времени — DEC-050
+Trusted time — не простое большинство серверов. Каждое свидетельство проверяется по закреплённой identity/key, подписи/MAC, nonce/request binding, replay protection, timestamp/radius, receive order и протокольной свежести. Независимость оценивается по operator/key custody/upstream clock/hosting/ASN/DNS/CA/control-plane, а не по числу URL, IP или Tor circuits.
+
+- Tor/Arti stream isolation помогает разделить маршруты и снизить linkability, но не создаёт независимость time authorities. В Tor-only режиме Time Service не имеет clearnet fallback.
+- NTS (RFC 8915) аутентифицирует NTP exchange и защищает от replay, но не подтверждает истинность часов сервера. Roughtime RFC 10049 (Experimental RFC, October 2026) использует nonce-bound signatures и chained multi-server measurements для rough time и доказательств причинной несогласованности.
+- NTS не означает, что все NTP time fields конфиденциальны; запрет неаутентифицированного NTP не следует подменять запретом любого UDP/123 транспорта без анализа выбранного защищённого протокола.
+- Marzullo/NTP-style interval selection применим к correctness intervals с uncertainty, но не является универсальным BFT-консенсусом и не устраняет Sybil/common-mode compromise. Перед расчётом нужно объединить correlated sources в один failure domain.
+- Если независимого согласованного набора недостаточно, интервалы не пересекаются в допустимых пределах или есть проверенное protocol malfeasance, TrustedTimeState становится TIME_UNCERTAIN. Не выбирать среднее или победителя автоматически.
+- last_verified_time сопоставляется с защищённой историей, boot identity и qualified monotonic continuity. Монотонное время контролирует ход времени в непрерывной сессии; TPM Clock не доказывает elapsed calendar time через полный power-off. RTC не может откатить сохранённую границу.
+- Roughtime causal malfeasance report сохраняет подписанные request/response и цепочку nonce в bounded audit record. Report может доказывать несовместимое поведение сервера, но не автоматически глобальный компромисс/постоянную вину; revocation и server-list governance отдельны.
+- Разделять monotonic runtime clock, wall clock и TrustedTimeState. При конфликте не делать резкий системный time jump; wall clock correction — контролируемая/slew-based policy. Scheduler durations используют monotonic clock.
+- TIME_UNCERTAIN не блокирует локальную работу и загрузку уже проверенного слота; операции, требующие достоверного времени (TUF expiry, Root/Recovery rotation, re-anchoring), fail-closed по DEC-049. TLS и приложения продолжают собственную проверку сертификатов/времени, поэтому универсальная доступность сетевых приложений не гарантируется.
+
+DEC-050 дополняет DEC-049. RFC 10049 — Experimental, RFC 8915 и RFC 5905 — нормативные протокольные ориентиры; ни один из них не задаёт готовый trust policy Titmouse OS.
