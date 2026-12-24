@@ -4,8 +4,6 @@
 //! validation. IDT activation and assembly entry stubs are implemented in later
 //! M1.3b slices after their ABI is independently reviewed.
 
-use core::mem::size_of;
-
 use crate::gdt::KERNEL_CODE_SELECTOR;
 
 pub const IDT_ENTRY_COUNT: usize = 256;
@@ -90,9 +88,8 @@ impl IdtEntry {
             && self.selector() == KERNEL_CODE_SELECTOR
             && self.gate_type() == INTERRUPT_GATE_TYPE
             && self.dpl() == KERNEL_DPL
-            && self.ist() <= 7
             && self.reserved_bits_are_zero()
-            && self.handler() != 0
+            && is_canonical_48(self.handler())
     }
 }
 
@@ -221,6 +218,17 @@ mod tests {
         assert_eq!(limit, IDT_LIMIT);
         assert_eq!(base, table.entries().as_ptr() as u64);
         assert_eq!(base & 0xf, 0);
+    }
+
+    #[test]
+    fn rejects_corrupted_gate_metadata_and_reserved_bits() {
+        let valid = IdtEntry::interrupt(0xffff_ffff_8000_1000, IST_NONE).unwrap();
+        let bad_type = IdtEntry { low: (valid.low & !(0x0f_u64 << 40)) | (0x0f_u64 << 40), ..valid };
+        let bad_dpl = IdtEntry { low: valid.low | (3_u64 << 45), ..valid };
+        let bad_reserved = IdtEntry { low: valid.low | (1_u64 << 44), ..valid };
+        assert!(!bad_type.is_valid_kernel_interrupt_gate());
+        assert!(!bad_dpl.is_valid_kernel_interrupt_gate());
+        assert!(!bad_reserved.is_valid_kernel_interrupt_gate());
     }
 
     #[test]
