@@ -222,3 +222,24 @@ DISPUTED_RECOVERY возникает при компрометации/отзы�
 Recovery rollback index отделён от глобального Security Epoch. Boot/Recovery Authority повышает recovery index через транзакцию с qualified monotonic anchor только после проверки candidate и доверенного commit. Security Epoch меняется только при существенном глобальном trust transition по DEC-039/DEC-040. TPM NV — предпочтительный, но платформенно квалифицируемый backend; RPMB применим только на конкретном квалифицированном устройстве. Secure Boot Platform Key не является универсальным монотонным счётчиком. Без qualified anchor состояние явно degraded; подпись и индекс на том же диске не предотвращают snapshot replay.
 
 Fault injection покрывает compromised Recovery Root, Root/Emergency Root states, scoped revoke, replay/conflicting metadata, local Recovery quarantine, stale signed images, wrong OOB fingerprint, cancellation, power loss, TPM absent/clear/lockout/NV exhaustion, anchor failure и проверку отсутствия cross-domain revoke без явной связи инцидентов. Решение архитектурное, не реализовано и не проверено на железе.
+
+
+
+## Zero Prior Trust Anchor и Data Rescue — DEC-046
+DEC-046 задаёт гибридную процедуру, когда владелец потерял независимый OOB эталон и проектные корни недоверенны.
+
+**Невозможность trust from nothing.** Новый ключ нельзя аутентифицировать только его собственным fingerprint/подписью. Нужен хотя бы один независимый trust anchor либо несколько независимых свидетельств с явными предположениями. При конфликте/недостаточности — TRUST_UNESTABLISHED: новый Root не устанавливается, том не разблокируется.
+
+**Multi-Channel Corroboration.** Сопоставляются Recovery image digest, Recovery Root fingerprint, source revision, signed statements, provenance и security version через инфраструктурно независимые источники. Независимость оценивается по ключам, операторам, custodians, CI, DNS/hosting, аккаунтам, сетям и control plane; несколько URL с общей инфраструктурой не являются quorum. Tor не удостоверяет издателя. Git tag signature не доказывает исходную идентичность ключа. Количество каналов/quorum не фиксируется до threat analysis.
+
+Transparency logs дают inclusion/consistency evidence для записанных statements, но не доказывают истинность содержимого или первоначальную идентичность issuer. Требуются persisted checkpoints, consistency proofs и независимые witnesses/gossip для снижения split-view риска. RFC 9162 — Certificate Transparency для TLS certificates, не универсальный журнал произвольных Recovery keys. SCITT RFC 9943/RFC 10103 и Sigstore Rekor — кандидаты для supply-chain statements/transparency, не самостоятельные trust anchors. SHA-256/BLAKE3 — digest candidates до отдельного algorithm/encoding profile.
+
+**Hardware.** Secure Boot/TPM используются только при квалификации полной цепочки и policy; TPM measured boot не подтверждает принадлежность нового Root проекту. Setup Mode, firmware reset, отсутствующий/сброшенный TPM и PCR mismatch показываются как degraded/unavailable, не PASS. Нет автоматического TPM unlock в TRUST_UNESTABLISHED.
+
+**Source/build.** Independent/hermetic/reproducible build и SBOM/provenance добавляют доказательства, но не подтверждают безопасность исходников или build recipe. DDC помогает против определённого класса trusting-trust атак только при выполнении предпосылок и действительно независимом compiler chain; это не универсальное доказательство безопасности образа. cargo build на случайной машине недостаточен.
+
+**Read-Only Data Rescue.** Отдельная минимальная среда может извлекать файлы без переустановки ОС, но сама обязана пройти независимую проверку до получения cryptod capability. После проверки и явной аутентификации владельца источник открывается read-only на block/FS уровнях; запрещены journal replay, fsck repair, metadata writes и запись в исходный том/boot partitions. Экспорт разрешён только на явно выбранный внешний target. Data Rescue не меняет Root, Security Epoch или rollback floors. Read-only не защищает от злонамеренной среды или ошибок; абсолютная сохранность не обещается.
+
+**Fail-closed.** При недостаточном trust — TRUST_UNESTABLISHED/RECOVERY_LOCKED; нет автоматического Root install, key access, TPM-assisted unlock или plaintext mount. Исходный том не форматируется и не перезаписывается автоматически. TPM sealed-key release определяется PCR policy; архитектурное правило запрещает Recovery запрашивать его в untrusted state, не заявляя невозможность выдачи при любой чужой TPM-конфигурации.
+
+Тесты включают shared-channel quorum, split view, stale checkpoints, witness disagreement, CT/SCITT scope, firmware/TPM loss, malicious source with reproducible build, DDC assumptions, read-only enforcement, journal replay, export target confusion, cancellation/power loss и pre-trust key access. Quorum policy, digest profile и Data Rescue implementation остаются открытыми.
