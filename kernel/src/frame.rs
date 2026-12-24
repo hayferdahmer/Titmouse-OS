@@ -4,7 +4,7 @@
 //! prevalidated, sorted set of USABLE regions and reserves bitmap storage at
 //! the beginning of one such region before initialization.
 
-use crate::memory::{AddressError, Hhdm, PAGE_SIZE, PhysAddr, PhysRange};
+use crate::memory::{AddressError, Hhdm, LOWER_MEMORY_LIMIT, PAGE_SIZE, PhysAddr, PhysRange};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(transparent)]
@@ -76,6 +76,7 @@ pub enum FrameAllocatorError {
     NoRegions,
     EmptyRegion,
     UnalignedRegion,
+    BelowLowerMemoryLimit,
     UnsortedOrOverlappingRegions,
     InvalidMetadataRange,
     MetadataNotAtRegionStart,
@@ -136,6 +137,9 @@ impl<'a> FrameAllocator<'a> {
         for (index, region) in regions.iter().copied().enumerate() {
             if region.frame_count == 0 {
                 return Err(FrameAllocatorError::EmptyRegion);
+            }
+            if region.base.get() < LOWER_MEMORY_LIMIT {
+                return Err(FrameAllocatorError::BelowLowerMemoryLimit);
             }
             if region.base.get() & (PAGE_SIZE - 1) != 0 {
                 return Err(FrameAllocatorError::UnalignedRegion);
@@ -250,6 +254,9 @@ impl<'a> FrameAllocator<'a> {
         let mask = 1u64 << (index % 64);
         if self.bitmap[word] & mask == 0 {
             return Err(FrameAllocatorError::DoubleFree);
+        }
+        if self.free_frames >= self.total_frames {
+            return Err(FrameAllocatorError::CorruptState);
         }
         self.bitmap[word] &= !mask;
         self.free_frames = self
@@ -508,6 +515,56 @@ mod tests {
         assert_eq!(
             FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_1000, 1)).err(),
             Some(FrameAllocatorError::MetadataNotAtRegionStart)
+        );
+    }
+
+    #[test]
+    fn rejects_any_region_below_the_project_lower_memory_limit() {
+        let mut regions = [region(0, 512)];
+        let mut bitmap = [0u64; 8];
+        assert_eq!(
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0, 1)).err(),
+            Some(FrameAllocatorError::BelowLowerMemoryLimit)
+        );
+    }
+
+    #[test]
+    fn allocations_walk_fragmented_regions_without_allocating_holes() {
+        let mut regions = [region(0x10_0000, 2), region(0x30_0000, 2)];
+        let mut bitmap = [0u64; 1];
+        let mut allocator = FrameAllocator::initialize(
+            &mut regions,
+            &mut bitmap,
+            metadata(0x10_0000, 1),
+        )
+        .unwrap();
+
+        let first = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
+        let second = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
+        let third = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
+        assert_eq!(first.start_address().get(), 0x10_1000);
+        assert_eq!(second.start_address().get(), 0x30_0000);
+        assert_eq!(third.start_address().get(), 0x30_1000);
+
+        let hole = PhysFrame::from_start_address(PhysAddr::new(0x20_0000)).unwrap();
+        assert_eq!(
+            allocator.free_frame(hole),
+            Err(FrameAllocatorError::FrameNotManaged)
+        );
+    }
+
+    #[test]
+    fn rejects_metadata_that_cannot_back_the_supplied_bitmap_slice() {
+        let mut regions = [region(0x10_0000, 4)];
+        let mut bitmap = [0u64; 1024];
+        assert_eq!(
+            FrameAllocator::initialize(
+                &mut regions,
+                &mut bitmap,
+                metadata(0x10_0000, 1)
+            )
+            .err(),
+            Some(FrameAllocatorError::InvalidMetadataRange)
         );
     }
 
