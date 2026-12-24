@@ -4,7 +4,7 @@
 //! prevalidated, sorted set of USABLE regions and reserves bitmap storage at
 //! the beginning of one such region before initialization.
 
-use crate::memory::{AddressError, Hhdm, PhysAddr, PhysRange, PAGE_SIZE};
+use crate::memory::{AddressError, Hhdm, PAGE_SIZE, PhysAddr, PhysRange};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(transparent)]
@@ -39,7 +39,11 @@ impl FrameRegion {
     };
 
     pub const fn new(base: PhysAddr, frame_count: usize) -> Self {
-        Self { base, frame_count, bit_start: 0 }
+        Self {
+            base,
+            frame_count,
+            bit_start: 0,
+        }
     }
 
     pub const fn base(self) -> PhysAddr { self.base }
@@ -188,6 +192,14 @@ impl<'a> FrameAllocator<'a> {
             return Err(FrameAllocatorError::BitmapTooSmall);
         }
 
+        let bitmap_capacity_bytes = u64::try_from(bitmap.len())
+            .map_err(|_| FrameAllocatorError::ArithmeticOverflow)?
+            .checked_mul(core::mem::size_of::<u64>() as u64)
+            .ok_or(FrameAllocatorError::ArithmeticOverflow)?;
+        if metadata.len() < bitmap_capacity_bytes {
+            return Err(FrameAllocatorError::InvalidMetadataRange);
+        }
+
         bitmap.fill(0);
         let remainder = total_frames % 64;
         if remainder != 0 {
@@ -265,7 +277,11 @@ impl<'a> FrameAllocator<'a> {
                 let frame = self.frame_at(index)?;
                 self.bitmap[word] |= mask;
                 self.free_frames -= 1;
-                self.cursor = if index + 1 == self.total_frames { 0 } else { index + 1 };
+                self.cursor = if index + 1 == self.total_frames {
+                    0
+                } else {
+                    index + 1
+                };
                 return Ok(frame);
             }
         }
@@ -388,13 +404,25 @@ mod tests {
 
         let allocated = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
         allocator.free_frame(allocated).unwrap();
-        assert_eq!(allocator.free_frame(allocated), Err(FrameAllocatorError::DoubleFree));
+        assert_eq!(
+            allocator.free_frame(allocated),
+            Err(FrameAllocatorError::DoubleFree)
+        );
         let metadata_frame = PhysFrame::from_start_address(PhysAddr::new(0x10_0000)).unwrap();
-        assert_eq!(allocator.free_frame(metadata_frame), Err(FrameAllocatorError::FrameNotManaged));
+        assert_eq!(
+            allocator.free_frame(metadata_frame),
+            Err(FrameAllocatorError::FrameNotManaged)
+        );
         let unknown_frame = PhysFrame::from_start_address(PhysAddr::new(0x50_0000)).unwrap();
-        assert_eq!(allocator.free_frame(unknown_frame), Err(FrameAllocatorError::FrameNotManaged));
+        assert_eq!(
+            allocator.free_frame(unknown_frame),
+            Err(FrameAllocatorError::FrameNotManaged)
+        );
         let unaligned_frame = PhysFrame(PhysAddr::new(0x10_1001));
-        assert_eq!(allocator.free_frame(unaligned_frame), Err(FrameAllocatorError::UnalignedFrame));
+        assert_eq!(
+            allocator.free_frame(unaligned_frame),
+            Err(FrameAllocatorError::UnalignedFrame)
+        );
     }
 
     #[test]
