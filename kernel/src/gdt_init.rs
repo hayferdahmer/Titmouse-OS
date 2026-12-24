@@ -1,7 +1,7 @@
 //! Early CPU table activation for the bootstrap processor.
 //!
-//! Static storage is kernel-owned. This module installs GDT and TSS only;
-//! M1.3b must install a complete IDT before exception-dependent operations.
+//! Static storage is kernel-owned. GDT/TSS are installed before the complete
+//! IDT; IF remains disabled throughout this initialization.
 
 use core::arch::asm;
 use core::mem::{MaybeUninit, size_of};
@@ -13,6 +13,12 @@ use kernel::gdt::{
     DescriptorTablePointer, GDT_ENTRY_COUNT, GDT_LIMIT, KERNEL_CODE_SELECTOR, KERNEL_DATA_SELECTOR,
     TSS_SELECTOR, TaskStateSegment, initial_gdt, tss_descriptor,
 };
+
+#[path = "idt_init.rs"]
+mod idt_init;
+
+#[cfg(target_os = "none")]
+core::arch::global_asm!(include_str!("trap_entry.S"));
 
 const IST_STACK_SIZE: usize = 16 * 1024;
 
@@ -51,8 +57,7 @@ unsafe extern "C" {
     fn titmouse_load_gdt_and_tss(gdtr: *const DescriptorTablePointer, tss_selector: u16);
 }
 
-/// Install the static GDT and TSS, then verify GDTR/TR and the hardware busy bit.
-/// Called once with IF=0, before LIDT is introduced.
+/// Install the GDT/TSS, then the complete IDT. Called once with IF=0.
 pub fn initialize() -> bool {
     // SAFETY: Initialization runs once on the bootstrap CPU before concurrency.
     unsafe {
@@ -168,7 +173,43 @@ pub fn initialize() -> bool {
         serial::write_str(" ist3=");
         serial::write_u64(mc_top);
         serial::write_str("\n");
+
+        if !idt_init::initialize() {
+            return false;
+        }
+        serial::write_str("TITMOUSE_IDT_OK\n");
         true
+    }
+}
+
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn titmouse_trap_dispatch(frame: *const kernel::traps::TrapFrame) {
+    if frame.is_null() {
+        serial::write_str("TITMOUSE_EXCEPTION:INVALID_FRAME\n");
+        halt_from_trap();
+    }
+
+    // SAFETY: The assembly common entry passes the address of its normalized,
+    // fully saved TrapFrame on the active kernel/IST stack.
+    let frame = unsafe { &*frame };
+    serial::write_str("TITMOUSE_EXCEPTION:vector=");
+    serial::write_u64(frame.vector);
+    serial::write_str(" error=");
+    serial::write_u64(frame.error_code);
+    serial::write_str(" rip=");
+    serial::write_u64(frame.rip);
+    serial::write_str("\nTITMOUSE_TRAP_FATAL\n");
+    halt_from_trap()
+}
+
+#[cfg(target_os = "none")]
+fn halt_from_trap() -> ! {
+    loop {
+        // SAFETY: Fatal exception path; never return to the interrupted context.
+        unsafe {
+            asm!("cli", "hlt", options(nomem, nostack));
+        }
     }
 }
 

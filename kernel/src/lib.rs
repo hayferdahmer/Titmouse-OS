@@ -9,6 +9,7 @@ pub mod gdt;
 pub mod idt;
 pub mod limine;
 pub mod memory;
+pub mod traps;
 
 pub const KERNEL_NAME: &str = "Titmouse OS";
 pub const KERNEL_ARCH: &str = "x86_64";

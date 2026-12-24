@@ -98,7 +98,12 @@ fn build_kernel() -> ExitCode {
         return build_result;
     }
 
-    verify_kernel_elf()
+    let elf_result = verify_kernel_elf();
+    if elf_result != ExitCode::SUCCESS {
+        return elf_result;
+    }
+
+    verify_trap_entry()
 }
 
 fn verify_kernel_elf() -> ExitCode {
@@ -204,6 +209,147 @@ fn verify_kernel_elf() -> ExitCode {
         println!("{segment}");
     }
     println!("M1_ELF_LAYOUT_OK");
+    ExitCode::SUCCESS
+}
+
+fn disassemble_symbol(symbol: &str) -> Result<String, String> {
+    let symbol_argument = format!("--disassemble={symbol}");
+    let output = Command::new("objdump")
+        .args(["-d", "-Mintel", &symbol_argument, KERNEL_ELF])
+        .output()
+        .map_err(|error| format!("failed to execute objdump: {error}"))?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "objdump failed for {symbol}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    let output = String::from_utf8_lossy(&output.stdout).to_ascii_lowercase();
+    Ok(output.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
+    let mut cursor = 0;
+    for instruction in instructions {
+        let Some(relative) = disassembly[cursor..].find(instruction) else {
+            return false;
+        };
+        cursor += relative + instruction.len();
+    }
+    true
+}
+
+fn verify_trap_entry() -> ExitCode {
+    let common = match disassemble_symbol("titmouse_common_trap_entry") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let expected = [
+        "push rax",
+        "push rbx",
+        "push rcx",
+        "push rdx",
+        "push rbp",
+        "push rsi",
+        "push rdi",
+        "push r8",
+        "push r9",
+        "push r10",
+        "push r11",
+        "push r12",
+        "push r13",
+        "push r14",
+        "push r15",
+        "cld",
+        "mov rdi,rsp",
+        "call",
+        "pop r15",
+        "pop r14",
+        "pop r13",
+        "pop r12",
+        "pop r11",
+        "pop r10",
+        "pop r9",
+        "pop r8",
+        "pop rdi",
+        "pop rsi",
+        "pop rbp",
+        "pop rdx",
+        "pop rcx",
+        "pop rbx",
+        "pop rax",
+        "add rsp,0x10",
+        "iretq",
+    ];
+
+    if !contains_in_order(&common, &expected) || common.contains("and rsp") {
+        eprintln!("common trap entry does not match the fixed-layout GPR/ABI/IRETQ contract");
+        eprintln!("{common}");
+        return ExitCode::FAILURE;
+    }
+
+    let no_error = match disassemble_symbol("titmouse_isr_3") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !contains_in_order(&no_error, &["push 0x0", "push 0x3", "jmp"]) {
+        eprintln!("no-error-code #BP stub does not synthesize zero + vector");
+        eprintln!("{no_error}");
+        return ExitCode::FAILURE;
+    }
+
+    let error = match disassemble_symbol("titmouse_isr_14") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !contains_in_order(&error, &["push 0xe", "jmp"]) || error.contains("push 0x0") {
+        eprintln!("hardware-error-code #PF stub has incorrect normalization");
+        eprintln!("{error}");
+        return ExitCode::FAILURE;
+    }
+
+    let software_df = match disassemble_symbol("titmouse_isr_8_noerr") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !contains_in_order(&software_df, &["push 0x0", "push 0x8", "jmp"]) {
+        eprintln!("software INT 8 test stub must use the no-error-code route");
+        eprintln!("{software_df}");
+        return ExitCode::FAILURE;
+    }
+
+    let machine_check = match disassemble_symbol("titmouse_isr_18") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !machine_check.contains("cli")
+        || !machine_check.contains("hlt")
+        || machine_check.contains("call")
+    {
+        eprintln!("#MC must remain a dedicated assembly fail-stop path");
+        eprintln!("{machine_check}");
+        return ExitCode::FAILURE;
+    }
+
+    println!("M1_TRAP_ENTRY_DISASSEMBLY_OK");
     ExitCode::SUCCESS
 }
 
@@ -545,6 +691,25 @@ mod tests {
             "TITMOUSE_BOOT_OK\n"
         );
         assert!(boot_log_has_all_markers(complete));
+    }
+
+    #[test]
+    fn disassembly_contract_checker_requires_ordered_instructions() {
+        assert!(super::contains_in_order(
+            "push rax; push rbx; cld; mov rdi,rsp; call target; iretq",
+            &[
+                "push rax",
+                "push rbx",
+                "cld",
+                "mov rdi,rsp",
+                "call",
+                "iretq",
+            ]
+        ));
+        assert!(!super::contains_in_order(
+            "push rbx; push rax; cld",
+            &["push rax", "push rbx", "cld"]
+        ));
     }
 
     #[test]
