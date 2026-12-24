@@ -321,54 +321,58 @@ fn fill_frame(frame: PhysFrame, hhdm: Hhdm, value: u8) -> bool {
     true
 }
 
-fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
+fn initialize_frame_allocator(
+    hhdm: Hhdm,
+    region_count: usize,
+) -> Option<FrameAllocator<'static>> {
     if region_count == 0 || region_count > MAX_MEMORY_MAP_ENTRIES {
         serial::write_str("TITMOUSE_ERROR:FRAME_NO_USABLE_REGIONS\\n");
-        return false;
+        return None;
     }
 
     // SAFETY: Descriptors were populated by the validated memory-map pass.
     // Interrupts are disabled and this is the only mutable view.
-    let region_pointer = unsafe { ptr::addr_of_mut!(FRAME_REGIONS).cast::<FrameRegion>() };
-    let regions = unsafe { slice::from_raw_parts_mut(region_pointer, region_count) };
+    let region_pointer = ptr::addr_of_mut!(FRAME_REGIONS).cast::<FrameRegion>();
+    let regions: &'static mut [FrameRegion] =
+        unsafe { slice::from_raw_parts_mut(region_pointer, region_count) };
 
     let mut total_candidate_frames = 0usize;
     for region in regions.iter() {
         let Some(next) = total_candidate_frames.checked_add(region.frame_count()) else {
             serial::write_str("TITMOUSE_ERROR:FRAME_COUNT_OVERFLOW\\n");
-            return false;
+            return None;
         };
         total_candidate_frames = next;
     }
     if total_candidate_frames == 0 {
         serial::write_str("TITMOUSE_ERROR:FRAME_NO_CANDIDATES\\n");
-        return false;
+        return None;
     }
 
     // Calculate capacity before reserving metadata. This overestimates the
     // final managed frame count, so it cannot under-size the bitmap.
     let Some(bitmap_words) = total_candidate_frames.checked_add(63).map(|n| n / 64) else {
         serial::write_str("TITMOUSE_ERROR:FRAME_BITMAP_SIZE\\n");
-        return false;
+        return None;
     };
     let Some(bitmap_bytes) = bitmap_words.checked_mul(core::mem::size_of::<u64>()) else {
         serial::write_str("TITMOUSE_ERROR:FRAME_BITMAP_SIZE\\n");
-        return false;
+        return None;
     };
     let Some(bitmap_bytes_u64) = u64::try_from(bitmap_bytes).ok() else {
         serial::write_str("TITMOUSE_ERROR:FRAME_BITMAP_SIZE\\n");
-        return false;
+        return None;
     };
     let Some(metadata_bytes) = bitmap_bytes_u64
         .checked_add(PAGE_SIZE - 1)
         .map(|bytes| bytes & !(PAGE_SIZE - 1))
     else {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_SIZE\\n");
-        return false;
+        return None;
     };
     if metadata_bytes == 0 {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_SIZE\\n");
-        return false;
+        return None;
     }
 
     let mut metadata_start = None;
@@ -378,7 +382,7 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
             .and_then(|frames| frames.checked_mul(PAGE_SIZE))
         else {
             serial::write_str("TITMOUSE_ERROR:FRAME_REGION_SIZE\\n");
-            return false;
+            return None;
         };
         if region_bytes >= metadata_bytes {
             metadata_start = Some(region.base());
@@ -387,11 +391,11 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
     }
     let Some(metadata_base) = metadata_start else {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_NO_FIT\\n");
-        return false;
+        return None;
     };
     let Some(metadata_end) = metadata_base.checked_add(metadata_bytes) else {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_OVERFLOW\\n");
-        return false;
+        return None;
     };
     let metadata = PhysRange {
         start: metadata_base,
@@ -401,24 +405,24 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
         hhdm.phys_range_to_virt(metadata.start, metadata.len())
     else {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_HHDM\\n");
-        return false;
+        return None;
     };
     if metadata_virtual.get() & (core::mem::align_of::<u64>() as u64 - 1) != 0
         || metadata_virtual_end.get() - metadata_virtual.get() != metadata_bytes
     {
         serial::write_str("TITMOUSE_ERROR:FRAME_METADATA_ALIGNMENT\\n");
-        return false;
+        return None;
     }
 
     // SAFETY: The bitmap backing range is inside validated USABLE memory,
     // removed from the managed set, and mapped by the active Limine HHDM.
-    let bitmap =
+    let bitmap: &'static mut [u64] =
         unsafe { slice::from_raw_parts_mut(metadata_virtual.get() as *mut u64, bitmap_words) };
     let mut allocator = match FrameAllocator::initialize(regions, bitmap, metadata) {
         Ok(allocator) => allocator,
         Err(_) => {
             serial::write_str("TITMOUSE_ERROR:FRAME_ALLOCATOR_INIT\\n");
-            return false;
+            return None;
         }
     };
 
@@ -426,21 +430,21 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
         Ok(frame) => frame,
         Err(_) => {
             serial::write_str("TITMOUSE_ERROR:FRAME_ALLOC_FIRST\\n");
-            return false;
+            return None;
         }
     };
     let second = match allocator.alloc_zeroed_frame(hhdm) {
         Ok(frame) => frame,
         Err(_) => {
             serial::write_str("TITMOUSE_ERROR:FRAME_ALLOC_SECOND\\n");
-            return false;
+            return None;
         }
     };
     let third = match allocator.alloc_zeroed_frame(hhdm) {
         Ok(frame) => frame,
         Err(_) => {
             serial::write_str("TITMOUSE_ERROR:FRAME_ALLOC_THIRD\\n");
-            return false;
+            return None;
         }
     };
 
@@ -452,23 +456,23 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
         || !frame_is_zeroed(third, hhdm)
     {
         serial::write_str("TITMOUSE_ERROR:FRAME_ZERO_OR_OWNERSHIP\\n");
-        return false;
+        return None;
     }
 
     if !fill_frame(first, hhdm, 0xa5) || allocator.free_frame(first).is_err() {
         serial::write_str("TITMOUSE_ERROR:FRAME_FREE_PATTERN\\n");
-        return false;
+        return None;
     }
     let reused = match allocator.alloc_zeroed_frame(hhdm) {
         Ok(frame) => frame,
         Err(_) => {
             serial::write_str("TITMOUSE_ERROR:FRAME_REALLOC\\n");
-            return false;
+            return None;
         }
     };
     if reused != first || !frame_is_zeroed(reused, hhdm) {
         serial::write_str("TITMOUSE_ERROR:FRAME_REZERO\\n");
-        return false;
+        return None;
     }
 
     if allocator.free_frame(reused).is_err()
@@ -476,13 +480,13 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
         || allocator.free_frame(third).is_err()
     {
         serial::write_str("TITMOUSE_ERROR:FRAME_CLEANUP\\n");
-        return false;
+        return None;
     }
 
     let stats = allocator.stats();
     if stats.allocated_frames != 0 || stats.free_frames != stats.managed_frames {
         serial::write_str("TITMOUSE_ERROR:FRAME_STATS\\n");
-        return false;
+        return None;
     }
 
     serial::write_str("TITMOUSE_FRAME_ALLOCATOR_OK regions=");
@@ -494,7 +498,7 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
     serial::write_str(" metadata=");
     serial::write_u64(metadata.start.get());
     serial::write_str("\\n");
-    true
+    Some(allocator)
 }
 
 fn halt() -> ! {
@@ -531,7 +535,11 @@ pub extern "C" fn kmain() -> ! {
         serial::write_str("TITMOUSE_ERROR:GDT_TSS_INIT\n");
         halt();
     }
-    if !initialize_frame_allocator(hhdm, usable_region_count) {
+    let Some(frame_allocator) = initialize_frame_allocator(hhdm, usable_region_count) else {
+        halt();
+    };
+    if frame_allocator.stats().free_frames == 0 {
+        serial::write_str("TITMOUSE_ERROR:FRAME_ALLOCATOR_EMPTY\n");
         halt();
     }
     serial::write_str("TITMOUSE_BOOT_OK\n");
