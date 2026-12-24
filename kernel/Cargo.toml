@@ -7,3 +7,9 @@ publish = false
 [lib]
 path = "src/lib.rs"
 crate-type = ["rlib"]
+
+[[bin]]
+name = "kernel"
+path = "src/main.rs"
+test = false
+bench = false
