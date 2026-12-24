@@ -5,7 +5,11 @@ use core::mem::align_of;
 use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 
-use kernel::gdt::{\n    self, DescriptorTablePointer, TaskStateSegment, GDT_LIMIT, GDT_ENTRY_COUNT,\n    KERNEL_CODE_SELECTOR, KERNEL_DATA_SELECTOR, TSS_SELECTOR,\n};\nuse kernel::limine;
+use kernel::gdt::{
+    self, DescriptorTablePointer, TaskStateSegment, GDT_LIMIT, GDT_ENTRY_COUNT,
+    KERNEL_CODE_SELECTOR, KERNEL_DATA_SELECTOR, TSS_SELECTOR,
+};
+use kernel::limine;
 use kernel::memory::{Hhdm, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, VirtAddr};
 mod serial;
 
