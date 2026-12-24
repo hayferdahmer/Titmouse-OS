@@ -50,7 +50,7 @@ Huge pages можно добавить позднее отдельным опт�
 До построения/активации проверяются:
 - максимальный extended CPUID leaf;
 - `CPUID.80000001H:EDX[20]` — NX support;
-- `CPUID.80000008H:EAX[7:0]` — MAXPHYADDR, если leaf доступен согласно CPU baseline;
+- `CPUID.80000008H:EAX[7:0]` — MAXPHYADDR; отсутствие leaf `0x80000008` на выбранном CPU baseline означает fail-closed;
 - Limine Paging Mode = 4-level и `CR4.LA57=0`;
 - `CR4.PAE=1`, `CR4.PCIDE=0`.
 
@@ -95,7 +95,7 @@ NXE никогда не устанавливается до успешной CPU
 - добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header и запросить 128 KiB;
 - добавить assembly entry stub `titmouse_entry`, который захватывает исходный RSP **до Rust prologue**, затем передаёт его в `kmain(initial_rsp)`;
 - сохранить Limine stack size и initial RSP в kernel-owned boot state;
-- вычислить page-aligned virtual range, покрывающий `[initial_rsp - requested_stack_size, initial_rsp + 8)` с checked arithmetic;
+- вычислить `stack_top = initial_rsp + 8` (Limine уже положил invalid return address), затем page-aligned range, покрывающий `[stack_top - requested_stack_size, stack_top)` с checked arithmetic;
 - проверить, что RSP — canonical upper-half HHDM address: `Hhdm::virt_to_phys(initial_rsp)` должен успешно вернуть физический адрес, а преобразование диапазона должно быть линейным;
 - проверить, что весь соответствующий physical range лежит в validated `BOOTLOADER_RECLAIMABLE` memory-map entry и не пересекается с USABLE/другими типами;
 - отобразить **только эти страницы текущего stack** в HHDM как RW+NX. Остальные BOOTLOADER_RECLAIMABLE ranges не отображать;
@@ -103,7 +103,7 @@ NXE никогда не устанавливается до успешной CPU
 
 Pinned Limine Base Revision 6 protocol определяет RSP как stack в BOOTLOADER_RECLAIMABLE memory, минимум 64 KiB либо размер из Stack Size request. Сам факт, что stack находится в BOOTLOADER_RECLAIMABLE, не доказывает, что RSP является HHDM address; это отдельный runtime precondition, который проверяется до построения/активации root. Если RSP не преобразуется через HHDM или не принадлежит ожидаемому диапазону, M1.4b fail-closed и CR3 не переключает. Нельзя компенсировать это identity mapping в нижней половине.
 
-Stack Size request нужен для точной границы; отдельный contiguous allocator не требуется. Stack физические страницы не принадлежат FrameAllocator и не освобождаются в M1.4b.
+Stack Size request нужен для точной границы; response pointer и revision проверяются до использования. В request задаётся 128 KiB. Отдельный contiguous allocator не требуется. Stack физические страницы не принадлежат FrameAllocator и не освобождаются в M1.4b.
 
 ### 2.5. TLB
 
