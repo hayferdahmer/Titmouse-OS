@@ -1,6 +1,6 @@
 # Загрузочная архитектура: Limine и x86-64
 
-Статус: архитектурное решение принято. M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены в main через PR #2–#7. Runtime exception implementation M1.3b.2–M1.3c находится в PR #8–#10 и пока не объединена. M1.4a frame allocator прошёл exact-head CI/QEMU в Draft PR #11, но не входит в main. Связанные решения: DEC-001 (x86-64), DEC-003 (микроядро), DEC-005 (Limine).
+Статус: архитектурное решение принято. M1.1a–M1.1c, M1.2, M1.3a–M1.3c и M1.4a объединены в main через PR #2–#10 и #12. Runtime IDT/exception foundation подтверждён exact-head M0/M1/QEMU; M1.4a bitmap frame allocator также прошёл M0/M1/QEMU. Собственные page tables, CR0.WP/NXE и CR3 handoff относятся к следующему этапу M1.4b и ещё не реализованы. Связанные решения: DEC-001 (x86-64), DEC-003 (микроядро), DEC-005 (Limine).
 
 ## 1. Назначение
 
@@ -84,8 +84,9 @@ Limine сам по себе не утверждает полную цепочк�
 1. Собрать минимальный Rust kernel ELF и загрузить его через Limine в QEMU.
 2. Вывести диагностическое сообщение в serial.
 3. Проверить memory map и HHDM до дальнейшего использования.
-4. Установить собственные GDT/TSS/IST/IDT и exception handlers (M1.3).
-5. Реализовать physical reservation/ownership map и frame allocator отдельными этапами.
+4. Установить собственные GDT/TSS/IST/IDT и exception handlers (M1.3); runtime IDT, stubs, #BP/#PF handlers, CR2 capture и genuine #DF/IST1 уже объединены в main (PR #6–#10).
+5. Использовать M1.4a bitmap frame allocator из main (PR #12) для validated USABLE frames; полный reclaim, DMA/contiguous pools и SMP ownership/synchronization остаются отдельными этапами.
+6. Построить собственные 4-level page tables, применить NX/W^X и выполнить контролируемый CR3 handoff в M1.4b.
 6. После появления собственных page tables определить framebuffer mapping и вывести диагностический экран с проверкой формата.
 7. Загрузить тестовый модуль, проверить его metadata и целостность.
 8. Создать первый изолированный user-space процесс init и передать ему минимальные capabilities.
