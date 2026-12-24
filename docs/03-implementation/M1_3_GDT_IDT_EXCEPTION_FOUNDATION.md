@@ -1,6 +1,6 @@
 # M1.3 — GDT, TSS/IST и обработка исключений x86-64
 
-Статус main: **M1.3a и M1.3b.1 объединены (PR #6 и #7).** M1.3b.1 добавляет host-testable IDT gate/table foundation, но не активирует IDT. M1.3b.2, M1.3b.3 и M1.3c реализованы в PR #8–#10 и имеют exact-head CI/QEMU PASS по отчётам Actions, однако пока не входят в main.
+Статус main: **M1.3a–M1.3c объединены (PR #6–#10).** PR #7 добавил host-testable IDT descriptor/table foundation; PR #8–#10 добавили runtime LIDT/IDTR activation, normalized assembly entry stubs, Rust handlers, #BP recovery, #PF CR2 capture и genuine hardware #DF на IST1. Все три PR прошли exact-head M0 и M1 UEFI/QEMU до merge; объединённая цепочка повторно проверена в M1 QEMU run #51615281805 вместе с M1.4a allocator.
 База M1.3a: M1.2 merged main. Историческая реализация — PR #6; IDT foundation — PR #7.
 Архитектурная основа: DEC-001…DEC-055. Этот этап не меняет утверждённые решения.
 
@@ -77,7 +77,7 @@ Error-code vector set должен быть сверён с выбранным x
 
 M1.3a: сохранить UART; создать статические GDT/TSS/IST; выполнить LGDT → far reload CS → reload DS/ES/SS → LTR; выполнить SGDT/STR readback; вывести TITMOUSE_GDT_OK и TITMOUSE_TSS_OK только после проверки.
 
-M1.3b: инициализировать все IDT entries; проверить gate metadata; выполнить LIDT только после успешной загрузки TSS; вывести TITMOUSE_IDT_OK только после проверки IDTR.
+M1.3b.1 строит и проверяет все IDT entries; M1.3b.2 загружает IDT через LIDT после успешной загрузки TSS, проверяет IDTR и выводит TITMOUSE_IDT_OK. Runtime IDT activation теперь входит в main через PR #8.
 
 M1.3a не выполняет LIDT: IDT ещё не существует. IF остаётся 0. TITMOUSE_BOOT_OK для завершения M1.3 будет означать успешное завершение M1.2 validations и всей exception foundation.
 
@@ -94,7 +94,7 @@ M1.3a не выполняет LIDT: IDT ещё не существует. IF о�
 
 Изолированные тестовые образы/режимы:
 - **#BP:** выполнить INT3, обработчик выводит `TITMOUSE_EXCEPTION_BP`, корректно возвращается, затем kernel выводит `TITMOUSE_FAULT_TEST_BP_OK`.
-- **#UD:** выполнить UD2; обработчик выводит `TITMOUSE_EXCEPTION_UD` и завершает тест контролируемым halt/test exit.
+- **#UD:** отдельный controlled test profile остаётся возможным расширением; текущая обязательная QEMU acceptance matrix проверяет #BP, #PF и genuine #DF.
 - **#PF:** вызвать гарантированно unmapped access только после проверки тестового адреса/карты; обработчик фиксирует CR2 и error code, затем controlled halt/test exit. Не предполагать, что произвольный адрес unmapped.
 - **#DF:** отдельный тестовый образ должен детерминированно вызвать аппаратный double fault во время доставки/обработки другого исключения при сохранённом корректном #DF gate/IST. INT 8 может проверить software delivery через vector-8 gate и выбор IST, но не доказывает аппаратную генерацию #DF; эти результаты нельзя смешивать. Не использовать случайное переполнение стека как единственное доказательство. Проверить маркер `TITMOUSE_EXCEPTION_DF` и отсутствие Triple Fault/reset/timeout.
 - Тестовые сценарии включать compile-time features или отдельными xtask build profiles; стандартный boot не должен намеренно fault-ить.
@@ -113,14 +113,14 @@ M1.3a не выполняет LIDT: IDT ещё не существует. IF о�
 
 ## 8. M1.3a implementation snapshot
 
-В текущем кодовом срезе добавлены pure descriptor constructors и host tests в kernel/src/gdt.rs, статические GDT/TSS/три IST-стека по 16 KiB, установка GDT через LGDT/far return, загрузка TSS через LTR и SGDT/STR readback в serial. QEMU smoke теперь требует TITMOUSE_GDT_OK и TITMOUSE_TSS_OK. Это описание реализации, не утверждение о прохождении CI/QEMU: acceptance подтверждается только конкретными Actions runs для текущего HEAD.
+В main находятся pure descriptor constructors и host tests в kernel/src/gdt.rs, статические GDT/TSS/три IST-стека по 16 KiB, установка GDT через LGDT/far return, загрузка TSS через LTR и SGDT/STR readback. Runtime IDT и exception entry реализованы в idt_init.rs, trap_entry.S и traps.rs: 256 gates загружаются через LIDT; assembly нормализует vector/error-code frame, сохраняет GPR, выполняет CLD и соблюдает Rust ABI alignment; #PF захватывает CR2 до Rust diagnostics. QEMU profiles проверяют #BP/IRETQ recovery, #PF diagnostics и genuine #DF escalation on IST1.
 
 Host tests покрывают selector arithmetic, L/D/G/P/DPL/type bits, TSS descriptor address round-trip на 0xffff_8000_1234_5678, TSS size/offsets/alignment, iomap_base=104, GDTR size и GDT limit.
 
 ## 9. Не входит и последующие этапы
 
 - PHYS-01: полная reservation/ownership map.
-- PHYS-02: bitmap frame allocator.
+- M1.4a: initial bitmap frame allocator is merged separately (PR #12); full reservation/ownership map, stale-handle generation tracking and SMP allocator remain future work.
 - Собственные page tables, VM, guard pages, heap.
 - SMEP/SMAP activation и user-pointer access wrappers.
 - SYSCALL/SYSRET ABI и Ring 3.
@@ -190,14 +190,23 @@ M1.3b.1 adds pure, host-testable IDT descriptor construction in `kernel/src/idt.
 - Validates nonzero canonical 48-bit handler addresses and IST index 0..=7.
 - Table builder rejects the entire table if any vector has an invalid handler or IST assignment; no partially initialized table is accepted.
 - Host tests cover layout, descriptor fields, reserved bits, handler round-trip, IST assignments, complete population and IDTR pointer.
-- This slice does **not** execute LIDT, does not yet install runtime stubs, and does not claim an active IDT.
+- **Historical scope of M1.3b.1 only:** this descriptor/table substep does not execute LIDT or install runtime stubs. The subsequent M1.3b.2–M1.3c steps do so and are now merged in main.
 - The Rust `x86_64-unknown-none` target already specifies no red zone and, by default, emits no vector/FPU registers. Do not add blanket `-soft-float` or ABI-changing target flags without separate review. CI must later inspect generated exception-path machine code and retain this target baseline.
 
 
-## 13. Main integration status after PR #1–#7
+## 13. Historical main integration status after PR #1–#7
 
 - M1.3a GDT/TSS/IST is in main through PR #6. Its acceptance evidence remains M0 CI #210 and M1 QEMU #54 on implementation commit `cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f`; this is QEMU/OVMF evidence, not physical hardware.
 - M1.3b.1 descriptor construction/table validation is in main through PR #7. The IDT has 256 host-validated 16-byte entries, canonical handler checks, DPL0 Interrupt Gate encoding, IST validation and IDTR descriptor construction. This slice deliberately does not execute LIDT.
 - PR #7 exact-head checks: M0 CI run [#227](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51590336088) PASS; M1 UEFI/QEMU run [#60](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51590336004) PASS. The main merge commit is `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; main M0 push CI #335 also passed.
-- M1.3b.2–M1.3c are intentionally not described as part of main. Their implementation and QEMU scenarios live in PR #8–#10 and must be integrated/revalidated before M1.4b relies on runtime #PF diagnostics.
-- M1.4a may develop independently from the merged main baseline; M1.4b page-table/permission fault tests depend on runtime exception support and therefore must wait for the #8–#10 integration gate.
+- This section records the historical state immediately after PR #1–#7; it is superseded by the current integration snapshot below.
+
+
+## 14. Runtime exception integration in main (2026-12-24)
+
+- PR #8 (`b5468bd5652e7fb9efb63eab5be5545ffb141e17`) integrates runtime IDT activation, IDTR readback and audited normalized entry stubs.
+- PR #9 (`3585b324f4495292aa26aea494c774e9fd5468d9`) integrates Rust exception handlers, safe #BP return and early CR2 capture for #PF.
+- PR #10 (`4e0697b84ef48fea767f0f2ff84a38151366059f`) integrates a deterministic genuine hardware #DF escalation test using IST1; software INT 8 is not treated as proof of hardware #DF.
+- All three rebased PR heads passed M0 and M1 UEFI/QEMU before merge. The merged runtime exception foundation was re-exercised in M1 run [#51615281805](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51615281805): #BP, #PF and #DF profiles all passed with their required success markers.
+- The current implementation remains IF=0 and does not enable external IRQs, APIC/PIC, scheduler, Ring 3, SYSCALL/SYSRET, SMEP/SMAP or user-space memory access.
+- Main integration commits: PR #8 `521611d2ad5a02dd30461e7339cbb48d78d8a2e9`; PR #9 `31c8d5214d68c9b7b3e77bdf95796a7ad3fc2043`; PR #10 `516d0ba581c122b675f776f536be6bc90867a7ae`.
