@@ -3,6 +3,26 @@
 Статус: предварительная архитектурная дорожная карта. Календарные сроки не назначаются без подтверждённых оценок.
 
 ## Этап 0 — проектная основа
+
+**Текущий статус разработки: M0 — Engineering Baseline COMPLETE (CI PASS); M1 — Bootable Rust Skeleton NEXT.**
+Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
+
+### M0 — Engineering Baseline
+- [x] Создать Cargo workspace и минимальные kernel/xtask crates.
+- [x] Проверить Stable Rust и официальный target x86_64-unknown-none; закрепить точную версию toolchain (Rust 1.100.1).
+- [x] Закрепить Limine v12.12.0, protocol base revision 6, verified protocol source commit и минимальный in-tree 0BSD Rust ABI binding; сторонний limine crate не принят из-за nightly feature.
+- [x] Закрепить Limine host tool release, checksum, signing fingerprint и license notices; QEMU/OVMF/xorriso pins перенесены в M1 до первого QEMU boot.
+- [x] Добавить Cargo.lock, форматирование, базовые host tests и CI build checks (M0 CI PASS).
+- [x] Описать локальный build path и подтвердить pinned CI workspace/target checks (M0_VERIFY_OK).
+
+### M1 — Bootable Rust Skeleton
+- [ ] Собрать минимальный no_std kernel ELF для x86_64-unknown-none.
+- [ ] Создать boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64.
+- [ ] Получить проверяемый UART marker и контролируемый halt/error path.
+- [ ] Валидировать Limine responses, memory map и HHDM до использования адресов/диапазонов.
+- [ ] Добавить QEMU smoke test с timeout, serial marker и корректной обработкой isa-debug-exit.
+- [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
+
 - [x] x86-64 и принцип HAL.
 - [x] Гибридная совместимость с Windows-приложениями.
 - [x] Микроядерная архитектура.
