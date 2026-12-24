@@ -404,7 +404,7 @@ mod tests {
         );
         assert_eq!(
             hhdm.phys_to_virt(PhysAddr::new(0x0000_8000_0000_0000)),
-            Err(AddressError::NonCanonicalResult)
+            Err(AddressError::Overflow)
         );
     }
 
@@ -476,6 +476,28 @@ mod tests {
                 entry(0x102000, 0x2000, 1)
             ]),
             Err(MemoryMapError::UsableOverlap)
+        );
+    }
+
+    #[test]
+    fn rejects_bootloader_reclaimable_overlap_with_reserved_region() {
+        assert_eq!(
+            validate_memory_map(&[
+                entry(0x100000, 0x3000, 5),
+                entry(0x102000, 0x2000, 1)
+            ]),
+            Err(MemoryMapError::ExclusiveRegionOverlap)
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_usable_entries() {
+        assert_eq!(
+            validate_memory_map(&[
+                entry(0x100000, 0x2000, 0),
+                entry(0x100000, 0x2000, 0)
+            ]),
+            Err(MemoryMapError::ExclusiveRegionOverlap)
         );
     }
 
