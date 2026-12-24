@@ -756,3 +756,40 @@ NIST SP 800-57, TUF, Uptane и AWS tough — исследовательские/
 - Тестировать partial Root quorum loss, Root threshold compromise, Emergency Root compromise/unavailability, delayed/replayed/conflicting metadata, network isolation, stale clients, power loss на каждом шаге ceremony, owner cancellation, TPM unavailable/clear/lockout и восстановление после частично завершённой транзакции.
 - TUF описывает обычную последовательную Root rotation и прямо отмечает, что восстановление после компрометации порога Root keys чрезвычайно сложно; Emergency Root и owner ceremony — дополнительная архитектура Titmouse OS, а не встроенная гарантия TUF. NIST SP 800-193 поддерживает разделение Root of Trust for Update/Detection/Recovery и локальный физически авторизованный путь в соответствующих сценариях. Uptane — ориентир для разделения ролей и проверки метаданных, но не готовый протокол восстановления Offline Root Titmouse OS.
 - Все утверждения остаются архитектурными требованиями до реализации и fault-injection тестов.
+
+
+### DEC-044 — первоначальный источник доверия внешнего Recovery (вопрос 19/30)
+Выбрана гибридная модель: platform firmware verification (если поддерживается и квалифицирована), независимый Recovery Root и обязательное физически подтверждённое out-of-band доверие владельца при полном re-anchoring. Это дополняет DEC-043 и уточняет DEC-019/DEC-020; не предполагает одинаковые возможности каждой UEFI-платформы.
+
+**1. Platform trust — условный первый эшелон**
+- UEFI Secure Boot может проверять EFI executable до передачи ему управления в пределах firmware policy и enrolled signature databases. Это полезный первый барьер, но не доказательство безопасности всего Recovery image/его модулей/конфигурации.
+- PK, KEK, db, dbx и другие UEFI authenticated variables имеют различные роли и семантику. Их изменение зависит от User/Setup Mode, authenticated-variable rules и реализации firmware. MOK — механизм отдельных загрузочных цепочек, не универсальная функция UEFI и не обязательная часть Titmouse OS.
+- На каждой поддерживаемой платформе отдельно квалифицируются Secure Boot state, owner key enrollment, revocation/dbx updates, firmware reset/clear behavior, boot manager signature validation и фактическая цепочка до Recovery. Если ключ владельца нельзя enroll/управлять безопасно, platform tier помечается unavailable/degraded; Secure Boot нельзя считать включённым только по наличию UEFI.
+- Limine остаётся bootloader/protocol, а не самостоятельным Root of Trust. Нужно доказать, какие именно EFI binaries, config, kernel, Recovery payload и modules проверяются в выбранной конфигурации.
+
+**2. Независимый Recovery Root**
+- Отдельный пороговый Recovery Root подписывает только минимальные Recovery images/manifests и их допустимые обновления. Он не подписывает обычные OS releases, не совпадает с vendor Offline Root/Emergency Root и не делегирует им полномочия.
+- Recovery trust metadata включает product/platform compatibility, image digest, component/module digests, version/security version, ABI, keyset version, expiry/freshness policy и допустимый recovery action. Подпись без scope/compatibility/rollback checks недостаточна.
+- Recovery Root имеет отдельные custodians, offline storage, ceremony, revocation/rotation and disaster-recovery procedures. Независимость проверяется по общим зависимостям: люди, workstation, HSM, backup, identity provider, source/build pipeline и канал доставки.
+- Старый, отозванный или уязвимый Recovery image не принимается только потому, что его подпись математически валидна. Проверяются recovery security version и DEC-038…DEC-041 rollback state. При отсутствии qualified monotonic anchor честно показывается degraded anti-rollback level; Recovery availability нельзя разрушать без совместимого проверенного fallback.
+
+**3. Owner out-of-band ceremony**
+- При полной утрате доверия к vendor Offline Root и Emergency Root владелец физически инициирует Recovery и сверяет отпечаток Recovery image и нового trust anchor с заранее опубликованным/выданным независимым эталоном. Эталон должен быть получен вне той же потенциально скомпрометированной цепочки доставки.
+- Несколько HTTPS/Tor/Git зеркал не являются независимыми автоматически. Нужно учитывать общий signing key, account, CI, hosting control plane и компрометацию канала публикации. Предпочтительны заранее сохранённый recovery card/printed fingerprint или иной ранее аутентифицированный out-of-band reference; цифровой второй канал допустим только после оценки независимости.
+- SHA-256 — консервативный совместимый fingerprint candidate; алгоритм/кодирование/длина отображения/SAS UX не утверждаются этим решением. Короткий код/QR — только средство сравнения полного криптографического значения, не самостоятельный trust anchor.
+- После совпадения владелец явно подтверждает trust re-anchoring; отказ/несовпадение/неоднозначность прекращают процедуру без замены ключей. Ceremony фиксирует идентификатор образа, digest, новый Root fingerprint, Security Epoch transaction и факт подтверждения, но не сохраняет пароль/Recovery Key в audit.
+
+**4. Pre-Trust Isolation и доступ к данным**
+- До полной проверки Recovery chain и явного разрешения соответствующей операции среда Recovery работает в pre-trust isolation: не запрашивает пользовательский пароль/Recovery Key, не получает ключи cryptod, не вызывает TPM-assisted unlock и не монтирует пользовательский том в расшифрованном виде.
+- После успешной проверки Recovery и доверенного решения владельца доступ к пользовательскому томy допускается только отдельной интерактивной процедурой DEC-015/DEC-016. TPM-assisted unlock не включается автоматически в Recovery; применяются integrity/measurement policy и правила DEC-036/DEC-042.
+- Само перечисление/обнаружение block device не предоставляет capability на чтение plaintext. Diagnostic path до unlock работает с метаданными, необходимыми для проверки, без раскрытия пользовательских секретов.
+
+**5. Reproducible Recovery builds**
+- Recovery image включается в reproducible/hermetic build scope по DEC-029/BUILD_AND_RELEASE. Требуются pinned inputs/toolchain, source-to-artifact provenance, SBOM, независимые builders, сравнение digest и документирование non-deterministic inputs.
+- Побайтовая воспроизводимость является целью и критерием, который нужно продемонстрировать независимыми сборками; она не объявляется достигнутой заранее. Reproducibility подтверждает соответствие артефакта заявленным исходникам/build recipe в пределах проверенной цепочки, но не доказывает отсутствие вредоносного исходного кода, compiler compromise или дефекта спецификации.
+- Если reproducible build недостижим для конкретного артефакта, отклонения и альтернативные доказательства должны быть явно документированы; fingerprint по независимому каналу остаётся обязательным для owner ceremony.
+
+**6. Platform capability levels and validation**
+- Recovery reports actual verification profile: firmware Secure Boot qualified/unavailable, Recovery Root verification status, owner OOB confirmation status, monotonic anti-rollback level. Отсутствующая функция не маскируется как PASS.
+- Fault injection: Secure Boot disabled/Setup Mode/firmware reset, unknown/revoked EFI signer, modified config/module, Recovery Root threshold loss, valid signature with stale vulnerable image, wrong OOB fingerprint, compromised mirror, owner cancellation, TPM absent/clear/lockout, pre-trust data access attempts, non-reproducible build and interrupted trust re-anchoring.
+- UEFI Secure Boot, NIST SP 800-193, Tails image verification and RFC 9019 are references for specific mechanisms; none alone defines the complete Titmouse OS Recovery trust ceremony. Requirements remain architectural until implementation and platform qualification.
