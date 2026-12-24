@@ -177,8 +177,9 @@ M0 не является готовым ядром и не реализует ke
 - M0 — complete; pinned Rust 1.100.1 Stable CI baseline passed.
 - M1.1a — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/2.
 - M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
-- M1.1c implementation is in Draft PR #4: Limine v12.12.0 archive verification, UEFI image builder, per-run OVMF_VARS copy, bounded QEMU marker test and boot evidence artifact are added.
-- First QEMU boot is not yet verified. Do not mark M1.1c complete until a successful CI run contains both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK.
+- M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
+- The current PR head 89c957d7ca93003dc914059518665a232d2b7c9f changes only CI trigger/concurrency behavior after the successful boot. M0 CI passed on this current head; the M1 workflow revalidation for this exact head is pending.
+- M1.1c first-boot objective is demonstrated; full M1 bootable-skeleton acceptance is still pending M1.2 memory-map/HHDM validation and later negative/fault tests.
 - PR #1, #2, #3 and #4 remain Draft and unmerged; main is unchanged.
 
 
