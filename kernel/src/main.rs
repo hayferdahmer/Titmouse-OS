@@ -7,6 +7,7 @@ use core::ptr::{self, NonNull};
 
 use kernel::limine;
 use kernel::memory::{Hhdm, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, VirtAddr};
+mod gdt_init;
 mod serial;
 
 /// Read a Limine response pointer after checking its HHDM provenance and alignment.
@@ -285,7 +286,7 @@ pub extern "C" fn kmain() -> ! {
         halt();
     }
 
-    if !initialize_gdt_tss() {
+    if !gdt_init::initialize() {
         serial::write_str("TITMOUSE_ERROR:GDT_TSS_INIT\n");
         halt();
     }
