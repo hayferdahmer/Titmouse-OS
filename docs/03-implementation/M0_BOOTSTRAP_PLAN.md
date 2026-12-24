@@ -1,6 +1,6 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0 и M1.1a–M1.1c реализованы; первый UEFI/QEMU boot и повторный CI на HEAD PR #4 PASS. M1.2 Memory Map/HHDM Validation — в разработке в Draft PR #5.**
+Статус: **M0, M1.1a–M1.1c и начальный M1.2 validation slice PASS. PR #5 остаётся Draft для review; allocator и memory reclaim не реализуются на этом этапе.**
 Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
@@ -101,18 +101,16 @@ M0 не является готовым ядром и не реализует ke
 - CI требует оба маркера, сохраняет serial evidence и имеет ограниченный timeout.
 - Сборка ELF и реальная загрузка остаются разными acceptance gates.
 
-### M1.2 — Memory Map/HHDM Validation (реализуется в PR #5)
-- Проверить Limine HHDM и Paging Mode responses; текущая конфигурация явно закрепляет x86-64 four-level paging.
-- Использовать PhysAddr/VirtAddr newtypes и проверяемые HHDM преобразования с checked arithmetic и canonicality checks.
-- Проверить полные диапазоны response structures, pointer array и каждой MemoryMapEntry до чтения.
-- Ограничить entry_count защитным пределом; проверять null, alignment, zero length, base + length overflow и поддерживаемые response revisions.
-- Проверить гарантии Limine Base Revision 6: сортировку по base; page alignment и отсутствие пересечений для USABLE и BOOTLOADER_RECLAIMABLE.
-- Не «чинить» нарушение протокола сортировкой или догадками: malformed map приводит к отказу загрузки.
-- Разрешать overlap между non-usable entries: спецификация Limine допускает его. Не-usable и unknown types никогда не становятся allocatable.
-- Считать только USABLE немедленно пригодной памятью; исключать диапазон ниже 1 MiB. ACPI/bootloader reclaimable не освобождать в M1.2.
-- Host tests покрывают overflow, zero length, сортировку, выравнивание, пересечения, duplicate usable entries, unknown types, lower-MiB exclusion и HHDM boundaries.
-- QEMU smoke gate требует HHDM, paging-mode, memory-map и boot-success markers.
-- Не создавать allocator и не освобождать память в M1.2. Bitmap Frame Allocator — отдельный следующий этап после полной reservation map.
+### M1.2 — Memory Map/HHDM Validation (initial acceptance PASS в PR #5)
+- Limine Paging Mode Request revision 1 явно фиксирует x86-64 four-level paging; unsupported mode отвергается.
+- PhysAddr/VirtAddr и Hhdm API проверяют checked arithmetic, 48-bit canonicality, round-trip и полные диапазоны.
+- Response structures, pointer array и каждый MemoryMapEntry проверяются до использования; entry_count ограничен 4096.
+- Limine Base Revision 6 guarantees проверяются: sorted base; page alignment и отсутствие пересечений для USABLE и BOOTLOADER_RECLAIMABLE. Non-usable overlaps допустимы.
+- Unknown types treated as reserved; только USABLE входит в immediate candidate summary; первые 1 MiB исключены.
+- 24 kernel tests и 3 xtask tests прошли; включая overflow, zero length, сортировку, выравнивание, пересечения, duplicate usable, non-usable overlaps, holes, unknown types, lower-MiB exclusion и HHDM boundaries.
+- UEFI/QEMU run 51584269894 на code HEAD fa939509f5eb901a02710a179eb761650cefa8e4 подтвердил все пять markers: ENTRY, HHDM, PAGING_MODE_4LVL, MEMMAP и BOOT_OK. Limine signature/checksum, ISO build, ELF checks и evidence upload PASS.
+- Наблюдаемая QEMU memory map: 32 entries, 8 USABLE entries, 216801280 allocatable candidate bytes после исключения первого MiB. Это результат конкретной виртуальной конфигурации, не универсальная характеристика оборудования.
+- M1.2 не создаёт allocator, не освобождает Bootloader/ACPI Reclaimable и не строит page tables. Эти действия требуют отдельного reservation/ownership design и последующих этапов.
 
 ### M1.3 — framebuffer (опционально после UART)
 - Проверить count, pointer, dimensions, pitch, bpp, memory model, channel masks и overflow при вычислении размера.
@@ -187,8 +185,8 @@ M0 не является готовым ядром и не реализует ke
 - M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
 - The PR #4 final head 5d732bbd6d4efe9af09953982bd062f04b37d1ad passed both M0 CI and M1 UEFI/QEMU CI (run 51580831595).
 - M1.1c first-boot objective is demonstrated. Full M1 acceptance is pending M1.2 validation and its QEMU/negative-test evidence.
-- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. PR #5 is being prepared; no changes to main.
-- PR #1–#4 remain Draft and unmerged.
+- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. Draft PR #5 code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894. No changes to main.
+- PR #1–#5 remain Draft and unmerged.
 
 
 ## 14. CI workflow governance
@@ -197,4 +195,4 @@ M0 не является готовым ядром и не реализует ke
 - M0 CI remains a fast formatting, host-test and ELF build gate.
 - M1.1c adds verified Limine inputs, UEFI image creation, bounded QEMU boot and retained serial evidence.
 - No formatter auto-commit, bot merge, auto-release or signing key in ordinary CI.
-- M1.1c workflow is implemented in Draft PR #4; M0 and M1 workflows both passed on its final HEAD. M1.2 extends the QEMU smoke assertions to require HHDM and memory-map markers.
+- M1.1c workflow is implemented in Draft PR #4; M0 and M1 workflows passed on its final HEAD. M1.2 extends the QEMU smoke assertions to require HHDM, explicit paging mode, memory map and boot-success markers; latest M1.2 run passed on code HEAD fa939509f5eb901a02710a179eb761650cefa8e4.
