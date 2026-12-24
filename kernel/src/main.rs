@@ -11,7 +11,6 @@ use kernel::gdt::{
 };
 use kernel::limine;
 use kernel::memory::{Hhdm, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, VirtAddr};
-mod gdt_init;
 mod serial;
 
 const IST_STACK_SIZE: usize = 16 * 1024;
@@ -428,7 +427,7 @@ pub extern "C" fn kmain() -> ! {
         halt();
     }
 
-    if !gdt_init::initialize() {
+    if !initialize_gdt_tss() {
         serial::write_str("TITMOUSE_ERROR:GDT_TSS_INIT\n");
         halt();
     }
