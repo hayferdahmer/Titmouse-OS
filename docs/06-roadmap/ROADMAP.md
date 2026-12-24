@@ -5,7 +5,9 @@
 ## Этап 0 — проектная основа
 
 **Текущий статус main: PR #1–#10 и PR #12 объединены. M1.3 runtime exception foundation и M1.4a bitmap frame allocator прошли exact-head M0/M1 UEFI/QEMU. Их интеграция завершена; следующий не реализованный этап — M1.4b: собственные 4-level page tables, NXE/WP, permission-aware HHDM aliases и CR3 handoff.**
-Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
+Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md). Проектный план следующего среза: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](../03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
+
+Историческая трассируемость: PR #8–#10 вошли в main консолидированными коммитами, поэтому промежуточные состояния этих PR не восстанавливаются через `git bisect` по main. Исходные SHA, обсуждения и CI evidence сохранены в [PR #8](https://github.com/hayferdahmer/Titmouse-OS/pull/8), [PR #9](https://github.com/hayferdahmer/Titmouse-OS/pull/9) и [PR #10](https://github.com/hayferdahmer/Titmouse-OS/pull/10).
 
 ### M0 — Engineering Baseline
 - [x] Создать Cargo workspace и минимальные kernel/xtask crates.
