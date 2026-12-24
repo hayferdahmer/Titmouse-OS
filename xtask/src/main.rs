@@ -140,7 +140,9 @@ fn verify_kernel_elf() -> ExitCode {
     }
 
     let program_headers = match Command::new("readelf").args(["-lW", ELF_PATH]).output() {
-        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
         Ok(output) => {
             eprintln!(
                 "readelf -lW failed: {}",
