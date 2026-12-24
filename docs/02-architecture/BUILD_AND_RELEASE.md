@@ -139,3 +139,24 @@ Recovery images and their build provenance require independent verification. Rep
 Transparency evidence (for example, Rekor or SCITT statements) can make signed events and supply-chain claims auditable. It does not independently authenticate the initial issuer or prove statement truth. RFC 9162 is scoped to TLS Certificate Transparency; SCITT RFC 9943 and RFC 10103 address supply-chain statements/transparency workflows. The owner re-anchoring policy must verify issuer identity, statement policy, inclusion/consistency and independent witnesses separately.
 
 A future Read-Only Data Rescue artifact is a separate product of the Recovery build pipeline. It must have its own provenance, trust verification, minimal capability scope and tests proving source block/FS read-only behavior, no journal replay/repair, explicit export target authorization and no modification of boot partitions or trust anchors. It may access cryptod keys only after the environment passes the required trust ceremony and the owner explicitly authorizes data rescue. No pre-trust password prompt, TPM-assisted unlock or plaintext mount.
+
+
+
+
+## Recovery Root category quorum — DEC-047
+The Root acceptance policy is category-based, not a raw signature count. Authorization/identity continuity is mandatory: evidence that the authority assigning the replacement Root is entitled to do so and that the key belongs to the Titmouse OS trust domain. A new key cannot authenticate itself.
+
+Corroboration categories are distinct:
+- Platform/execution integrity (qualified Secure Boot and TPM measurements) attests a platform chain/state, not project-key identity.
+- Transparency/witness evidence (SCITT/Rekor receipts, signed checkpoints, consistency proofs and witness cosignatures) attests registration and consistency of statements, not their truth or initial issuer identity.
+- Independent build evidence (independent rebuilders and in-toto/SLSA-style attestations) attests artifact correspondence to declared inputs/policy, not source/compiler/recipe safety.
+
+Normal recovery requires Authorization plus at least one independent corroboration category. Hardened/Amnestic target Authorization plus at least two qualified independent corroboration categories where available; no silent downgrade is permitted. Exact combinations and within-category thresholds remain policy work. Multiple signatures or servers in one category cannot replace another category.
+
+Independence review covers operators, keys/custodians, CI/build, source repositories, identity providers, DNS/hosting/control planes and shared upstream dependencies. Different URLs/domains are insufficient proof.
+
+A valid contradiction from an already trusted, relevant authority/witness for the same trust domain, subject, epoch/version and policy context blocks acceptance and enters DISPUTED_ROOT/RECOVERY_LOCKED after validating authority, signature, freshness, scope and checkpoint consistency. Unknown witnesses do not get global veto. Unavailability is missing evidence, not consent and not a reason to lower the quorum.
+
+User-Owned Root has a separate owner-defined trust namespace and policy. Local evidence is assessed by the categories actually established; a local build is not independent if source/toolchain provenance is unverified. Owner trust cannot modify vendor Root/Recovery, global Security Epoch or vendor rollback floors.
+
+C2SP Witness Protocol, SCITT RFC 9943/10103, in-toto and reproducible-builds/rebuilderd are implementation references, not a ready-made Titmouse authorization policy. Exact quorum combinations, authority registry, witness onboarding/revocation, freshness and tests remain open.
