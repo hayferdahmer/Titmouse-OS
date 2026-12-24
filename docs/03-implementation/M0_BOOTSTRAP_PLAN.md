@@ -6,9 +6,9 @@
 
 ## 1. Цель
 
-Перевести репозиторий из документационного состояния в воспроизводимую инженерную среду и получить минимальный Rust kernel, который загружается через Limine в QEMU и выдаёт проверяемое сообщение в UART.
+Перевести репозиторий из документационного состояния в воспроизводимую инженерную среду. M0 создаёт workspace, закрепляет toolchain/инструменты, build path и базовые CI checks. Первый загружаемый Rust kernel через Limine в QEMU с UART marker — цель следующего milestone M1.
 
-M0 не является готовым ядром, не реализует изоляцию процессов, полноценную обработку исключений, allocator, криптографию, TPM, сеть или пользовательскую среду.
+M0 не является готовым ядром и не реализует kernel runtime. M1 также не включает изоляцию процессов, полноценную обработку исключений, allocator, криптографию, TPM, сеть или пользовательскую среду.
 
 ## 2. Проверенное исходное состояние репозитория
 
@@ -70,27 +70,27 @@ M0 не является готовым ядром, не реализует из
 
 ## 7. Первый boot slice
 
-### M1.1 — workspace/build
+### M0.1 — workspace/build
 - Создать workspace root, kernel и xtask.
 - Настроить target, linker script, panic handler и минимальный entry path.
 - Собрать ELF без std; проверить секции, entry point и linker map.
 - Собрать bootable image с pinned Limine binary release.
 - Не скачивать плавающие версии инструментов в CI.
 
-### M1.2 — QEMU UART boot
+### M1.1 — QEMU UART boot
 - Запустить x86_64 QEMU с UEFI firmware и образом Limine.
 - Подключить serial output к CI stdout/log artifact.
 - Kernel проверяет обязательные Limine responses и выводит стабильный marker, например TITMOUSE_BOOT_OK.
 - Ошибка boot response выдаёт отдельный marker и останавливает CPU безопасным halt loop.
 - Установить QEMU timeout, чтобы зависание не считалось успехом.
 
-### M1.3 — memory map/HHDM validation
+### M1.2 — memory map/HHDM validation
 - Валидировать response pointer, entry count и каждую запись.
 - Проверять base + length на overflow, alignment policy, zero-length/invalid ranges и корректную классификацию типов.
 - Не считать весь адресный диапазон usable; зарезервировать kernel image, bootloader-reclaimable memory, modules, framebuffer, firmware/platform regions и другие непригодные ranges согласно протоколу.
 - Пока только нормализовать и вывести сводку. Не передавать фреймы allocator до отдельного тестируемого контракта.
 
-### M1.4 — framebuffer (опционально после UART)
+### M1.3 — framebuffer (опционально после UART)
 - Проверить count, pointer, dimensions, pitch, bpp, memory model, channel masks и overflow при вычислении размера.
 - Проверить, что адрес доступен в текущем mapping и диапазон относится к framebuffer memory map entry.
 - Только затем вывести простой статус/пиксель. UART остаётся независимым диагностическим каналом.
