@@ -839,3 +839,51 @@ NIST SP 800-57, TUF, Uptane и AWS tough — исследовательские/
 - Проверить, что аварийное сообщение одного trust domain не отзывает автоматически другой domain без явного scope и подтверждённой связи инцидентов.
 
 DEC-045 — архитектурное решение; реализация, crypto review, platform qualification и fault-injection ещё не выполнены.
+
+
+
+### DEC-046 — восстановление доверия при полной утрате независимого эталона владельца (вопрос 21/30)
+Выбрана гибридная процедура D: квалифицированный аппаратный trust anchor, если доступен; независимые свидетельства и transparency; воспроизводимая/разнообразная сборка как дополнительное доказательство; отдельный Read-Only Data Rescue после независимой проверки среды; fail-closed при неразрешимом конфликте. DEC-046 дополняет DEC-043…DEC-045 и не отменяет Pre-Trust Isolation DEC-044.
+
+**1. Zero Prior Trust Anchor — честная граница**
+- Если владелец утратил все заранее аутентифицированные отпечатки/корни, а проектные Offline/Emergency/Recovery Root недоверенны, новый ключ нельзя криптографически аутентифицировать только его собственным fingerprint или подписью. Нужен хотя бы один внешний trust anchor, независимый от потенциально скомпрометированной цепочки, либо несколько независимых свидетельств с явно описанными предположениями.
+- Модель не обещает математически восстановить доверие «из ничего». Если источники конфликтуют, независимость не подтверждается или нет достаточного основания связать новый ключ с Titmouse OS, состояние остаётся TRUST_UNESTABLISHED; автоматическая установка нового Root и разблокировка пользовательского тома запрещены.
+
+**2. Multi-Channel Corroboration — независимые свидетельства**
+- Новый Recovery image digest, новый Recovery Root fingerprint, release statement, source revision, build provenance и security version публикуются/проверяются по нескольким каналам, независимость которых анализируется по владельцам, ключам, CI/build, DNS/hosting, аккаунтам, сетям и административным полномочиям.
+- Кандидатные свидетельства: квалифицированная firmware verification; подписанные statements/теги; несколько независимых transparency services/witnesses; Rekor/Sigstore и SCITT-compatible receipts; независимые maintainer signatures/Web of Trust; независимые зеркала, включая Tor onion service. Это кандидаты, а не автоматический список обязательных каналов и не фиксированный числовой quorum.
+- Одинаковый fingerprint в нескольких URL не образует независимый quorum, если источники используют общую учётную запись, CI, signing key, hosting control plane или оператора. Tor меняет сетевой маршрут, но сам по себе не аутентифицирует издателя. Git tag подписан ключом, но его подпись не доказывает, что этот ключ является ожидаемым проектным корнем.
+- Transparency log подтверждает включение statement/signing event и позволяет проверять consistency/monitoring в пределах модели конкретного журнала. Он не доказывает истинность statement, безопасность исходников или что первый опубликованный ключ принадлежит настоящему проекту. Для защиты от split-view нужны сохранённые checkpoints, consistency proofs и независимые witnesses/gossip.
+- RFC 9162 относится к Certificate Transparency для TLS certificates; не трактовать его как универсальный журнал произвольных Recovery Root keys. Для supply-chain statements исследовать SCITT architecture RFC 9943 и Reference APIs RFC 10103, но receipt/registration не заменяет проверку issuer identity и policy. Sigstore Rekor — transparency evidence, не самостоятельный root of trust.
+- SHA-256 и BLAKE3 могут рассматриваться как digest candidates; алгоритм/encoding/domain separation выбираются отдельной криптографической спецификацией с agility и canonical representation. Нельзя принимать совпадение короткого human-readable fingerprint как достаточное доказательство.
+
+**3. Hardware trust — условный слой**
+- UEFI Secure Boot/firmware verification используется только если конкретная платформа и полная цепочка EFI → loader → Recovery modules/config qualified; статус Setup Mode, firmware reset, db/dbx, owner keys и revocation показывается явно.
+- TPM 2.0 measured boot/PCR и NV anchor могут дать дополнительное свидетельство состояния/anti-rollback только при корректно спроектированных measurements, policy и enrollment. TPM не подтверждает сам по себе, что новый Recovery Root принадлежит Titmouse OS. Не выполнять автоматический TPM-assisted unlock при TRUST_UNESTABLISHED.
+- Отсутствие или сброс firmware/TPM не превращается в PASS; профиль понижается до degraded/unavailable и требует иных независимых свидетельств либо остановки.
+
+**4. Source/build verification**
+- Самостоятельная сборка Recovery — дополнительный путь, не автоматическое доказательство доверия. Проверяются происхождение исходников, подписанные revision/statement, dependency closure, pinned toolchain, hermetic inputs, provenance, SBOM, reproducibility и независимые builders.
+- DDC/Diverse Double-Compiling может помочь выявлять класс trusting-trust атак при выполнении его предпосылок и наличии действительно независимого compiler/toolchain; это не универсальное доказательство безопасности компилятора, исходников, build recipe или всего образа. Сборка Rust recovery должна явно описать bootstrap/toolchain chain, а не ограничиваться cargo build.
+- Reproducibility означает соответствие проверенного артефакта заявленным inputs/build recipe в границах проверки; идентичный digest двух сборок не доказывает отсутствие вредоносного исходного кода или сговора/общего компромисса builders.
+
+**5. Read-Only Data Rescue — отдельно от переустановки**
+- Предусмотреть отдельный минимальный Data Rescue environment для извлечения пользовательских файлов без установки новой ОС. Он не считается доверенным только потому, что загружен с USB или собран локально: до доступа к cryptod keys он должен пройти независимую проверку по доступным DEC-044/DEC-046 основаниям и быть явно авторизован владельцем.
+- После проверки среды и интерактивной аутентификации владельца разрешается отдельная capability на чтение выбранного зашифрованного тома. Источник открывается read-only на уровне block device/mapper и файловой системы; запрещены journal replay, fsck repair, metadata writes, automatic mount with write access и любые изменения boot/system partitions. При необходимости ремонта сначала требуется отдельная копия/образ и отдельное решение владельца.
+- Экспорт выполняется только на явно выбранный внешний носитель/target; показываются объём, destination и возможные риски. Data Rescue не переустанавливает Root, не меняет Security Epoch/rollback floors и не получает право записи на исходный том.
+- Если среда не может быть независимо проверена, cryptod keys не выдаются ей, пароль/Recovery Key не запрашивается в pre-trust mode, plaintext не монтируется. Пользователь может отложить процедуру до появления проверяемого канала.
+- Read-only снижает риск изменения источника, но не защищает от злонамеренной среды, утечки при экспорте, аппаратных дефектов или ошибок декодирования. Не обещать абсолютную сохранность данных; предпочтителен проверенный внешний backup, если он существует.
+
+**6. Fail-Closed and Data Preservation**
+- При отсутствии достаточного доверия: TRUST_UNESTABLISHED / RECOVERY_LOCKED; нет автоматической установки Root, TPM-assisted unlock, cryptod key access или plaintext mount. Существующий зашифрованный том не форматируется и не перезаписывается автоматически.
+- TPM sealed key release зависит от конкретной TPM policy/PCR state; архитектура запрещает Recovery автоматически инициировать unlock в неустановленном trust state, но не утверждает, что TPM физически не способен выдать ключ при любой конфигурации.
+- Состояние и доступные пути показываются без раскрытия секретов; владелец может безопасно выключить устройство и повторить проверку позднее. Не обещать, что данные гарантированно восстановимы или что ожидание нового канала всегда поможет.
+
+**7. Проверки**
+- Один/несколько каналов с общим CI, identity provider, DNS, hosting, custodians или signing key; конфликтующие fingerprints; malicious split view; missing/stale checkpoints; witness disagreement; invalid consistency proof; log unavailable.
+- CT log используется только в своей области TLS certificates; SCITT/Rekor statement inclusion не приравнивается к issuer trust.
+- Firmware Setup Mode/reset, TPM absent/clear/PCR mismatch/NV unavailable; DDC с недоверенным или недостаточно независимым compiler; reproducible but malicious source; altered dependency; non-deterministic build.
+- Data Rescue source read-only enforcement, journal replay prevention, destination authorization, source/destination confusion, cancellation, power loss, malicious image and pre-trust key access attempts.
+- Любой неразрешимый конфликт оставляет volume locked; отсутствие проверки не приводит к автоматическому wipe, format или key release.
+
+DEC-046 — архитектурное решение; quorum policy, channel independence scoring, digest profile, Data Rescue format, DDC feasibility, crypto review, implementation and hardware qualification остаются открытыми.
