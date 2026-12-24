@@ -629,3 +629,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить scoped operation blocking и критерии эскалации UPDATE_FROZEN, DISPUTED_ROOT, DISPUTED_RECOVERY; не считать число конфликтующих witnesses автоматическим доказательством Root compromise.
 - [ ] Исследовать gossip как best-effort канал: authenticated evidence exchange, replay protection, privacy, rate limits, offline behavior и отсутствие зависимости безопасности от доставки.
 - [ ] Fault injection: same-size/different-root, valid ancestor/descendant, invalid/missing proof, same key cross-scope, unknown/revoked/stale witness, split-view, shared operator/CI, timeout, offline clients, audit storage exhaustion, quorum boundary, privacy leakage, cancellation и power loss.
+
+### Этап 2R — freshness policy и доверенное время (DEC-049)
+- [ ] Определить operation-specific freshness matrix для boot, local data access, local rollback/repair, online update, Root/Recovery Root rotation, re-anchoring и offline media.
+- [ ] Специфицировать состояния FRESH, SOFT_STALE, HARD_STALE, TIME_UNCERTAIN, ANCHOR_DEGRADED, переходы и запрет silent downgrade security profiles.
+- [ ] Определить trusted-time architecture: источники, независимость, authentication, uncertainty bounds, rollback detection, privacy, Tor-compatible transport и поведение без сети.
+- [ ] Квалифицировать TPM 2.0 TPMS_CLOCK_INFO/TPMS_TIME_INFO: Clock, resetCount, restartCount, safe, TPM2_Clear, power loss, ClockSet, NV update interval, firmware differences и отсутствие TPM.
+- [ ] Разделить календарное время, monotonic runtime clock, Security Epoch, Boot-Attempt State и per-domain rollback indices; не использовать один счётчик для всех задач.
+- [ ] Определить offline update bundle authorization, expiry, anti-replay, revocation and owner ceremony; до этого не считать корректную подпись пакета доказательством актуальности.
+- [ ] Реализовать UI disclosure: last verified checkpoint/version, вычислимый возраст/uncertainty, time source confidence, anchor status и список ограниченных операций.
+- [ ] Fault injection: RTC rollback/forward, TPM reset/clear/restart/absent, safe=NO, clock discontinuity, long power-off, stale/replayed/expired TUF metadata, compromised time source, witness quorum loss, offline boot/data access, rollback floor violation, offline media replay, profile downgrade и power loss.
