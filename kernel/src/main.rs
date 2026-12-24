@@ -1,35 +1,54 @@
 #![no_std]
 #![no_main]
 
-use core::mem::{align_of, size_of};
+use core::mem::align_of;
 use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 
 use kernel::limine;
+use kernel::memory::{Hhdm, MemoryMapValidator, PhysAddr, VirtAddr, MAX_MEMORY_MAP_ENTRIES};
 mod serial;
 
-/// Accept canonical upper-half addresses under either 4-level or 5-level paging.
-/// The Limine protocol specifies that non-null response pointers are HHDM pointers.
-fn is_canonical_higher_half(address: usize) -> bool {
-    (address as u64 >> 57) == 0x7f
-}
-
-/// Read a pointer field populated by Limine before control was handed over.
-/// Volatile access prevents Rust from assuming the null initializer is unchanged.
-unsafe fn read_hhdm_pointer<T>(field: *const *mut T) -> Option<NonNull<T>> {
-    // SAFETY: The field address refers to a live Limine request in the image.
+/// Read a Limine response pointer after checking its HHDM provenance and alignment.
+/// The field itself is in the kernel image; the pointer value must refer to HHDM.
+unsafe fn read_hhdm_pointer<T>(
+    field: *const *mut T,
+    hhdm: Hhdm,
+) -> Option<NonNull<T>> {
+    // SAFETY: Caller passes a field in a live request/response structure.
     let raw = unsafe { ptr::read_volatile(field) };
     let pointer = NonNull::new(raw)?;
     let address = pointer.as_ptr() as usize;
 
-    if !is_canonical_higher_half(address) || address % align_of::<T>() != 0 {
+    if address % align_of::<T>() != 0
+        || hhdm.virt_to_phys(VirtAddr::new(address as u64)).is_err()
+    {
         return None;
     }
 
     Some(pointer)
 }
 
-/// Read a scalar field from a validated Limine response using a volatile load.
+/// The first HHDM response cannot be checked against its offset until the
+/// response itself has been read. Check its address shape first, then verify
+/// that it is inside the resulting HHDM.
+unsafe fn read_initial_hhdm_response() -> Option<NonNull<limine::HhdmResponse>> {
+    // SAFETY: Limine populates this request field before transferring control.
+    let raw = unsafe { ptr::read_volatile(ptr::addr_of!(limine::HHDM_REQUEST.response)) };
+    let pointer = NonNull::new(raw)?;
+    let address = pointer.as_ptr() as usize;
+    let virtual_address = VirtAddr::new(address as u64);
+
+    if !virtual_address.is_canonical()
+        || address % align_of::<limine::HhdmResponse>() != 0
+    {
+        return None;
+    }
+
+    Some(pointer)
+}
+
+/// Read a scalar field from a validated response using a volatile load.
 unsafe fn read_u64_field(field: *const u64) -> u64 {
     // SAFETY: Caller forms this field pointer from a validated response pointer.
     unsafe { ptr::read_volatile(field) }
@@ -42,69 +61,151 @@ fn validate_base_revision() -> bool {
     unsafe { ptr::read_volatile(revision_field) == 0 }
 }
 
-fn validate_boot_responses() -> bool {
-    // HHDM response pointer and payload are HHDM virtual pointers.
-    // SAFETY: Limine request statics remain mapped in the loaded kernel image.
-    let hhdm = unsafe { read_hhdm_pointer(ptr::addr_of!(limine::HHDM_REQUEST.response)) };
-    let Some(hhdm) = hhdm else {
-        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
-        return false;
+fn validate_memory_map(hhdm: Hhdm) -> bool {
+    // SAFETY: Limine populated this response pointer before transferring control.
+    let response = unsafe {
+        read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response), hhdm)
     };
-
-    // SAFETY: hhdm passed null, canonical-address and alignment checks.
-    let hhdm_offset = unsafe { read_u64_field(ptr::addr_of!((*hhdm.as_ptr()).offset)) };
-    if !is_canonical_higher_half(hhdm_offset as usize) || hhdm_offset & 0xfff != 0 {
-        serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
-        return false;
-    }
-
-    // Memory-map response pointer is also returned as an HHDM pointer.
-    // SAFETY: Limine populated this request before transferring control.
-    let memory_map =
-        unsafe { read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response)) };
-    let Some(memory_map) = memory_map else {
+    let Some(response) = response else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RESPONSE\n");
         return false;
     };
 
-    // SAFETY: memory_map passed null, canonical-address and alignment checks.
-    let entry_count = unsafe { read_u64_field(ptr::addr_of!((*memory_map.as_ptr()).entry_count)) };
-    // SAFETY: Form a raw field pointer from the validated response object.
-    let entries_field = unsafe { ptr::addr_of!((*memory_map.as_ptr()).entries) };
-    // SAFETY: Read the loader-populated pointer field without assuming its
-    // original null value remains unchanged.
-    let entries = unsafe { ptr::read_volatile(entries_field) };
-
-    if entry_count == 0 {
+    // SAFETY: response passed HHDM provenance and alignment validation.
+    let entry_count = unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).entry_count)) };
+    if entry_count == 0 || entry_count > MAX_MEMORY_MAP_ENTRIES as u64 {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_COUNT\n");
         return false;
     }
 
-    let Some(entries) = NonNull::new(entries) else {
+    // SAFETY: Form a raw field pointer from the validated response object.
+    let entries_field = unsafe { ptr::addr_of!((*response.as_ptr()).entries) };
+    // SAFETY: Read the loader-populated pointer without assuming its null initializer.
+    let entries_raw = unsafe { ptr::read_volatile(entries_field) };
+    let Some(entries) = NonNull::new(entries_raw) else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRIES\n");
         return false;
     };
+
     let entries_address = entries.as_ptr() as usize;
-    let Some(entries_bytes) =
-        (entry_count as usize).checked_mul(size_of::<*mut limine::MemoryMapEntry>())
+    let Some(entries_bytes) = (entry_count as usize)
+        .checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
     else {
-        serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_OVERFLOW\n");
         return false;
     };
     let Some(entries_end) = entries_address.checked_add(entries_bytes) else {
-        serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_OVERFLOW\n");
         return false;
     };
-
-    if !is_canonical_higher_half(entries_address)
-        || entries_address % align_of::<*mut limine::MemoryMapEntry>() != 0
-        || !is_canonical_higher_half(entries_end.saturating_sub(1))
-    {
-        serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE\n");
+    if entries_address % align_of::<*mut limine::MemoryMapEntry>() != 0 || entries_bytes == 0 {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_ALIGNMENT\n");
         return false;
     }
 
+    let physical_start = match hhdm.virt_to_phys(VirtAddr::new(entries_address as u64)) {
+        Ok(address) => address,
+        Err(_) => {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_HHDM\n");
+            return false;
+        }
+    };
+    let Ok((expected_start, expected_end)) =
+        hhdm.phys_range_to_virt(physical_start, entries_bytes as u64)
+    else {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_RANGE\n");
+        return false;
+    };
+    if expected_start.get() != entries_address as u64
+        || expected_end.get() != entries_end as u64
+    {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_ARRAY_RANGE\n");
+        return false;
+    }
+
+    let mut validator = MemoryMapValidator::new();
+    for index in 0..entry_count as usize {
+        let Some(slot_offset) = index.checked_mul(core::mem::size_of::<*mut limine::MemoryMapEntry>())
+        else {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_SLOT_OVERFLOW\n");
+            return false;
+        };
+        let Some(slot_address) = entries_address.checked_add(slot_offset) else {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_SLOT_OVERFLOW\n");
+            return false;
+        };
+        let slot = slot_address as *const *mut limine::MemoryMapEntry;
+
+        // SAFETY: The entire pointer array range was checked for overflow,
+        // alignment and HHDM linearity; index is bounded by entry_count.
+        let raw_entry = unsafe { ptr::read_volatile(slot) };
+        let Some(entry_pointer) = NonNull::new(raw_entry) else {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_NULL_ENTRY\n");
+            return false;
+        };
+        let entry_address = entry_pointer.as_ptr() as usize;
+        if entry_address % align_of::<limine::MemoryMapEntry>() != 0
+            || hhdm
+                .virt_to_phys(VirtAddr::new(entry_address as u64))
+                .is_err()
+        {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRY_POINTER\n");
+            return false;
+        }
+
+        // SAFETY: Limine guarantees non-null response pointers refer to mapped
+        // HHDM data. The pointer was checked for canonicality and alignment.
+        let entry = unsafe { ptr::read_volatile(entry_pointer.as_ptr()) };
+        if validator.push(entry).is_err() {
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_INVALID_ENTRY\n");
+            return false;
+        }
+    }
+
+    let Ok(summary) = validator.finish() else {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_EMPTY\n");
+        return false;
+    };
+
+    serial::write_str("TITMOUSE_MEMMAP_OK entries=");
+    serial::write_u64(summary.entries as u64);
+    serial::write_str(" usable=");
+    serial::write_u64(summary.usable_entries as u64);
+    serial::write_str(" allocatable_bytes=");
+    serial::write_u64(summary.allocatable_bytes);
+    serial::write_str("\n");
     true
+}
+
+fn validate_boot_responses() -> bool {
+    // SAFETY: Limine populated the HHDM response pointer before handoff.
+    let hhdm_response = unsafe { read_initial_hhdm_response() };
+    let Some(hhdm_response) = hhdm_response else {
+        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
+        return false;
+    };
+
+    // SAFETY: Pointer is canonical and aligned; Limine specifies response
+    // pointers as HHDM virtual pointers.
+    let hhdm_offset =
+        unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
+    let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
+        Ok(hhdm) => hhdm,
+        Err(_) => {
+            serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
+            return false;
+        }
+    };
+
+    if hhdm
+        .virt_to_phys(VirtAddr::new(hhdm_response.as_ptr() as u64))
+        .is_err()
+    {
+        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE_RANGE\n");
+        return false;
+    }
+
+    validate_memory_map(hhdm)
 }
 
 fn halt() -> ! {
