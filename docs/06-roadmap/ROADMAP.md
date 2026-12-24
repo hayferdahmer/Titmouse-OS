@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c first UEFI QEMU boot PASS in Draft PR #4; M1.2 initial Memory Map/HHDM validation PASS in Draft PR #5; bitmap allocator is a later milestone.**
+**Текущий статус main: M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены (PR #1–#7). M1.3b.2–M1.3c реализованы в PR #8–#10, но ещё не интегрированы в main. Следующий новый этап — M1.4a (physical frame allocator); M1.4b (own page tables) зависит от завершённого allocator и интегрированной exception foundation.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
@@ -19,7 +19,7 @@
 - [x] Собрать и проверить минимальный no_std kernel ELF для x86_64-unknown-none (Rust 1.100.1; entry в higher-half; PT_LOAD RW/RX/R/RW; без W+X).
 - [x] Создать UEFI boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64 (Actions run 51580491918).
 - [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
-- [x] M1.2 initial validation slice: Limine Paging Mode, HHDM и Memory Map проверяются до BOOT_OK; host negative tests и QEMU markers PASS в Draft PR #5. Allocator/reclaim остаются отдельными этапами.
+- [x] M1.2 initial validation slice: Limine Paging Mode, HHDM и Memory Map проверяются до BOOT_OK; host negative tests и QEMU markers PASS; код объединён в main через PR #5. Allocator/reclaim остаются отдельными этапами.
 - [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
 - [ ] Добавить framebuffer output отдельным необязательным этапом после UART и проверки framebuffer metadata.
 
@@ -36,10 +36,10 @@
 ## Этап 1 — загрузочная система (Limine, x86-64)
 Архитектурная спецификация: [BOOT_PROTOCOL.md](../02-architecture/BOOT_PROTOCOL.md).
 - [x] Выбрать Limine как загрузчик и boot protocol (DEC-005).
-- [ ] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и SBOM.
+- [x] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и notices (M0/M1.1a, PR #1–#2).
 - [ ] Зафиксировать UEFI x86-64, CPU features и требования к QEMU.
 - [ ] Реализовать минимальные protocol requests: base revision, memory map, HHDM, framebuffer и module list; запрашивать дополнительные возможности только по мере необходимости.
-- [x] Проверить Paging Mode, HHDM и Memory Map responses, HHDM pointer ranges, размеры, переполнения, выравнивание и Limine Base Revision 6 guarantees (M1.2 CI/QEMU PASS, Draft PR #5).
+- [x] Проверить Paging Mode, HHDM и Memory Map responses, HHDM pointer ranges, размеры, переполнения, выравнивание и Limine Base Revision 6 guarantees (M1.2 CI/QEMU PASS, merged PR #5).
 - [ ] Проверить дополнительные framebuffer/module/ACPI responses по мере внедрения соответствующих boot features.
 - [ ] Описать boot handoff и безопасное освобождение bootloader-reclaimable memory после перехода на собственные page tables.
 - [ ] Определить формат, манифест и политику проверки загружаемых модулей; модуль не считается запущенным процессом до проверки и создания изолированного address space.
@@ -116,16 +116,25 @@
 Каждая крупная функция получает отдельный mini-roadmap, threat model, критерии приёмки, тестовую матрицу и лицензионную проверку.
 
 
-### M1.3 — GDT, TSS/IST и обработка исключений
-- [x] M1.3a: GDT selectors/descriptors, static 64-bit TSS, separate IST stacks for #DF/NMI/#MC, LGDT/far CS reload/LTR and SGDT/STR readback — PASS on QEMU/OVMF, M0 CI #210 and M1 QEMU #54 (commit cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f).
-- [ ] M1.3b.1: host-testable IDT gate encoding/table builder (16-byte entries, 256 slots, DPL0 Interrupt Gate, IST policy); implementation started on work/m1-idt-foundation.
-- [ ] M1.3b.2: runtime IDT activation, IDTR readback, audited assembly stubs, normalized vector/error-code frame and Rust ABI entry.
-- [ ] M1.3b.3: minimal fatal handlers, CR2 capture for #PF, bounded UART diagnostics and controlled halt.
-- [ ] Keep IF=0; do not enable external IRQs, APIC/PIC, scheduler, allocator, heap or user mode.
-- [ ] Host ABI/layout tests, machine-code inspection and UEFI/QEMU smoke markers for GDT/TSS/IDT.
-- [ ] Isolated QEMU scenarios #BP, #UD, #PF and deterministic hardware #DF; INT 8 alone tests vector-8 gate/IST delivery, not a hardware double fault.
+### M1.3 — GDT, TSS/IST, IDT и обработка исключений
+- [x] M1.3a: GDT/TSS/IST, LGDT/far CS reload/LTR, SGDT/STR readback — merged PR #6; QEMU/OVMF PASS.
+- [x] M1.3b.1: host-testable IDT descriptor/table builder — merged PR #7; 256 entries, 16-byte aligned gates, DPL0 Interrupt Gate, IST policy, host tests. Runtime activation is not part of this substep.
+- [ ] M1.3b.2: runtime IDT activation, IDTR readback, audited assembly stubs, normalized vector/error-code frame and Rust ABI entry — implementation in PR #8, not yet in main.
+- [ ] M1.3b.3: Rust exception handlers, #BP return, #PF CR2 capture and bounded diagnostics — implementation in PR #9, not yet in main.
+- [ ] M1.3c: genuine hardware #DF escalation on IST1 — implementation in PR #10, not yet in main.
+- [ ] Keep IF=0; no external IRQs, APIC/PIC, scheduler, allocator, heap or user mode in M1.3.
+- [ ] Before M1.4b VM fault testing, merge and revalidate PR #8–#10 on top of current main.
 - [ ] Schedule SMEP/SMAP/UMIP CPU hardening after VM and user-memory access contract, but before first Ring 3 transition.
 - [ ] Framebuffer remains an independent optional task.
+
+
+### M1.4 — Memory Management Foundation
+Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- [ ] **M1.4a — PHYS-02:** bitmap frame allocator, conservative USABLE-only initialization, explicit reservations, checked metadata placement, typed frame ownership, double-free/invalid-free rejection, zero-on-allocation через validated HHDM.
+- [ ] **M1.4a acceptance:** host exhaustive/property-style tests; QEMU allocate/write/free/reallocate/zero checks; подтверждение, что каждый выданный фрейм полностью принадлежит исходному USABLE диапазону и не пересекает reservation.
+- [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
+- [ ] **M1.4b acceptance:** контролируемые #PF для RO write и NX instruction fetch; проверить CR2/error-code, page-table walk, TLB invalidation и rollback при неудачном map.
+- [ ] Не включать user address spaces, Ring 3, heap, scheduler, SMP TLB shootdown, PCID, huge pages, KPTI или bootloader/ACPI reclaim без отдельного milestone.
 
 ### Планирование потоков (DEC-009)
 - [ ] Спроектировать scheduler contract: состояния потоков, очереди готовности, блокировка/пробуждение, отмена и завершение.
