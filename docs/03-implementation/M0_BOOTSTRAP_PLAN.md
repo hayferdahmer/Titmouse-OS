@@ -170,8 +170,8 @@ M0 не является готовым ядром и не реализует ke
 ## 12. Проверенные внешние ориентиры
 
 - Rust target: https://doc.rust-lang.org/rustc/platform-support/x86_64-unknown-none.html
-- Limine protocol: https://github.com/limine-bootloader/limine-protocol/blob/trunk/PROTOCOL.md
-- Limine headers: https://github.com/limine-bootloader/limine-protocol/blob/trunk/include/limine.h
+- Limine protocol (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md
+- Limine headers (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/include/limine.h
 - Limine releases: https://github.com/limine-bootloader/limine/releases
 - Rust limine crate: https://crates.io/crates/limine
 - QEMU system invocation: https://www.qemu.org/docs/master/system/invocation.html
