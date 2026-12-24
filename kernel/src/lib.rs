@@ -6,6 +6,7 @@
 //! response validation, and UART handoff remain separate implementation steps.
 
 pub mod limine;
+pub mod memory;
 
 pub const KERNEL_NAME: &str = "Titmouse OS";
 pub const KERNEL_ARCH: &str = "x86_64";
