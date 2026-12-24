@@ -74,7 +74,13 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
         return false;
     };
 
-    // SAFETY: response passed HHDM provenance and alignment validation.
+    // SAFETY: response passed HHDM provenance and full-range validation.
+    let response_revision =
+        unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).revision)) };
+    if response_revision != 0 {
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_REVISION\\n");
+        return false;
+    }
     let entry_count = unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).entry_count)) };
     if entry_count == 0 || entry_count > MAX_MEMORY_MAP_ENTRIES as u64 {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_COUNT\n");
@@ -206,8 +212,14 @@ fn validate_boot_responses() -> bool {
 
     // SAFETY: HHDM response pointer is canonical/aligned; protocol defines it
     // as a mapped HHDM pointer. Its offset is needed to validate both objects.
+    let hhdm_revision =
+        unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).revision)) };
     let hhdm_offset =
         unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
+    if hhdm_revision != 0 {
+        serial::write_str("TITMOUSE_ERROR:HHDM_REVISION\\n");
+        return false;
+    }
     let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
         Ok(hhdm) => hhdm,
         Err(_) => {
@@ -224,8 +236,14 @@ fn validate_boot_responses() -> bool {
     }
 
     // SAFETY: Paging mode response is now validated as a complete HHDM object.
+    let paging_revision =
+        unsafe { read_u64_field(ptr::addr_of!((*paging_mode_response.as_ptr()).revision)) };
     let paging_mode =
         unsafe { read_u64_field(ptr::addr_of!((*paging_mode_response.as_ptr()).mode)) };
+    if paging_revision != 0 {
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_REVISION\\n");
+        return false;
+    }
     if paging_mode != 0 {
         serial::write_str("TITMOUSE_ERROR:PAGING_MODE_UNSUPPORTED\n");
         return false;
