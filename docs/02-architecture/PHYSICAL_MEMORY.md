@@ -1,6 +1,6 @@
 # Физическая память: учёт и выделение фреймов
 
-Статус: архитектурное решение для первой реализации. M1.2 Memory Map/HHDM validation merged in main (PR #5); M1.4a bitmap frame allocator реализован и прошёл exact-head M0/QEMU CI в Draft PR #11 (`eb97551`), но ещё не merged. PHYS-01/02 initial slice не должен считаться частью main до слияния PR #11.
+Статус: M1.2 Memory Map/HHDM validation и M1.4a initial bitmap frame allocator объединены в main (PR #5 и PR #12). PR #12 exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`: M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 UEFI/QEMU #51615281805 PASS (default, #BP, #PF, genuine #DF profiles). Это начальный single-core allocator slice, а не завершённая reservation/ownership map, SMP allocator, DMA pool или reclaim implementation.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine), DEC-006 (Bitmap Allocator).
 
@@ -116,28 +116,38 @@ Buddy не объявляется обязательной заменой bitmap
 ### M1.4a implementation contract (initial vertical slice)
 
 - Use 4-KiB frames and typed `PhysAddr`/`PhysFrame` values; no public raw-`u64` allocator API.
-- Start with all bitmap bits unavailable, then mark free only complete frames fully contained in validated `USABLE` entries after subtracting the reservation set. The first 1 MiB remains excluded by project policy.
+- Build a compact bitmap only over complete 4-KiB frames in validated, sorted `USABLE` regions. Each `FrameRegion` stores `(base, frame_count, bit_start)`; prefix bit offsets map compact indices back to physical addresses without allocating bitmap space for holes or high MMIO addresses. The first 1 MiB remains excluded by project policy. Represented frames start free (bit 0); unused padding bits are set allocated (bit 1). Reserved ranges and holes are not represented in the bitmap.
 - Do not reclaim `BOOTLOADER_RECLAIMABLE`, `ACPI_RECLAIMABLE`, or any other non-USABLE type in this slice.
-- The reservation set must cover the kernel image and static kernel structures, boot information/response data still referenced, loaded modules if any, framebuffer/MMIO, bitmap storage itself, and explicit platform reservations. A range is reserved by checked half-open interval arithmetic; overlapping reservations are merged/subtracted conservatively.
+- Limine `USABLE` already excludes the kernel image, bootloader data, modules, framebuffer/MMIO, firmware reservations and other non-usable objects under the pinned Base Revision 6 contract. M1.4a relies on the validated memory map rather than guessing extra physical ranges; a general reservation/ownership map is still future work. The allocator explicitly reserves its own bitmap metadata prefix before making any frame available.
 - Metadata placement is selected only inside a validated USABLE interval, page-aligned, sized with checked arithmetic, and reserved before any frame can be returned. Bitmap size is based on the sum of managed USABLE frames, with checked accumulation and a documented implementation cap; sparse physical holes and high MMIO addresses must not inflate it.
-- A free operation validates frame alignment, index bounds, current allocated state, and that the frame belongs to the allocator's managed set. Double-free, freeing a reserved frame, and freeing an unknown frame return typed errors and leave the bitmap unchanged.
+- A free operation validates frame alignment, managed-region membership and the current bitmap bit. Double-free (bit already free), freeing the metadata prefix, and freeing an unknown frame return typed errors and leave the bitmap unchanged. This is best-effort state validation, not ownership tracking: one bit cannot distinguish a never-allocated frame from a previously allocated-and-freed frame, nor detect a stale handle after the same frame has been reallocated. A generation/ownership token is future work.
 - Allocation reserves the bit before zeroing. The frame is not returned to the caller until all 4096 bytes have been zeroed through a checked HHDM mapping. If mapping validation fails, allocation must fail closed and retain the frame as unavailable; it must never return a potentially uncleared frame.
-- Host tests prove state transitions and boundary arithmetic. QEMU tests must prove allocated frames lie wholly inside USABLE memory, and write-pattern → free → reallocate returns a fully zeroed frame.
+- Host tests cover state transitions, sparse regions, metadata exclusion, cursor wraparound, arithmetic boundaries, invalid/double free and zero-on-allocation behavior. QEMU tests prove allocated frames lie wholly inside USABLE memory, and write-pattern → free → reallocate returns a fully zeroed frame.
 - This slice is single-core with interrupts disabled. SMP concurrency, reclaim, zones, DMA/contiguous allocation and heap remain separate work.
 
+
+
+### M1.4a — implementation accepted in main (PR #12)
+
+- Compact bitmap indexes only validated USABLE frames through `FrameRegion { base, frame_count, bit_start }`; no `max_phys_addr`-sized bitmap is allocated.
+- The metadata range is a page-aligned prefix of one suitable USABLE region. `FrameAllocator::initialize` removes that prefix from the managed region list before setting any represented frame free. The QEMU marker field `metadata=1048576` is the metadata physical base (1 MiB), not the metadata byte length.
+- The allocator zeroes all 4096 bytes through the validated Limine HHDM before returning a `PhysFrame`; failed zeroing quarantines the frame by leaving its bit allocated.
+- Current contract is single-core with interrupts disabled. The one-bit bitmap provides best-effort already-free detection, not stale-handle/owner-generation protection.
+- QEMU M1 run #51615281805 observed 7 regions and profile-dependent managed counts (52,831 default; 52,845 #BP; 52,829 #PF; 52,830 #DF). These are virtual-machine test observations, not fixed hardware constants.
+
 ### PHYS-02 — bitmap allocator
-- [ ] Реализовать битовые операции без выхода за границы.
-- [ ] Реализовать allocate/free одного фрейма с явными ошибками.
-- [ ] Добавить next_free_frame с корректным циклическим поиском.
-- [ ] Проверить отсутствие double allocation, double free и освобождения зарезервированного фрейма.
-- [ ] Протестировать полную, пустую и фрагментированную карту, последний бит, неполный хвост диапазона и integer overflow.
-- [ ] Добавить property-based или exhaustive tests для небольших bitmap.
+- [x] Реализовать bounded bit operations и compact indexing по `FrameRegion` descriptors.
+- [x] Реализовать allocate/free одного 4-KiB frame с typed errors.
+- [x] Добавить cursor-based поиск со wraparound.
+- [x] Проверить отсутствие double allocation, повторный free уже свободного бита, metadata/unknown/misaligned free.
+- [x] Покрыть sparse regions, exhaustion, metadata prefix и арифметические границы host tests.
+- [ ] Добавить property-based или exhaustive model-based tests для небольших bitmap и полноценный owner/generation tracking.
 
 ### PHYS-03 — очистка и отображения
-- [ ] Гарантировать zero-on-allocation до передачи фрейма новому владельцу.
-- [ ] Проверить, что очистка выполняется только через валидное kernel mapping.
-- [ ] Проверить отсутствие доступа к фрейму до завершения очистки.
-- [ ] Добавить тест на повторную выдачу фрейма с искусственно записанным шаблоном прежнего владельца.
+- [x] Гарантировать zero-on-allocation до возврата фрейма вызывающему коду.
+- [x] Проверить checked HHDM conversion, alignment, canonicality и полный 4-KiB range.
+- [x] Не выдавать frame при ошибке очистки; неочищенный frame остаётся allocated/unavailable.
+- [x] QEMU: записать pattern, free, reallocate и проверить нулевое содержимое всех 4096 bytes.
 
 ### PHYS-04 — конкурентность и производительность
 - [ ] Определить безопасный контекст вызова и синхронизацию.
