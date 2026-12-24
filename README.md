@@ -21,9 +21,9 @@
 - [Дорожная карта](docs/06-roadmap/ROADMAP.md)
 
 ## Текущий этап
-- **M0 — Engineering Baseline:** IN PROGRESS.
+- **M0 — Engineering Baseline:** COMPLETE (GitHub Actions CI PASS).
 - План работ: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md).
-- Первый исполняемый milestone — M1: минимальная загрузка Rust kernel через Limine в QEMU с диагностикой UART.
+- **Следующий этап — M1:** минимальная загрузка Rust kernel через Limine в QEMU с диагностикой UART.
 
 Архитектурные решения остаются нормативной основой; реализация будет добавляться поэтапно с тестами и проверяемыми артефактами.
 - [Модель угроз и безопасности](docs/02-architecture/THREAT_MODEL.md)
