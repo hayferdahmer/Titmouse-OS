@@ -321,10 +321,7 @@ fn fill_frame(frame: PhysFrame, hhdm: Hhdm, value: u8) -> bool {
     true
 }
 
-fn initialize_frame_allocator(
-    hhdm: Hhdm,
-    region_count: usize,
-) -> Option<FrameAllocator<'static>> {
+fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> Option<FrameAllocator<'static>> {
     if region_count == 0 || region_count > MAX_MEMORY_MAP_ENTRIES {
         serial::write_str("TITMOUSE_ERROR:FRAME_NO_USABLE_REGIONS\n");
         return None;
