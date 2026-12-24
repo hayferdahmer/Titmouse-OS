@@ -1,6 +1,6 @@
 # M1.3 — GDT, TSS/IST и обработка исключений x86-64
 
-Статус: **план реализации; код и QEMU acceptance ещё не заявлены.**
+Статус: **M1.3a implementation slice добавлен в ветку; CI/QEMU acceptance ожидаются. M1.3b (IDT/stubs) и M1.3c (fault tests) не реализованы.**
 База: M1.2 validation slice, ветка `work/m1-memory-validation`, commit `fa6f6f83a79fb1da3d0126b7a90cb4e0174c8b4b`.
 Целевая ветка: `work/m1-gdt-idt-exceptions`.
 Архитектурная основа: DEC-001…DEC-055. Этот этап не меняет утверждённые решения.
@@ -13,7 +13,7 @@ M1.3 — инфраструктура CPU exceptions, а не полноценн
 - IF остаётся выключенным; STI/PIC/APIC и обработка внешних IRQ не входят в этап.
 - Не включать scheduler, SMP, allocator, heap, собственные page tables или user mode.
 - Не включать SYSCALL/SYSRET и не программировать IA32_STAR/LSTAR.
-- Не включать SMEP/SMAP: до появления собственного VM и проверенного user-memory access contract это преждевременно.
+- Не включать SMEP/SMAP/UMIP: добавить отдельный CPU-hardening этап после M1.4 VM/user-memory access contract и до первого перехода в Ring 3. SMEP/SMAP требуют feature detection и тестов user mappings; SMAP также требует контролируемых STAC/CLAC wrappers для разрешённого kernel access.
 - Не использовать framebuffer как зависимость exception path; UART остаётся единственным ранним каналом диагностики.
 - Не считать наличие IDT/TSS гарантией защиты от Triple Fault при повреждении самих таблиц или IST.
 
@@ -39,11 +39,13 @@ M1.3 — инфраструктура CPU exceptions, а не полноценн
 5. Загрузить TSS selector через LTR после установки корректного TSS descriptor.
 6. Проверить selector constants, descriptor bytes, TSS descriptor base/limit/type/present и границы GDT host-side тестами.
 
-GDT и TSS должны иметь статическое время жизни и не размещаться в bootloader-reclaimable memory.
+Descriptor encoding: Kernel Code access=0x9B, flags=0xA (P=1, DPL=0, S=1, accessed, G=1, L=1, D=0); Kernel Data access=0x92, flags=0x8; User Data access=0xF2, flags=0x8; User Code access=0xFB, flags=0xA. TSS descriptor: S=0, type=0x9 (available 64-bit TSS), P=1, DPL=0, G=0, limit=103; LTR changes its type to busy (0xB).
+
+GDT — static array of 7 qword slots; TSS occupies slots 5 and 6. GDTR limit=55. Runtime sequence: LGDT → far reload CS → reload DS/ES/SS → LTR → SGDT/STR readback. FS/GS selectors and FS_BASE/KERNEL_GS_BASE are deliberately left untouched. GDT and TSS have static lifetime in kernel image BSS/data and are not in bootloader-reclaimable memory.
 
 ## 3. TSS и IST
 
-Использовать 64-bit TSS только для RSP0/IST. Hardware task switching не используется.
+Использовать 64-bit TSS только для RSP0/IST. Hardware task switching не используется. Архитектурная структура TSS имеет repr(C, packed(4)): точные offsets — RSP0=4, IST1=36, iomap_base=102; размер 104 bytes, alignment 4. Packed qword fields читаются/записываются только unaligned-safe операциями.
 
 Минимальная политика:
 - IST1 — Double Fault (#DF, vector 8), отдельный статический стек.
@@ -51,7 +53,7 @@ GDT и TSS должны иметь статическое время жизни 
 - IST3 — Machine Check (#MC, vector 18), отдельный стек.
 - Page Fault (#PF) на данном этапе использует текущий kernel stack; IST для #PF не назначается до отдельного решения после появления VM/guard pages.
 
-Стеки — отдельные статические массивы в BSS, с согласованным размером и 16-byte alignment верхней границы. Начальный размер определить в реализации с обоснованием и запасом; 16–32 KiB — кандидат, а не заранее доказанная достаточность. Проверить, что вершина стека canonical, не переполняет адресную арифметику и не совпадает с другими IST.
+Стеки — отдельные статические массивы в BSS с 16-byte alignment и независимыми диапазонами. M1.3a использует 16 KiB на каждый IST как начальную инженерную конфигурацию, а не как доказанную верхнюю границу потребления. TSS хранит адрес верхней границы каждого буфера (стек растёт вниз). Код проверяет alignment, overflow и взаимное непересечение трёх IST-диапазонов. Отдельная статическая область kernel BSS отделяет их от Limine-provided bootstrap stack; аппаратные guard pages пока отсутствуют.
 
 Пока нет page-table manager, нельзя обещать аппаратные guard pages вокруг этих стеков. Запретить их использование как обычных kernel stacks. Общий IST для NMI и Machine Check не использовать: повторный/вложенный вход способен перезаписать диагностический контекст.
 
@@ -60,7 +62,7 @@ GDT и TSS должны иметь статическое время жизни 
 - Создать IDT с 256 слотами; все записи должны быть инициализированы до LIDT. Для 0–31 установить специализированные exception stubs; для остальных — безопасный unexpected-vector stub без включения внешних IRQ.
 - Все gates — 64-bit interrupt gates, DPL 0, present; DPL 3 для software INT не выставлять.
 - Error-code и no-error-code vectors должны иметь разные входные stubs либо эквивалентную проверенную нормализацию stack frame.
-- На входе сохранить все GPR, привести DF к ожидаемому состоянию через CLD и обеспечить корректное выравнивание стека перед вызовом Rust handler.
+- На входе сохранить все GPR, привести DF к ожидаемому состоянию через CLD и обеспечить корректное выравнивание стека перед вызовом Rust handler. Не полагаться на автоматическое выравнивание RSP процессором после формирования аппаратного interrupt frame: это обязанность assembly stubs.
 - Структура нормализованного trap frame должна быть документирована и покрыта layout tests; порядок полей обязан совпадать с assembly.
 - Возврат через IRETQ разрешён только для обработчиков, которым явно разрешено продолжение. Fatal exceptions завершаются диагностикой и halt, не возвращаются.
 - Не использовать форматирование с heap/alloc и не разыменовывать потенциально недоверенные указатели при диагностике.
@@ -71,21 +73,20 @@ Error-code vector set должен быть сверён с выбранным x
 
 ## 5. Порядок инициализации
 
-1. Сохранить раннюю диагностику UART.
-2. Создать и проверить статические GDT/TSS/IST/IDT данные.
-3. Установить GDT и выполнить far reload CS + reload data selectors.
-4. Загрузить TSS через LTR.
-5. Загрузить IDT через LIDT.
-6. Только после успешной установки всех структур вывести `TITMOUSE_GDT_OK`, `TITMOUSE_TSS_OK`, `TITMOUSE_IDT_OK`.
-7. Оставить IF=0 и продолжить обычный boot.
-8. Вывести `TITMOUSE_BOOT_OK` только после успешной CPU exception foundation и предыдущих M1.2 validations.
+M1.3a: сохранить UART; создать статические GDT/TSS/IST; выполнить LGDT → far reload CS → reload DS/ES/SS → LTR; выполнить SGDT/STR readback; вывести TITMOUSE_GDT_OK и TITMOUSE_TSS_OK только после проверки.
+
+M1.3b: инициализировать все IDT entries; проверить gate metadata; выполнить LIDT только после успешной загрузки TSS; вывести TITMOUSE_IDT_OK только после проверки IDTR.
+
+M1.3a не выполняет LIDT: IDT ещё не существует. IF остаётся 0. TITMOUSE_BOOT_OK для завершения M1.3 будет означать успешное завершение M1.2 validations и всей exception foundation.
 
 До LIDT/GDT switch любая ошибка должна оставаться в существующем fail-visible path. После загрузки IDT неожиданные exceptions должны попадать в диагностируемый stub, насколько позволяет целостность CPU state.
 
 ## 6. QEMU acceptance matrix
 
-Обычный smoke boot:
-- Проверить три новых маркера GDT/TSS/IDT и прежние M1.2 markers.
+Обычный smoke boot для M1.3a:
+- Проверить TITMOUSE_GDT_OK и TITMOUSE_TSS_OK вместе с прежними M1.2 markers.
+- SGDT readback должен совпасть с адресом статической GDT и limit=55; STR должен вернуть selector 0x28.
+- TITMOUSE_IDT_OK не ожидается до M1.3b.
 - Проверить отсутствие `TITMOUSE_ERROR:`, `TITMOUSE_PANIC:`, QEMU timeout и reboot.
 - Сохранить serial log как artifact.
 
@@ -93,7 +94,7 @@ Error-code vector set должен быть сверён с выбранным x
 - **#BP:** выполнить INT3, обработчик выводит `TITMOUSE_EXCEPTION_BP`, корректно возвращается, затем kernel выводит `TITMOUSE_FAULT_TEST_BP_OK`.
 - **#UD:** выполнить UD2; обработчик выводит `TITMOUSE_EXCEPTION_UD` и завершает тест контролируемым halt/test exit.
 - **#PF:** вызвать гарантированно unmapped access только после проверки тестового адреса/карты; обработчик фиксирует CR2 и error code, затем controlled halt/test exit. Не предполагать, что произвольный адрес unmapped.
-- **#DF:** отдельный тестовый образ должен детерминированно вызвать fault во время доставки/обработки другого исключения при сохранённом корректном #DF gate/IST. Не использовать случайное переполнение стека как единственное доказательство. Проверить маркер `TITMOUSE_EXCEPTION_DF` и отсутствие Triple Fault/reset/timeout.
+- **#DF:** отдельный тестовый образ должен детерминированно вызвать аппаратный double fault во время доставки/обработки другого исключения при сохранённом корректном #DF gate/IST. INT 8 может проверить software delivery через vector-8 gate и выбор IST, но не доказывает аппаратную генерацию #DF; эти результаты нельзя смешивать. Не использовать случайное переполнение стека как единственное доказательство. Проверить маркер `TITMOUSE_EXCEPTION_DF` и отсутствие Triple Fault/reset/timeout.
 - Тестовые сценарии включать compile-time features или отдельными xtask build profiles; стандартный boot не должен намеренно fault-ить.
 - Для тестов с halt/exit определить точный QEMU exit contract; не считать любой ненулевой exit code успехом.
 
@@ -108,7 +109,13 @@ Error-code vector set должен быть сверён с выбранным x
 - Проверка, что все IDT slots инициализированы до LIDT.
 - Проверка границ и непересечения статических стеков на уровне linker symbols/адресов там, где это возможно.
 
-## 8. Не входит и последующие этапы
+## 8. M1.3a implementation snapshot
+
+В текущем кодовом срезе добавлены pure descriptor constructors и host tests в kernel/src/gdt.rs, статические GDT/TSS/три IST-стека по 16 KiB, установка GDT через LGDT/far return, загрузка TSS через LTR и SGDT/STR readback в serial. QEMU smoke теперь требует TITMOUSE_GDT_OK и TITMOUSE_TSS_OK. Это описание реализации, не утверждение о прохождении CI/QEMU: acceptance подтверждается только конкретными Actions runs для текущего HEAD.
+
+Host tests покрывают selector arithmetic, L/D/G/P/DPL/type bits, TSS descriptor address round-trip на 0xffff_8000_1234_5678, TSS size/offsets/alignment, iomap_base=104, GDTR size и GDT limit.
+
+## 9. Не входит и последующие этапы
 
 - PHYS-01: полная reservation/ownership map.
 - PHYS-02: bitmap frame allocator.
@@ -118,7 +125,7 @@ Error-code vector set должен быть сверён с выбранным x
 - PIC/APIC, внешние IRQ, timer, SMP и scheduler.
 - Framebuffer output остаётся отдельной необязательной задачей после UART; не должен блокировать M1.3.
 
-## 9. Источники и provenance
+## 10. Источники и provenance
 
 - Limine protocol source (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md
 - Intel SDM: https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
