@@ -378,3 +378,10 @@ cargo xtask, Nix, containers, cargo-deny, cargo-vet, cargo-audit, cargo-geiger, 
 
 Эти проекты и документы используются как методические референсы, не как доказательство эквивалентной безопасности и не как автоматически одобренные зависимости. Модель Titmouse и остаточные риски определены в THREAT_MODEL.md.
 
+## Доверенное время и разрешение конфликтов — DEC-049/050
+- [RFC 10049 — Roughtime](https://www.rfc-editor.org/rfc/rfc10049.html) — Experimental RFC (October 2026): authenticated rough time, nonce-bound responses, multi-server causal measurement and cryptographic malfeasance reports. Experimental, not Standards Track; server-list governance and adjudication policy are outside protocol scope.
+- [RFC 8915 — Network Time Security (NTS) for NTP](https://www.rfc-editor.org/rfc/rfc8915.html) — Standards Track mechanism for TLS-based key establishment and authenticated/encrypted NTP extension fields, replay prevention and request-response consistency. Does not prove server clock correctness or source independence; basic time data is not inherently confidential.
+- [RFC 5905 — NTPv4](https://www.rfc-editor.org/rfc/rfc5905.html) — NTPv4 protocol and clock selection/cluster algorithms, including Marzullo-derived interval selection. Algorithmic assumptions and independent-source requirements must be evaluated; not a general BFT trust system.
+- [Whonix — Time Attacks](https://www.whonix.org/wiki/Time_Attacks) and [sdwdate](https://www.whonix.org/wiki/Sdwdate) — practical time manipulation, Tor-friendly synchronization and privacy references; not normative Titmouse protocols.
+
+These references inform DEC-049/050 only. No time protocol, server list, cryptographic algorithm, trust quorum or implementation dependency is approved by their inclusion.
