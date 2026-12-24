@@ -243,3 +243,24 @@ Transparency logs дают inclusion/consistency evidence для записан�
 **Fail-closed.** При недостаточном trust — TRUST_UNESTABLISHED/RECOVERY_LOCKED; нет автоматического Root install, key access, TPM-assisted unlock или plaintext mount. Исходный том не форматируется и не перезаписывается автоматически. TPM sealed-key release определяется PCR policy; архитектурное правило запрещает Recovery запрашивать его в untrusted state, не заявляя невозможность выдачи при любой чужой TPM-конфигурации.
 
 Тесты включают shared-channel quorum, split view, stale checkpoints, witness disagreement, CT/SCITT scope, firmware/TPM loss, malicious source with reproducible build, DDC assumptions, read-only enforcement, journal replay, export target confusion, cancellation/power loss и pre-trust key access. Quorum policy, digest profile и Data Rescue implementation остаются открытыми.
+
+
+
+
+## DEC-047 — категориальный кворум Recovery Root
+Новый Recovery Root принимается не по голому числу подписей, а по ортогональным категориям свидетельств. Обязательная категория — **Authorization/identity continuity**: доказательство полномочия назначить новый Root и его связи с Titmouse OS. Ключ не может аутентифицировать сам себя.
+
+Дополнительные категории:
+- **Platform/execution integrity:** квалифицированные Secure Boot/TPM measurements подтверждают конкретную цепочку загрузки/среду, но не принадлежность нового ключа проекту.
+- **Transparency/witness:** receipts, signed checkpoints, consistency proofs и cosignatures подтверждают регистрацию/согласованность statement, но не его истинность или issuer identity.
+- **Independent build:** rebuilders и in-toto/SLSA-подобные attestations подтверждают соответствие артефакта заявленным inputs/policy; не доказывают безопасность source/compiler/recipe.
+
+Для обычного восстановления: Authorization плюс минимум одна независимая corroboration category. Для Hardened/Amnestic целевой порог: Authorization плюс минимум две независимые corroboration categories, если доступны и квалифицированы; отсутствие усиленного набора не даёт права молча снижать требования. Числовой quorum внутри категории и окончательные комбинации остаются предметом отдельной policy.
+
+Пять серверов/подписей одной категории не заменяют другую категорию. Независимость оценивается по операторам, ключам/custodians, CI/build, source, identity provider, DNS/hosting/control plane и общим upstream. URL/домены сами по себе не доказывают независимость.
+
+Валидное противоречие от доверенного релевантного authority/witness для одного trust domain, subject, epoch/version и policy context переводит процедуру в DISPUTED_ROOT/RECOVERY_LOCKED. Перед veto проверяются authority, подпись, freshness, scope и checkpoint consistency; неизвестный witness или timeout не имеют глобального veto. Недоступность — отсутствие свидетельства, не согласие и не основание уменьшать quorum.
+
+User-Owned Root использует отдельную owner-defined policy и trust namespace. Локальные OOB anchor/source/build/hardware evidence оцениваются по реально подтверждённым категориям; локальная сборка не считается независимой, если source/toolchain не проверены. Это не меняет vendor Root/Recovery, global Security Epoch или vendor rollback floors.
+
+C2SP Witness Protocol, SCITT RFC 9943/10103, in-toto и reproducible-builds/rebuilderd — исследовательские механизмы, а не готовая политика Titmouse Root. Точные комбинации, registry, freshness, revocation и fault tests остаются открытыми.
