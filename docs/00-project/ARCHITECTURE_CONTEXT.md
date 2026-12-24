@@ -1108,3 +1108,45 @@ DEC-051 — архитектурное решение. Не выбраны то�
 - Fault injection: ложные malformed packets/DoS, scope violation, stolen Time Authority key, malicious validly signed mass replacement, stale/replayed freeze order, freeze_seq rollback, Security Epoch mismatch, expired order with uncertain time, Emergency Root compromise, concurrent local and remote freeze, offline client, missing hardware anchor, audit exhaustion, power loss during freeze commit, rotation and recovery.
 
 DEC-052 — архитектурное решение. Не выбраны числовой TTL, точный набор триггеров, wire format, криптографические алгоритмы, emergency threshold, persistence backend или implementation. Документальная фиксация не означает наличие работающего механизма.
+
+
+### DEC-053 — реакция на компрометацию Emergency Root (вопрос 28/30)
+Выбран вариант D: гибридная локальная самозащита, scoped quarantine, сохранение доказательств и окончательная ротация только через Offline Root. Emergency Root остаётся ограниченным аварийным делегатом и не становится альтернативным корнем доверия.
+
+**Разделение реакций**
+- Отказ в конкретном приказе, локальный quarantine ключа и окончательный revoke — разные состояния. Некорректный/неподписанный пакет отклоняется как пакет и сам по себе не доказывает компрометацию ключа. Доказуемое нарушение полномочий или криптографическое противоречие может инициировать локальный quarantine.
+- Клиент не игнорирует валидный приказ только из-за сетевой аномалии, недоступности Witness, неизвестного контекста или несогласия с его последствиями. Сначала проверяются подпись, Emergency Root authority, scope, trust domain, Security Epoch, sequence, lineage, replay и условия DEC-043.
+- Локальное состояние EMERGENCY_ROOT_QUARANTINED ограничено конкретным Emergency Root key/version и trust domain. Это локальная защита клиента, а не глобальный отзыв и не автоматическое объявление всего Emergency trust domain скомпрометированным.
+
+**Строгие основания локального quarantine**
+- **Scope/authority violation:** криптографически валидный приказ, подписанный доверенным Emergency Root key, пытается выполнить действие за пределами его мандата DEC-043 — например, назначить/изменить Offline Root, Recovery Root или Release Authority, изменить глобальную Root policy, снизить Security Epoch/rollback floor, обойти Security Posture baseline либо отменить ограничения, не делегированные Emergency Root. Валидная подпись плюс доказуемое превышение полномочий — основание изолировать ключ и сохранить приказ.
+- **Equivocation:** два криптографически валидных, несовместимых приказа от одного ключа с одинаковыми trust domain, Security Epoch и freeze_seq_num/идентификатором sequence, либо иное доказуемое нарушение подписанной sequence/lineage policy. Сравнение учитывает точный scope и контекст: разные независимые target domains не являются equivocation только потому, что имеют похожие номера.
+- **Replay/rollback:** доказуемая попытка повторно применить устаревший приказ или откатить защищённое состояние sequence/epoch/checkpoint. Отдельно проверять, что речь идёт о нарушении протокола, а не о допустимой повторной доставке идемпотентного сообщения.
+- **Freeze-storm/rate abuse:** применять заранее определённые per-domain/per-target квоты, deduplication, cooldown и blast-radius limits. Превышение квоты сначала ограничивает/отклоняет избыточные распоряжения и создаёт audit event; оно становится основанием quarantine ключа только если доказано нарушение подписанного мандата/протокола или установленной policy, а не просто из-за сетевого burst. Универсальное правило «не более одного активного приказа на каждый trust domain» не утверждается: независимые target scopes могут требовать отдельных действий.
+- **Witness/transparency evidence:** подтверждённая Witness/SCITT/другая transparency evidence может подкрепить расследование — например, доказать equivocation, регистрацию конфликтующих statements или нарушение consistency. Сам факт появления приказа в журнале без ожидаемого «контекста инцидента» не является доказательством злоупотребления: журнал доказывает регистрацию/прозрачность в пределах своей модели, но не истинность инцидента, полномочия issuer или корректность решения. Отсутствие receipt/записи также не равно доказанному злонамеренному действию без определённой policy.
+
+**Поведение в quarantine**
+- В состоянии EMERGENCY_ROOT_QUARANTINED клиент отклоняет новые BREAK_GLASS_FREEZE/REVOKE от изолированного key/version и сохраняет подписанные сообщения, receipts, proofs, sequence/epoch, local monotonic context и причину решения в bounded protected audit store по DEC-028. Неподписанные/повреждённые пакеты сохраняются как диагностические данные с соответствующей маркировкой, не как криптографическое доказательство подписи.
+- Локальный quarantine не снимает и не ослабляет ранее применённые freeze/revoke. Ранее принятые распоряжения остаются действующими в пределах их scope до отдельного решения Offline Root; quarantine подписанта не является распоряжением о разморозке.
+- При этом приказ, который изначально не прошёл проверку полномочий, подписи, scope, epoch или anti-replay, не должен применяться вообще. Необходимо отличать уже принятый до инцидента приказ от нового приказа, отклонённого при проверке.
+- Локальный quarantine не может автоматически заблокировать все Emergency Root keys, все trust domains, обновления, Recovery или всю ОС. Сохраняется минимально необходимая работа по ранее проверенному состоянию; зависимые от свежего Emergency authorization операции ограничиваются fail-closed.
+- Клиент не может самостоятельно снять глобальный revoke или повторно активировать ключ, объявленный compromised Offline Root. Локальный quarantine может быть пересмотрен только по заранее определённой процедуре с независимыми evidence и без противоречия действующему Root metadata.
+
+**Rate limits и blast radius**
+- Emergency Root приказ должен иметь target scope, action, Security Epoch, монотонную sequence, уникальный command ID, parent/checkpoint lineage и ограничение применимости. Повторная доставка одного и того же приказа идемпотентна; конфликтующий reuse sequence — доказуемая аномалия.
+- Лимиты количества/скорости приказов задаются отдельно для роли, ключа, trust domain и target scope; значения пока открыты. При превышении лимита сначала включаются rate limiting и rejection, чтобы не позволить burst превратиться в отказ сервиса. Quarantine — только при доказуемом злоупотреблении/нарушении policy, не по одному счётчику пакетов.
+- Ограничивать blast radius: аварийный приказ не расширяет scope через наследование/неявные wildcard; отдельные trust domains изолированы по DEC-043/048. Несколько локальных срабатываний не доказывают автоматически компрометацию Offline Root.
+
+**Окончательная ротация и Security Epoch**
+- Только Offline Root выполняет окончательный revoke старого Emergency Root, назначает новый key set/threshold и публикует последовательные Root metadata по процедуре доверенной ротации. Никакой новый Emergency Root не может назначить ещё более высокий аварийный ключ; цепочка аварийных делегатов не создаётся.
+- Подтверждённая компрометация Emergency Root — значимый trust transition. Offline Root инициирует повышение глобального Security Epoch по DEC-039/040 через pending/commit/probation protocol; локальное подозрение или quarantine сами по себе не увеличивают committed Security Epoch. Не предполагать атомарность Root metadata и TPM counter.
+- Epoch commit происходит только после проверки нового Root metadata/delegation state и соответствующего trusted health/anchor protocol. При отсутствии qualified hardware anchor anti-rollback assurance деградирует явно; нельзя объявлять защиту от snapshot rollback.
+- Emergency Root не может снять ранее наложенные заморозки или понизить committed rollback floors. Offline Root metadata transition явно задаёт, какие домены/приказы остаются в силе, какие прекращаются и какие новые ключи получают полномочия.
+
+**Открытые вопросы и fault tests**
+- Уточнить строгий список запрещённых действий Emergency Root, quarantine state machine и процедуру local review.
+- Определить per-key/per-domain/per-target rate limits, допустимые параллельные freeze, deduplication и blast-radius semantics.
+- Определить command schema, sequence/epoch/checkpoint persistence, witness evidence policy и формат аудита.
+- Fault injection: validly signed scope violation, conflicting same-sequence commands, valid duplicate delivery, replay after reboot/snapshot rollback, command burst, legitimate parallel freezes, Witness equivocation/false accusation, missing transparency receipt, Emergency Root key compromise, false-positive local quarantine, previously active freeze preservation, concurrent Offline Root rotation, Security Epoch pending/commit failure, TPM absent/reset, audit exhaustion and power loss.
+
+DEC-053 — архитектурное решение. Не выбраны числовые rate limits, список всех запрещённых действий, формат команд/receipt, witness quorum, crypto suite, persistence backend или реализация. Документальная фиксация не означает работающего механизма.
