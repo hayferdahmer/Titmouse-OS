@@ -16,7 +16,7 @@ M1.4b должен построить собственный четырёхур�
 - page-aligned linker symbols для сегментов ядра;
 - typed PML4/PDPT/PD/PT primitives и PageTableBuilder;
 - 4-KiB mappings, supervisor-only, W^X и permission-aware HHDM;
-- таблицы и новый bootstrap stack только из M1.4a FrameAllocator;
+- page-table frames только из M1.4a FrameAllocator; текущий Limine stack отображается как bootloader-owned BOOTLOADER_RECLAIMABLE range;
 - предварительная software-проверка таблиц;
 - переключение стека и CR3;
 - fault-профили для RO, NX и non-present mappings.
@@ -161,7 +161,7 @@ Software walker после построения проверяет effective per
 | Kernel `.text` | R+X | R+NX |
 | Kernel `.rodata` | R+NX | R+NX |
 | Kernel `.data` / `.bss`, GDT/TSS/IDT/IST | RW+NX | RW+NX |
-| Validated USABLE RAM, включая allocator metadata, page tables и bootstrap stack | отдельный mapping не требуется | RW+NX |
+| Validated USABLE RAM, включая allocator metadata и page-table frames | отдельный mapping не требуется | RW+NX |
 | Kernel physical image pages, не являющиеся USABLE | согласно секции выше | alias согласно секции выше |
 | Текущий BOOTLOADER_RECLAIMABLE stack | RW+NX в том же HHDM VA | RW+NX | Отображаются только страницы, проверенные по captured RSP и Stack Size request. |
 | Остальной BOOTLOADER_RECLAIMABLE, ACPI, reserved, holes, bad memory, MMIO/framebuffer | unmapped, если не доказана необходимость | unmapped |
@@ -206,7 +206,7 @@ Builder принимает только canonical upper-half addresses (48-bit m
 - IF=0, DF=0;
 - новый root построен и software-audited;
 - kernel code, rodata, data/bss, GDT/TSS/IDT/IST и UART diagnostic code доступны в новом root;
-- выделено 64-KiB bootstrap stack из 16 allocator frames, все страницы доступны через HHDM RW+NX;
+- текущий Limine stack полностью mapped в новом root по тому же HHDM VA как RW+NX;
 - root physical address выровнен на 4 KiB и находится в MAXPHYADDR;
 - NXE/WP/PGE/LA57/PCIDE/PAE состояния проверены.
 
@@ -259,7 +259,7 @@ M1 UEFI/QEMU:
 
 1. **M1.4b.1 — ABI и primitives:** Limine Executable Address ABI, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется.
 2. **M1.4b.2 — inactive builder:** mapping plan, 4-KiB page-table construction, HHDM/kernel mappings, software walker/audit, rollback. Всё ещё работает на Limine CR3.
-3. **M1.4b.3 — controlled handoff:** allocator-backed bootstrap stack, assembly trampoline, NXE/WP/PGE checks, CR3 activation, baseline QEMU profile.
+3. **M1.4b.3 — controlled handoff:** сохранённый Limine stack, assembly entry/CR3 trampoline, NXE/WP/PGE checks, CR3 activation, baseline QEMU profile.
 4. **M1.4b.4 — permission fault matrix:** RO/NX/null profiles, xtask CPU flags, exact error-code and CR2 assertions, final M0+M1 exact-head verification.
 
 Каждый срез — отдельная Draft PR/ветка с проверками на точном HEAD. Никаких merge в main до M0 и M1 PASS и ревью соответствующего среза.
