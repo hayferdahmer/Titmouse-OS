@@ -66,3 +66,10 @@ Package Manager/Resolver — user-space client без ambient network access. Р
 
 ## Общая модель угроз — DEC-031
 Требования этого документа применяются совместно с нормативной [моделью угроз и безопасности Titmouse OS](THREAT_MODEL.md). Профили не отключают базовые security invariants; реализация и residual risks должны подтверждаться тестами/evidence. Специализированные контракты этого документа определяют детали соответствующей подсистемы.
+
+## Trusted Time traffic — DEC-050
+Time Service использует Network Broker и egress policy. В Tor-only profile весь запрос времени должен идти через разрешённый Tor/Arti path без direct fallback; stream isolation снижает linkability, но не доказывает независимость операторов, ключей или upstream clocks. Источники группируются по common-mode failure domains.
+
+NTS (RFC 8915) и Roughtime (RFC 10049, Experimental RFC) — кандидаты для authenticated time evidence; конкретные transports, server/key-list bootstrap, DNS/CA dependencies, Tor compatibility, retry/backoff and privacy review остаются открытыми. Неаутентифицированный NTP не считается trusted time. NTS time fields themselves are not inherently confidential; protocol-level authentication and network privacy are separate properties.
+
+При TIME_UNCERTAIN сеть может оставаться доступной согласно обычной egress policy, но конкретные TLS applications могут отклонять сертификаты из-за неверного wall clock. Time Service не должен насильно менять global clock скачком и не должен обходить Network Broker.
