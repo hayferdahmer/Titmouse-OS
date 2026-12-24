@@ -40,10 +40,15 @@ unsafe fn read_initial_response<T>(field: *const *mut T) -> Option<NonNull<T>> {
     let pointer = NonNull::new(raw)?;
     let address = pointer.as_ptr() as usize;
     let virtual_address = VirtAddr::new(address as u64);
+    let object_size = core::mem::size_of::<T>();
+    let end = address.checked_add(object_size)?;
+    let last_byte = end.checked_sub(1)?;
 
     if !virtual_address.is_canonical()
         || address < 0xffff_8000_0000_0000
         || address % align_of::<T>() != 0
+        || !VirtAddr::new(last_byte as u64).is_canonical()
+        || last_byte < 0xffff_8000_0000_0000
     {
         return None;
     }
