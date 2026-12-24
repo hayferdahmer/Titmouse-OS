@@ -27,6 +27,23 @@ const COMMON_MAGIC: [u64; 2] = [0xc7b1_dd30_df4c_8b88, 0x0a82_e883_a194_f07b];
 
 #[repr(C)]
 #[derive(Debug)]
+pub struct PagingModeResponse {
+    pub revision: u64,
+    pub mode: u64,
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct PagingModeRequest {
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut PagingModeResponse,
+    pub mode: u64,
+    pub max_mode: u64,
+    pub min_mode: u64,
+}
+
+#[repr(C)]
+#[derive(Debug)]
 pub struct HhdmResponse {
     pub revision: u64,
     pub offset: u64,
@@ -116,6 +133,8 @@ pub struct FramebufferRequest {
 const fn request_id(feature: u64, tail: u64) -> [u64; 4] {
     [COMMON_MAGIC[0], COMMON_MAGIC[1], feature, tail]
 }
+pub const PAGING_MODE_REQUEST_ID: [u64; 4] =
+    request_id(0x95c1_a0ed_ab09_44cb, 0xa4e5_cb38_42f7_488a);
 pub const HHDM_REQUEST_ID: [u64; 4] = request_id(0x48dc_f1cb_8ad2_b852, 0x6398_4e95_9a98_244b);
 pub const MEMORY_MAP_REQUEST_ID: [u64; 4] =
     request_id(0x67cf_3d9d_378a_806f, 0xe304_acdf_c50c_3c62);
@@ -130,6 +149,16 @@ pub static mut BASE_REVISION_REQUEST: BaseRevision = BASE_REVISION_6;
 #[used]
 #[unsafe(link_section = ".limine_requests_start")]
 pub static REQUESTS_START: [u64; 4] = REQUESTS_START_MARKER;
+#[used]
+#[unsafe(link_section = ".limine_requests")]
+pub static mut PAGING_MODE_REQUEST: PagingModeRequest = PagingModeRequest {
+    id: PAGING_MODE_REQUEST_ID,
+    revision: 1,
+    response: core::ptr::null_mut(),
+    mode: 0,
+    max_mode: 0,
+    min_mode: 0,
+};
 #[used]
 #[unsafe(link_section = ".limine_requests")]
 pub static mut HHDM_REQUEST: HhdmRequest = HhdmRequest {
@@ -170,6 +199,26 @@ mod tests {
         assert_eq!(offset_of!(BaseRevision, revision), 16);
         assert_eq!(size_of::<[u64; 4]>(), 32);
         assert_eq!(size_of::<[u64; 2]>(), 16);
+    }
+
+    #[test]
+    fn paging_mode_layout_matches_c_header() {
+        assert_eq!(
+            (size_of::<PagingModeResponse>(), align_of::<PagingModeResponse>()),
+            (16, 8)
+        );
+        assert_eq!(offset_of!(PagingModeResponse, revision), 0);
+        assert_eq!(offset_of!(PagingModeResponse, mode), 8);
+        assert_eq!(
+            (size_of::<PagingModeRequest>(), align_of::<PagingModeRequest>()),
+            (80, 8)
+        );
+        assert_eq!(offset_of!(PagingModeRequest, id), 0);
+        assert_eq!(offset_of!(PagingModeRequest, revision), 32);
+        assert_eq!(offset_of!(PagingModeRequest, response), 40);
+        assert_eq!(offset_of!(PagingModeRequest, mode), 48);
+        assert_eq!(offset_of!(PagingModeRequest, max_mode), 56);
+        assert_eq!(offset_of!(PagingModeRequest, min_mode), 72);
     }
 
     #[test]
@@ -271,6 +320,15 @@ mod tests {
 
     #[test]
     fn request_ids_match_pinned_limine_header() {
+        assert_eq!(
+            PAGING_MODE_REQUEST_ID,
+            [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                0x95c1_a0ed_ab09_44cb,
+                0xa4e5_cb38_42f7_488a
+            ]
+        );
         assert_eq!(
             HHDM_REQUEST_ID,
             [
