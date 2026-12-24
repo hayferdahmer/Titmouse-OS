@@ -426,3 +426,13 @@ These references inform DEC-049/050 only. No time protocol, server list, cryptog
 - [NIST SP 800-57 Part 1 Rev. 5](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-57pt1r5.pdf) — общий reference по жизненному циклу ключей, компрометации, приостановке и отзыву. Не определяет конкретный TUF catch-up или универсальный offline revocation protocol.
 
 Эти источники дополняют DEC-054 и не заменяют DEC-039/040, DEC-047…DEC-053 и freshness policy DEC-049/050.
+
+
+## Потеря и повторная привязка TPM — DEC-055
+- [TCG TPM 2.0 Library Specification](https://trustedcomputinggroup.org/resources/documents/tpm-library-specification) — актуальная страница TCG с опубликованными частями TPM 2.0 Library; использовать применимые Part 1/2/3 и errata. TPM2_Clear затрагивает TPM hierarchies, seeds, authorization state, objects и определённые NV indices; точные последствия зависят от атрибутов и платформенного профиля.
+- [TCG EK Credential Profile for TPM Family 2.0, Level 0, Version 2.7](https://trustedcomputinggroup.org/resources/documents/http-trustedcomputinggroup-org-wp-content-uploads-tcg-ek-credential-profile) — профиль EK credential/X.509 и утверждений о происхождении/свойствах TPM. EK credential не подтверждает целостность всей материнской платы, firmware или boot chain; проверка требует доверенной issuer chain и revocation policy.
+- [TCG PC Client Platform TPM Profile for TPM 2.0](https://trustedcomputinggroup.org/resource/tcg-pc-client-platform-tpm-profile-for-tpm-2-0/) — platform-specific constraints и требования к TPM для PC Client; конкретная версия должна быть pinned при реализации.
+- [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html) — практический референс отдельных TPM2, passphrase и recovery key enrollments, PCR binding и slot lifecycle. Не переносить его формат/API напрямую.
+- [NIST SP 800-193 — Platform Firmware Resiliency Guidelines](https://csrc.nist.gov/pubs/sp/800/193/final) — принципы Protection, Detection, Recovery и отдельные Root of Trust for Update/Detection/Recovery. Не является протоколом TPM re-binding Titmouse.
+
+Эти источники дополняют DEC-055 и не заменяют DEC-038…040, DEC-044…047, DEC-054 и собственную platform qualification policy Titmouse OS.
