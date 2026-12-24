@@ -114,8 +114,7 @@ impl IdtTable {
     ) -> Option<Self> {
         let mut table = Self::empty();
         for vector in 0..IDT_ENTRY_COUNT {
-            table.entries[vector] =
-                IdtEntry::interrupt(handlers[vector], ist_assignments[vector])?;
+            table.entries[vector] = IdtEntry::interrupt(handlers[vector], ist_assignments[vector])?;
         }
         Some(table)
     }
@@ -227,8 +226,14 @@ mod tests {
             low: (valid.low & !(0x0f_u64 << 40)) | (0x0f_u64 << 40),
             ..valid
         };
-        let bad_dpl = IdtEntry { low: valid.low | (3_u64 << 45), ..valid };
-        let bad_reserved = IdtEntry { low: valid.low | (1_u64 << 44), ..valid };
+        let bad_dpl = IdtEntry {
+            low: valid.low | (3_u64 << 45),
+            ..valid
+        };
+        let bad_reserved = IdtEntry {
+            low: valid.low | (1_u64 << 44),
+            ..valid
+        };
         assert!(!bad_type.is_valid_kernel_interrupt_gate());
         assert!(!bad_dpl.is_valid_kernel_interrupt_gate());
         assert!(!bad_reserved.is_valid_kernel_interrupt_gate());
