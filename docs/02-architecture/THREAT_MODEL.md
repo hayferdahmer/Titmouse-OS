@@ -187,3 +187,11 @@ Qubes OS Security Design Goals/Non-Goals, GrapheneOS Security & Privacy Features
 Не выбраны: точные названия/UX профилей; механизм безопасного переключения профилей; набор hardware security prerequisites; Secure Boot key enrollment UX; TPM anti-rollback protocol; storage format/AEAD/Merkle implementation; алгоритмы и crates; правила для конкретных USB классов; supported hardware matrix; side-channel mitigations; sleep/hibernation policy; критерии сертификации и независимого аудита.
 
 Реализация и проверки отслеживаются задачами THR-01…THR-14 в ROADMAP.md.
+
+
+## Аппаратный anchor loss и восстановление — DEC-055
+TPM loss/reset/replacement не означает автоматически потерю пользовательских данных: парольный и Recovery Key slots архитектурно независимы от TPM slot. При сохранных keyslot metadata и действительном credential пользовательский том может быть открыт интерактивно. Нельзя обещать доступ при повреждении metadata, утрате credentials или повреждении носителя.
+
+ANCHOR_DEGRADED означает отсутствие квалифицированного аппаратного anti-rollback continuity. TPM auto-unlock и доверительные операции, требующие старого hardware anchor, запрещены; committed rollback floors не снижаются. Более строгие security postures остаются доступными, но их аппаратные гарантии должны быть явно помечены как недоступные.
+
+Новый TPM привязывается только через owner ceremony и Offline Root authorization, после квалификации TPM/platform, проверки Root chain/DEC-054 catch-up и signed re-anchor record. EK credential — доказательство в пределах доверия к издателю, не доказательство всей платформы. Новый TPM monotonic counter не наследует произвольное старое значение; mapping к текущей Security Epoch/floors требует отдельного протокола. При неразрешимой истории применяется Recovery/Read-Only Data Rescue без записи в исходный том. См. DEC-055.
