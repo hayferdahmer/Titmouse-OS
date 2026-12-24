@@ -38,7 +38,7 @@ unsafe fn read_u64_field(field: *const u64) -> u64 {
 fn validate_base_revision() -> bool {
     // SAFETY: addr_of! forms a raw field pointer without creating a reference
     // to the mutable static; Limine may have changed this value before handoff.
-    let revision_field = ptr::addr_of!(limine::BASE_REVISION_REQUEST.revision);
+    let revision_field = unsafe { ptr::addr_of!(limine::BASE_REVISION_REQUEST.revision) };
     unsafe { ptr::read_volatile(revision_field) == 0 }
 }
 
