@@ -23,7 +23,7 @@ const fn segment_descriptor(access: u8, flags: u8) -> u64 {
 
 pub const fn kernel_code_descriptor() -> u64 {
     // P=1, DPL=0, S=1, executable/readable; G=1, L=1, D=0.
-    segment_descriptor(0x9a, 0x0a)
+    segment_descriptor(0x9b, 0x0a)
 }
 
 pub const fn kernel_data_descriptor() -> u64 {
@@ -38,7 +38,7 @@ pub const fn user_data_descriptor() -> u64 {
 
 pub const fn user_code_descriptor() -> u64 {
     // P=1, DPL=3, S=1, executable/readable; G=1, L=1, D=0.
-    segment_descriptor(0xfa, 0x0a)
+    segment_descriptor(0xfb, 0x0a)
 }
 
 /// Encodes a 64-bit available TSS descriptor into its two consecutive GDT slots.
