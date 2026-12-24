@@ -142,3 +142,32 @@
 
 ### 7.6 Ограничения аудита
 Этот аудит проверяет документальную совместимость решений DEC-001…DEC-055. Он не подтверждает наличие исходного кода, работающих механизмов, успешного CI, криптографической корректности реализации, формальной верификации, penetration testing, реальной TPM qualification, reproducible build execution или независимой сертификации. Все соответствующие свойства остаются NOT IMPLEMENTED / NOT VERIFIED до появления проверяемых artefacts и evidence.
+
+
+### 7.7 Проверка каждого нумерованного решения DEC-032…DEC-055
+- **DEC-032:** уровни memory pressure и поэтапное восстановление согласованы с allocator, quotas и защитой критических служб.
+- **DEC-033:** DEGRADED_MEMORY, Admission Freeze и bounded recovery не обещают невозможную гарантированную очистку/сохранение.
+- **DEC-034:** Tier 1/Tier 2 Emergency Reserve разделены; borrowing ограничен и не позволяет Tier 2 вытеснять Tier 1.
+- **DEC-035:** exhaustion path не требует новых heap allocations; DMA revoke/quiescence не подменены завершением процесса.
+- **DEC-036:** in-place handoff и cold recovery разделены; Boot Handoff Capsule не содержит секретов.
+- **DEC-037:** capsule хранится/обновляется через проверяемые generation/commit slots; Limine не получает несуществующую способность читать произвольные разделы.
+- **DEC-038:** hardware monotonic anchor квалифицируется; software-only fallback явно degraded.
+- **DEC-039:** Security Epoch и Boot-Attempt State независимы; TPM/disk transaction не считается атомарной.
+- **DEC-040:** глобальная epoch и per-component rollback vector не смешиваются; compatibility matrix остаётся обязательной.
+- **DEC-041:** Release Authority и Boot/Recovery Authority имеют разделённые обязанности; CI не получает право commit hardware rollback state.
+- **DEC-042:** компрометация Release Authority вызывает scoped containment и сохранение rollback floor; Security Epoch меняется по факту глобального изменения trust.
+- **DEC-043:** Offline Root, Emergency Root и owner OOB recovery не создают рекурсивную цепочку аварийных корней.
+- **DEC-044:** внешняя Recovery проходит Pre-Trust Isolation и независимую проверку до доступа к cryptod keys.
+- **DEC-045:** компрометация Recovery Root локализуется; Emergency Root не подписывает Recovery images и не назначает новый Root.
+- **DEC-046:** потеря owner reference не превращает USB/reproducible build в автоматический trust anchor; Data Rescue отделён от re-anchoring.
+- **DEC-047:** кворум основан на независимых категориях доказательств, а не только на числе подписей.
+- **DEC-048:** Witness equivocation изолирует затронутый trust domain; unknown/correlated witness не считается независимым голосом.
+- **DEC-049:** freshness policy зависит от операции; локальная работа не блокируется автоматически при stale time.
+- **DEC-050:** authenticated time evidence, uncertainty intervals и fault-domain independence не подменяются большинством IP/Tor circuits.
+- **DEC-051:** Time Authority управляет только делегированным registry scope; критические изменения требуют Offline Root authorization/corroboration.
+- **DEC-052:** emergency freeze ограничен ролью/ключом/domain; expiry при TIME_UNCERTAIN не основывается на локальном RTC.
+- **DEC-053:** Emergency Root quarantine требует доказуемых abuse triggers; quarantine не снимает ранее применённые freezes; final rotation остаётся у Offline Root.
+- **DEC-054:** offline client не принимает stale break-glass commands; Root chain проверяется последовательно; Trust Catch-Up Bundle — недоверенный транспорт.
+- **DEC-055:** TPM loss не удаляет независимые user keyslots; новый TPM требует re-binding; локальный файл не наследует старый hardware counter.
+
+Нумерованные записи DEC-032…DEC-055 охватывают все 30 дополнительных ответов; объединение нескольких связанных ответов в одной DEC-записи не означает пропуска вопроса.
