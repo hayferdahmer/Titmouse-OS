@@ -2,7 +2,7 @@
 
 Самостоятельная операционная система для персональных компьютеров, разрабатываемая с нуля на Rust. Первый целевой ISA — x86-64; архитектурное направление ядра — микроядро. Проект не является дистрибутивом Linux или Windows.
 
-> Архитектурный цикл DEC-001…DEC-055 завершён. M0, M1.1a–M1.1c, M1.2 initial validation и M1.3a приняты по CI/QEMU evidence. Текущая работа — M1.3b.1: host-testable IDT gate/table foundation; LIDT и exception stubs пока не активированы.
+> Архитектурный цикл DEC-001…DEC-055 завершён. В main объединены M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1. Последний main commit: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`. M1.3b.1 добавляет проверяемую IDT foundation, но runtime IDT/exception stubs пока не входят в main. Следующий этап реализации — M1.4a: физический bitmap frame allocator; M1.3b.2–M1.3c остаются отдельными PR #8–#10 и требуют интеграции до VM fault-testing.
 
 ## Принципы
 - Собственное ядро и системная основа; Rust — основной язык реализации.
@@ -21,13 +21,17 @@
 - [Дорожная карта](docs/06-roadmap/ROADMAP.md)
 
 ## Текущий этап
-- **M0 — Engineering Baseline:** COMPLETE (GitHub Actions CI PASS).
-- **M1.1a — Limine ABI:** implementation and tests PASS in [Draft PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
-- **M1.1b — higher-half ELF, kmain, UART COM1:** implementation and ELF layout checks PASS in [Draft PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
-- M1.1c — первый UEFI boot в QEMU подтверждён; актуальный HEAD PR #4 прошёл M0 и M1 CI ([Draft PR #4](https://github.com/hayferdahmer/Titmouse-OS/pull/4), [M1 Actions run](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51580831595)).
-- **M1.2 — Memory Map/HHDM Validation:** initial validation slice PASS — 24 kernel tests + 3 xtask tests, UEFI/QEMU boot с пятью обязательными markers ([Draft PR #5](https://github.com/hayferdahmer/Titmouse-OS/pull/5), [M0 CI](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269924), [M1/QEMU CI](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269894)).
-- План работ: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md).
-- Спецификация M1.2: [Memory Map and HHDM Validation](docs/03-implementation/M1_2_MEMORY_MAP_VALIDATION.md).
+- **M0 — Engineering Baseline:** COMPLETE; GitHub Actions main CI PASS.
+- **M1.1a — Limine ABI:** merged in [PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
+- **M1.1b — higher-half ELF, kmain, UART COM1:** merged in [PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
+- **M1.1c — UEFI + Limine + QEMU/OVMF boot:** merged in [PR #4](https://github.com/hayferdahmer/Titmouse-OS/pull/4); exact-head M0 and M1 workflows passed.
+- **M1.2 — Memory Map/HHDM initial validation:** merged in [PR #5](https://github.com/hayferdahmer/Titmouse-OS/pull/5); allocator, reclaim and own page tables are not part of this slice.
+- **M1.3a — GDT/TSS/IST:** merged in [PR #6](https://github.com/hayferdahmer/Titmouse-OS/pull/6); QEMU/OVMF evidence only.
+- **M1.3b.1 — IDT descriptor/table foundation:** merged in [PR #7](https://github.com/hayferdahmer/Titmouse-OS/pull/7). This is not yet runtime IDT activation.
+- **M1.3b.2–M1.3c:** implementation exists in [PR #8](https://github.com/hayferdahmer/Titmouse-OS/pull/8), [PR #9](https://github.com/hayferdahmer/Titmouse-OS/pull/9) and [PR #10](https://github.com/hayferdahmer/Titmouse-OS/pull/10), but is not yet merged into main.
+- **Next implementation slice:** M1.4a — bitmap physical frame allocator with checked reservations and zero-on-allocation. See [M1.4 implementation plan](docs/03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- Plans and contracts: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md), [M1.2 Memory Map/HHDM](docs/03-implementation/M1_2_MEMORY_MAP_VALIDATION.md), [Physical Memory](docs/02-architecture/PHYSICAL_MEMORY.md), [Virtual Memory](docs/02-architecture/VIRTUAL_MEMORY.md).
+
 
 Архитектурные решения остаются нормативной основой; реализация будет добавляться поэтапно с тестами и проверяемыми артефактами.
 - [Модель угроз и безопасности](docs/02-architecture/THREAT_MODEL.md)
