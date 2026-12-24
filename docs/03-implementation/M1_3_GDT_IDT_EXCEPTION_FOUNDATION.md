@@ -154,3 +154,15 @@ The following details are binding implementation constraints, not evidence that 
 ### SMEP/SMAP hardening dependency
 
 Plan a distinct hardening stage after M1.4 virtual-memory foundations and before the first transition to Ring 3. That stage must include CPU feature detection, page permission policy, and a reviewed user-memory access contract (for example typed UserPtr plus copyin/copyout and narrowly scoped STAC/CLAC wrappers for SMAP). This is a scheduling dependency, not authorization to enable either feature in M1.3.
+
+
+## 11. x86-64 interrupt-stack alignment clarification
+
+Do not generalize the IA-32e automatic stack-alignment rule to IST stack switching:
+
+- Intel documents automatic 16-byte RSP alignment before constructing the interrupt frame in 64-bit mode, but explicitly distinguishes stack-switch/IST cases: the OS must supply a suitably aligned RSP value in the TSS.
+- Therefore each IST top is explicitly 16-byte aligned by the kernel. Do not rely on the CPU to repair a misaligned TSS IST pointer.
+- The hardware frame contains the saved SS:RSP, RFLAGS, CS, RIP, and optionally an error code. The resulting entry RSP differs by exception class; the assembly stub must normalize alignment immediately before any Rust call.
+- M1.3b must test both error-code and no-error-code paths, and must verify the exact stack alignment at the Rust call boundary. The ABI contract is the call-site alignment, not an assumption based only on the number of hardware pushes.
+
+Normative reference: Intel SDM Vol. 3A, section “64-Bit Mode Stack Frame” (current manual, see the IA-32e alignment paragraph and its explicit IST/stack-switch qualification): https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf
