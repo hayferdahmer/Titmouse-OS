@@ -316,3 +316,29 @@ Boot Control, A/B metadata и Boot Handoff Capsule содержат bound_securi
 - Android Verified Boot rollback protection: https://source.android.com/docs/security/features/verifiedboot/verified-boot
 - systemd Automatic Boot Assessment: https://github.com/systemd/systemd/blob/main/docs/AUTOMATIC_BOOT_ASSESSMENT.md
 - ChromiumOS Verified Boot design: https://www.chromium.org/chromium-os/chromiumos-design-docs/verified-boot/
+## 15. Rollback domains и совместимость компонентов — DEC-040
+### 15.1 Три разных понятия
+- `Security Epoch` (DEC-039) — глобальная монотонная граница доверия платформы.
+- `Rollback Index` — монотонный минимум версии в конкретном критическом rollback domain; может повышаться без смены глобальной Security Epoch.
+- `Compatibility Constraint` — минимальная/допустимая версия зависимого компонента или ABI. Это проверка совместимости, а не anti-rollback anchor.
+
+### 15.2 Ограниченный vector
+Вводится bounded logical rollback vector для небольшого числа критических domains: Boot/Recovery Chain, Microkernel/HAL, Base System Security Services. Глобальная Security Epoch учитывается отдельно. Это логические domains; не утверждается, что каждому нужен отдельный TPM NV index. Физическое размещение (один/несколько NV indices, иной qualified backend) выбирается после проверки TPM NV capacity, endurance, authorization, atomicity, reset/clear и vendor behavior. Универсальное число индексов или размер NVRAM не фиксируются.
+
+Не создавать аппаратные счётчики для каждого драйвера, приложения или пакета. Для user-space использовать TUF/package metadata, подписанные manifests и dependency constraints. TUF metadata без доверенного persistent freshness state не защищает от всех сценариев восстановления старого полного disk snapshot.
+
+### 15.3 Signed BOM и compatibility matrix
+Системный release manifest/BOM должен содержать component identity/digest, security version/rollback index, ABI/API compatibility, допустимые версии зависимостей, keyset/trust version, Recovery compatibility и transaction identity. Boot chain проверяет подпись, digest, rollback floors и согласованность всего выбранного набора до commit; отдельные валидные подписи не должны позволять mix-and-match или downgrade через слабейший компонент.
+
+Матрица versioned и декларативна. Manifest не может понижать аппаратный rollback floor. Package layer проверяет TUF targets/delegations, зависимости и package integrity; runtime права по-прежнему выдаются только через capability/permission model.
+
+### 15.4 Recovery update independence
+Recovery — отдельный boot-critical rollback domain. Его обновление — отдельная транзакция либо staged sequence с основным образом. Не вводится абсолютный запрет на один release train: обязательное условие — на каждом durable transition остаётся хотя бы одна доступная и проверенная Recovery environment, совместимая с текущим и целевым trust state. Новый Recovery должен быть записан, readback-проверен и верифицирован до того, как старый станет недопустимым по rollback floor. Recovery не может разрешать downgrade основной ОС ниже активного floor.
+
+### 15.5 Staged rollout
+- M1–M3: одна глобальная Security Epoch и один system rollback index для цельного base image; versioned compatibility manifest проверяется уже на этом этапе.
+- При независимом обновлении критических слоёв вводится ограниченный logical rollback vector с миграционным протоколом и fault injection.
+- Для user-space packages/drivers отдельные TPM counters не создаются; применяются TUF/package version policy и dependency constraints. Для hostile disk snapshot replay требуется отдельный qualified persistent anchor.
+
+### 15.6 Референсы и residual risks
+AVB rollback index locations — логические позиции в tamper-evident storage, не обязательные TPM NV indices. TUF не заменяет hardware monotonic storage. TCG RIM/platform certificates и Fuchsia ABI revision — ориентиры для состава и совместимости, а не готовая реализация anti-rollback. Ошибки матрицы, несогласованные индексы, компрометация signing keys, TPM clear/lockout и восстановление старых snapshots остаются в threat model.
