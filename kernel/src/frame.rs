@@ -247,7 +247,10 @@ impl<'a> FrameAllocator<'a> {
         self.allocate_with_zeroer(|frame| zero_frame(frame, hhdm))
     }
 
-    /// Free only a currently allocated frame in the managed USABLE set.
+    /// Free a frame whose bitmap bit is currently allocated in the managed USABLE set.
+    ///
+    /// The one-bit state detects an already-free bit, but it is not an owner or generation
+    /// token: a stale handle cannot be distinguished from the current allocation of that frame.
     pub fn free_frame(&mut self, frame: PhysFrame) -> Result<(), FrameAllocatorError> {
         let index = self.index_of(frame)?;
         let word = index / 64;
