@@ -204,13 +204,19 @@ mod tests {
     #[test]
     fn paging_mode_layout_matches_c_header() {
         assert_eq!(
-            (size_of::<PagingModeResponse>(), align_of::<PagingModeResponse>()),
+            (
+                size_of::<PagingModeResponse>(),
+                align_of::<PagingModeResponse>()
+            ),
             (16, 8)
         );
         assert_eq!(offset_of!(PagingModeResponse, revision), 0);
         assert_eq!(offset_of!(PagingModeResponse, mode), 8);
         assert_eq!(
-            (size_of::<PagingModeRequest>(), align_of::<PagingModeRequest>()),
+            (
+                size_of::<PagingModeRequest>(),
+                align_of::<PagingModeRequest>()
+            ),
             (72, 8)
         );
         assert_eq!(offset_of!(PagingModeRequest, id), 0);
