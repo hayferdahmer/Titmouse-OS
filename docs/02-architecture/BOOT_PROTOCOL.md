@@ -200,3 +200,25 @@ Recovery включается в reproducible/hermetic build scope: pinned input
 Recovery показывает фактический профиль: firmware Secure Boot qualified/unavailable, Recovery Root verification, owner OOB confirmation и anti-rollback level. Fault injection включает firmware Setup Mode/reset, revoked EFI signer, подменённый config/module, compromised Recovery Root threshold/mirror, stale signed image, неверный fingerprint, owner cancellation, TPM absent/clear/lockout, попытки доступа к данным до trust и interrupted ceremony.
 
 Референсы: UEFI Secure Boot specification, NIST SP 800-193 (RTRec), Tails image verification, RFC 9019 (trust anchor provisioning). Они поддерживают отдельные принципы, но не определяют готовую полную ceremony Titmouse OS.
+
+
+
+## Восстановление Recovery Root — DEC-045
+DEC-045 дополняет DEC-043/DEC-044. Отдельный четвёртый Emergency Recovery Root keyset не создаётся. Существующий Emergency Root из DEC-043 получает ограниченные полномочия BREAK_GLASS_REVOKE/FREEZE для Offline Root и Recovery Root domains, но не подписывает Recovery images, не назначает новый Recovery Root и не завершает owner re-anchoring.
+
+### Штатная ротация
+Если Offline Root threshold остаётся доверенным, он отзывает скомпрометированный Recovery Root и назначает новый Recovery Root через отдельную threshold ceremony и проверяемую последовательность trust metadata. Проверяются role scope, keyset/version, freshness, revocation, platform compatibility и Recovery security version. Recovery Root не получает право изменять monotonic anchor.
+
+### Emergency Root containment
+Единый Emergency Root может отправить domain/incident-bound threshold-signed revoke/freeze для Recovery Root domain, установить DISPUTED_RECOVERY и UPDATE_FROZEN, остановить автоматическое принятие Recovery images и инициировать проверенную Recovery ceremony. Он не подписывает образы, не выбирает новый Recovery Root, не изменяет owner trust anchor и не повышает rollback floor. Нужны replay protection, freshness, keyset binding, независимые custodians/storage и аудит. Общие организационные/технические зависимости проверяются отдельно.
+
+### DISPUTED_RECOVERY и локальный Recovery
+DISPUTED_RECOVERY возникает при компрометации/отзыве Recovery Root, валидном emergency freeze, конфликте metadata или неразрешимой цепочке доверия. Локальный Recovery-раздел помечается QUARANTINED/UNTRUSTED: запрещены его автоматический запуск и тихое обновление до независимой проверки/замены. Байты могут сохраняться для диагностики, но не считаются доверенными. Внешний носитель должен пройти DEC-044 verification; если это невозможно, re-anchoring останавливается, пользовательские данные остаются закрытыми.
+
+### Owner re-anchoring
+При утрате Offline/Emergency trust либо компрометации всей Recovery trust chain владелец выполняет физически инициированную OOB ceremony по DEC-043/DEC-044: сверяет образ и новый Recovery Root fingerprint с заранее аутентифицированным независимым эталоном, проходит локальную аутентификацию и явно подтверждает замену. Пароль/PIN сам по себе не доказывает подлинность образа. Аппаратная кнопка не обязательна для всех платформ. Отмена, fingerprint mismatch и power loss не должны завершать частичную тихую установку.
+
+### Anti-rollback
+Recovery rollback index отделён от глобального Security Epoch. Boot/Recovery Authority повышает recovery index через транзакцию с qualified monotonic anchor только после проверки candidate и доверенного commit. Security Epoch меняется только при существенном глобальном trust transition по DEC-039/DEC-040. TPM NV — предпочтительный, но платформенно квалифицируемый backend; RPMB применим только на конкретном квалифицированном устройстве. Secure Boot Platform Key не является универсальным монотонным счётчиком. Без qualified anchor состояние явно degraded; подпись и индекс на том же диске не предотвращают snapshot replay.
+
+Fault injection покрывает compromised Recovery Root, Root/Emergency Root states, scoped revoke, replay/conflicting metadata, local Recovery quarantine, stale signed images, wrong OOB fingerprint, cancellation, power loss, TPM absent/clear/lockout/NV exhaustion, anchor failure и проверку отсутствия cross-domain revoke без явной связи инцидентов. Решение архитектурное, не реализовано и не проверено на железе.
