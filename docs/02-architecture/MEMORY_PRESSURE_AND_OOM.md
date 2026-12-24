@@ -363,3 +363,28 @@ Boot/Recovery Authority проверяет ожидаемое текущее з�
 
 ### 16.5 Референсы и ограничения
 AVB boot-control success marking, ChromiumOS Verified Boot, IETF SUIT RFC 9019/9124 и TPM PolicySigned/PolicyAuthorize/PolicyPCR — исследовательские ориентиры. TPM policy primitives требуют явной композиции; они не означают автоматически, что два независимых условия уже enforced. Конкретный протокол должен тестироваться на power loss, replay, signer compromise, probation failure, TPM rate/lockout и Recovery.
+
+## 17. Компрометация Release Authority — DEC-042
+### 17.1 Containment и Update Freeze
+При достоверном отзыве либо подтверждённом подозрении затронутый key_id/delegated role немедленно исключается из новых установок. Соответствующий update domain переводится в UPDATE_FROZEN до проверки новой доверенной metadata. Сигнал отзыва не должен зависеть исключительно от потенциально скомпрометированного update channel: нужны metadata expiry/freshness, защита от freeze attacks, независимая доставка Root/Recovery metadata и ручной Recovery path.
+
+Неактивный подозрительный слот исключается из загрузки, probationary boot и commit; его rollback index не повышается. Слот изолируется и сохраняется для ограниченного расследования. Автоматическое стирание не является обязательным: очистка выполняется после решения Recovery/политики сохранения доказательств. Уже committed rollback floor не понижается.
+
+### 17.2 Threshold Root rotation и Security Epoch
+Восстановление выполняется независимым offline Root threshold с проверкой последовательности Root metadata и пороговых подписей. Скомпрометированный ключ/role отзывается, новый ключ получает минимально необходимую делегацию. Base OS/boot-critical signing и app/package repository signing разделяются, чтобы компрометация app key не давала полномочий подписывать kernel/base image.
+
+Security Epoch повышается, если инцидент меняет глобальное доверенное состояние или требует отсечь старую trust generation. Отзыв отдельного делегированного ключа не вызывает epoch increment автоматически: область компрометации и последствия определяются по DEC-039. Нельзя считать Root rotation завершённой, пока клиенты не проверяют цепочку новой Root metadata и не определены offline/stale-client ограничения.
+
+### 17.3 Post-compromise image audit
+Boot/Recovery Authority проверяет активный и предыдущие слоты: component/domain identity, image digest, signer key/role, release manifest/BOM, rollback index, Security Epoch, transaction/install evidence и окно возможной компрометации. Один только факт подписи отозванным ключом — индикатор расследования, но не полная оценка: важны полномочия ключа, момент компрометации и диапазон потенциально затронутых релизов.
+
+Подозрительный активный образ ограничивается. Допустимое восстановление — verified repair/reinstall либо rollback только к образу, удовлетворяющему действующему rollback floor и trust policy. Нельзя обещать автоматическое обнаружение всех скомпрометированных образов или очистку всех следов.
+
+TPM-assisted unlock приостанавливается, если затронуты соответствующая measured-boot chain, PCR policy, unlock authority или достоверность Recovery state. Безусловно отключать TPM unlock при любом отзыве release key нельзя.
+
+### 17.4 Делегации, гарантии и residual risks
+TUF/Uptane delegations и threshold Root уменьшают blast radius, но не заменяют monotonic anti-rollback anchor и не гарантируют доставку отзыва изолированному устройству. Release signing, build infrastructure, Root governance и Boot/Recovery commit authority должны оставаться разными ролями. Подписанный release manifest разрешает target, но локальный rollback state фиксирует только Boot/Recovery Authority после DEC-041 probation protocol.
+
+Сроки metadata, offline grace, аварийная доставка и критерии компрометации остаются предметом отдельной спецификации. Все recovery transitions требуют crash consistency, idempotency и fault injection; TPM и disk не считаются одной атомарной транзакцией.
+
+Референсы: TUF, Uptane, NIST SP 800-57 Part 1 и AWS tough. Это ориентиры, а не доказательство реализации или гарантии мгновенного глобального отзыва.
