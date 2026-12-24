@@ -1,8 +1,7 @@
 # M1.3 — GDT, TSS/IST и обработка исключений x86-64
 
-Статус: **M1.3a PASS в QEMU/OVMF на commit cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f (M0 CI #210 и M1 QEMU #54). M1.3b.1 — host-testable IDT gate/table foundation добавлена в отдельную ветку; LIDT, assembly stubs и runtime IDT acceptance ещё не реализованы. M1.3c не реализован.**
-База: M1.2 validation slice, ветка `work/m1-memory-validation`, commit `fa6f6f83a79fb1da3d0126b7a90cb4e0174c8b4b`.
-Целевая ветка: `work/m1-gdt-idt-exceptions`.
+Статус main: **M1.3a и M1.3b.1 объединены (PR #6 и #7).** M1.3b.1 добавляет host-testable IDT gate/table foundation, но не активирует IDT. M1.3b.2, M1.3b.3 и M1.3c реализованы в PR #8–#10 и имеют exact-head CI/QEMU PASS по отчётам Actions, однако пока не входят в main.
+База M1.3a: M1.2 merged main. Историческая реализация — PR #6; IDT foundation — PR #7.
 Архитектурная основа: DEC-001…DEC-055. Этот этап не меняет утверждённые решения.
 
 ## 1. Цель и границы
@@ -193,3 +192,12 @@ M1.3b.1 adds pure, host-testable IDT descriptor construction in `kernel/src/idt.
 - Host tests cover layout, descriptor fields, reserved bits, handler round-trip, IST assignments, complete population and IDTR pointer.
 - This slice does **not** execute LIDT, does not yet install runtime stubs, and does not claim an active IDT.
 - The Rust `x86_64-unknown-none` target already specifies no red zone and, by default, emits no vector/FPU registers. Do not add blanket `-soft-float` or ABI-changing target flags without separate review. CI must later inspect generated exception-path machine code and retain this target baseline.
+
+
+## 13. Main integration status after PR #1–#7
+
+- M1.3a GDT/TSS/IST is in main through PR #6. Its acceptance evidence remains M0 CI #210 and M1 QEMU #54 on implementation commit `cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f`; this is QEMU/OVMF evidence, not physical hardware.
+- M1.3b.1 descriptor construction/table validation is in main through PR #7. The IDT has 256 host-validated 16-byte entries, canonical handler checks, DPL0 Interrupt Gate encoding, IST validation and IDTR descriptor construction. This slice deliberately does not execute LIDT.
+- PR #7 exact-head checks: M0 CI run [#227](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51590336088) PASS; M1 UEFI/QEMU run [#60](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51590336004) PASS. The main merge commit is `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; main M0 push CI #335 also passed.
+- M1.3b.2–M1.3c are intentionally not described as part of main. Their implementation and QEMU scenarios live in PR #8–#10 and must be integrated/revalidated before M1.4b relies on runtime #PF diagnostics.
+- M1.4a may develop independently from the merged main baseline; M1.4b page-table/permission fault tests depend on runtime exception support and therefore must wait for the #8–#10 integration gate.
