@@ -921,3 +921,29 @@ DEC-046 — архитектурное решение; quorum policy, channel in
 **Reference guidance:** C2SP Transparency Log Witness Protocol — конкретный кандидат для witness cosignatures/consistency checks; SCITT RFC 9943 и RFC 10103 — для signed supply-chain statements/receipts; in-toto — для описания ролей и шагов supply chain; reproducible-builds.org/rebuilderd — практические примеры независимых пересборок. Ни один из этих механизмов сам по себе не задаёт Titmouse Root authorization policy.
 
 DEC-047 остаётся архитектурной политикой. Требуют отдельной спецификации: точные quorum combinations, authority registry, witness onboarding/revocation, freshness windows, equivocation evidence format, независимость builders, owner policy UX и fault-injection tests.
+### DEC-048 — локализация equivocation доверенного Witness (вопрос 23/30)
+Выбран вариант D: изолировать затронутый trust domain, сохранить проверяемые доказательства, отозвать полномочие Witness в соответствующей области, поместить затронутую историю журнала в карантин и пересчитать категориальный кворум по DEC-047. Компрометация одного Witness сама по себе не останавливает всю ОС, все обновления или все Recovery-пути.
+
+**Подтверждение equivocation и доказательства:**
+- Инцидент считается доказанной equivocation только после проверки подписей и идентичности Witness key, log origin/identity, subject, trust domain, epoch/security version и policy context.
+- Для Merkle checkpoints необходимо проверить tree size, root hash и consistency relation. Два корректно подписанных checkpoint одного журнала с одинаковым tree size, но разными root hashes — несовместимы. При разных tree sizes требуется проверить consistency proof и историю ранее наблюдавшихся checkpoints: разный размер сам по себе не доказывает equivocation, поскольку меньший checkpoint может быть предком большего.
+- Криптографически проверенная пара несовместимых подписанных объектов сохраняется как incident evidence (условное имя — Witness Equivocation Evidence / Fraud Proof). Формат, canonical encoding, domain separation, хранение и проверка доказательства требуют отдельной спецификации.
+- Evidence хранится локально в защищённом audit store с ограничением доступа, целостностью, bounded storage и политикой retention. Сетевое распространение/gossip — best-effort дополнительный канал; оно не является условием безопасной локальной реакции и не должно раскрывать идентификаторы пользователя, устройство или иные приватные данные.
+
+**Отзыв и карантин:**
+- Witness переводится в REVOKED/QUARANTINED в пределах конкретной роли, ключа, журнала и policy scope. Запись об отзыве должна быть аутентифицированной, версионированной и аудируемой; не вводить безусловный вечный глобальный blacklist для всех ролей и trust domains.
+- Связанный журнал и затронутые statements/checkpoints получают состояние TAINTED/FROZEN. Карантин распространяется на конкретный log origin и затронутую историю/период; расширение области требует доказательств связи с другими журналами или полномочиями.
+- Снятие карантина требует явно определённой процедуры: проверка checkpoint lineage/consistency, новых доказательств, независимости оставшихся witnesses и common-mode dependencies. Одного нового consistency proof или появления другого URL недостаточно.
+- Недоступность witness, timeout или отсутствие gossip — отсутствие свидетельства, не подтверждение согласованности и не голос за снижение quorum.
+
+**Пересчёт DEC-047 и доступность:**
+- После scoped revoke и карантина пересчитать кворум с обязательной Authorization/identity-continuity категорией и квалифицированными независимыми corroboration categories. Повторно проверить операторов, ключи, custodians, CI, source, hosting, DNS, accounts и control plane; нельзя считать оставшиеся подписи независимыми только по числу.
+- Если оставшийся набор выполняет применимый порог DEC-047, не затронутые операции могут продолжаться; решение, доказательства и инцидент фиксируются в аудите.
+- Если порог не выполнен, блокируется только операция, зависящая от спорного trust domain/evidence. Нельзя молча понижать профиль Hardened/Amnestic или принимать спорный Recovery Root.
+- Глобальная эскалация UPDATE_FROZEN, DISPUTED_ROOT или DISPUTED_RECOVERY применяется только при доказанном расширении компрометации на соответствующие authority/root domains либо при нескольких связанных независимых инцидентах, показывающих системную компрометацию. Несколько Witness конфликтов сами по себе не доказывают компрометацию Offline Root/Recovery Root.
+
+**Проверки и границы решения:**
+- Fault injection: same-size/different-root checkpoints; valid ancestor/descendant checkpoints; invalid/missing consistency proof; same key across scopes; unknown witness; revoked/stale witness; shared operator/CI; log split-view; witness timeout; offline client; evidence storage exhaustion; privacy-safe gossip; quorum below/above threshold; cancellation and power loss during incident-state persistence.
+- C2SP Transparency Log Witness/Checkpoint documents дают конкретные правила cosigning и consistency; RFC 9162 описывает misbehaving CT logs, но прямо отмечает, что gossip не определён этим RFC. SCITT RFC 9943/10103 описывают transparency statements/receipts и API, но не задают политику Titmouse Root authorization или готовый протокол отзыва Witness.
+
+DEC-048 — архитектурное решение; state machine, evidence encoding/storage, witness registry/revocation format, quarantine-release policy, gossip transport/privacy, quorum recalculation implementation и fault-injection остаются открытыми. Документальная фиксация не означает реализации или развёртывания Witness infrastructure.
