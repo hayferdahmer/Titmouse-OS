@@ -415,3 +415,14 @@ These references inform DEC-049/050 only. No time protocol, server list, cryptog
 - [RFC 10103 — SCITT Reference APIs](https://www.rfc-editor.org/rfc/rfc10103.html) — REST API регистрации signed statements и получения receipts. Это интерфейс Transparency Service, не механизм авторизации emergency commands или Root rotation.
 
 Эти источники дополняют DEC-053, но не заменяют DEC-043, DEC-047…DEC-052 и собственную policy Titmouse OS.
+
+ 
+## Offline trust catch-up — DEC-054
+- [The Update Framework (TUF) Specification — Update the root role](https://theupdateframework.github.io/specification/latest/index.html#update-root) — клиент получает промежуточные Root metadata последовательно; каждый N+1 проверяется threshold ключей текущего Root и нового Root, а версия должна быть ровно следующей. После цепочки проверяются expiry/freeze и связанные metadata. TUF — ориентир для Root chaining, но не спецификация Security Epoch/TPM protocol Titmouse.
+- [Uptane Standard 2.1.0](https://uptane.org/docs/latest/standard/uptane-standard) — архитектура подписанных update repositories и проверок ECU metadata. Полезен для intermittently connected устройств, но сам по себе не задаёт полный перенос Root/Recovery/Time trust state Titmouse.
+- [Uptane PURE-2 — Offline Updates](https://uptane.org/enhancements/pures/pure2) — отдельная Offline-update metadata role и подписанные metadata для комплектов обновлений на переносных носителях. Референс для removable-media bundle, не готовый Trust Catch-Up protocol.
+- [C2SP tlog-checkpoint](https://c2sp.org/tlog-checkpoint) — формат подписанного transparency checkpoint с log origin, tree size и root hash; запрещает журналу подписывать несовместимые checkpoints.
+- [C2SP tlog-proof](https://c2sp.org/tlog-proof) — переносимый offline-verifiable proof с checkpoint, Merkle inclusion proof и опциональными Witness cosignatures. Состав и требуемый кворум Witness определяются локальной policy; inclusion proof не заменяет consistency proof между сохранённым и новым checkpoint.
+- [NIST SP 800-57 Part 1 Rev. 5](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-57pt1r5.pdf) — общий reference по жизненному циклу ключей, компрометации, приостановке и отзыву. Не определяет конкретный TUF catch-up или универсальный offline revocation protocol.
+
+Эти источники дополняют DEC-054 и не заменяют DEC-039/040, DEC-047…DEC-053 и freshness policy DEC-049/050.
