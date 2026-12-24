@@ -683,3 +683,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить роль Witness/SCITT receipts: evidence for transparency/equivocation, но не самостоятельное доказательство истинности incident или issuer authority.
 - [ ] Специфицировать Offline Root rotation, Emergency Root key-set replacement и Security Epoch pending/commit/probation flow.
 - [ ] Fault injection: scope abuse, conflicting same-sequence commands, replay, burst/DoS, false positive, missing receipt, witness equivocation, prior-freeze preservation, offline clients, TPM failure, audit exhaustion and interrupted root rotation.
+
+ 
+### Этап 2W — offline trust catch-up (DEC-054)
+- [ ] Формализовать разрешённые локальные операции при SOFT_STALE, HARD_STALE, TIME_UNCERTAIN и ANCHOR_DEGRADED.
+- [ ] Реализовать/специфицировать последовательную Root metadata rotation N+1 с threshold old/new Root и точной version lineage.
+- [ ] Определить проверку delegation/revocation statements, expiry и timestamp по DEC-049/050.
+- [ ] Специфицировать signed transparency checkpoint, inclusion/consistency proofs и Witness policy.
+- [ ] Определить Trust Catch-Up Bundle schema для air-gapped носителей, offline freshness, anti-replay, resource limits и payload separation.
+- [ ] Связать catch-up с Security Epoch pending/commit/probation DEC-039/040 и qualified hardware anchor DEC-038.
+- [ ] Fault injection: skipped/intermediate Root versions, stale Emergency Root USB command, root threshold mismatch, rollback/snapshot restore, conflicting checkpoints, missing proof, partial/replayed bundle, uncertain time, TPM loss, power failure during epoch commit and audit exhaustion.
