@@ -655,3 +655,36 @@ TPMA_NV_POLICYWRITE, PolicyPCR, TPMA_NV_PLATFORMCREATE, OWNERREAD и други�
 - TCG Reference Integrity Manifest и platform certificates — исследовательские ориентиры для описания состава/измерений платформы, не готовая схема rollback policy.
 - Fuchsia ABI revision/package versioning — полезный ориентир для совместимости, но ABI compatibility не заменяет cryptographic rollback protection.
 - Ни один референс не доказывает безопасность Titmouse OS без собственной спецификации, реализации, fault injection и аппаратной qualification.
+### DEC-041 — двухсторонняя авторизация повышения Rollback Index (вопрос 16/30)
+Выбрана **модель C: Release Authority + Boot/Recovery Authority**. Release Authority криптографически разрешает целевую версию; Boot/Recovery Authority проверяет конкретный установленный образ, совместимость и результаты probationary boot, после чего единолично инициирует commit монотонного rollback state. Подпись релиза не является командой немедленно изменять TPM/NV state.
+
+**1. Разделение полномочий**
+- `Release Authority` подписывает versioned release manifest/BOM, связывающий component/domain identity, `target_rollback_index`, digest каждого образа, Security Epoch/trust metadata, compatibility constraints, keyset version и update transaction identity. Алгоритм digest определяется версионированной криптографической политикой; BLAKE3/SHA-256 не фиксируются без отдельного crypto review и совместимости boot verifier.
+- `Boot/Recovery Authority` проверяет цепочку подписи, доверенный signer/role, manifest freshness, digest фактически записанного и загружаемого образа, rollback floor, DEC-040 compatibility matrix и целостность pending transaction. Только этот минимальный доверенный контур имеет полномочие изменить защищённое rollback state.
+- Network updater, package manager, обычные приложения, user-space драйверы и сами обновляемые системные службы не получают capability прямой записи в TPM NV/RPMB или иной monotonic anchor. Они могут подготовить подписанный пакет/образ и запросить транзакцию; решение и commit принадлежат Boot/Recovery Authority.
+- Release Authority и Boot/Recovery Authority — разделённые роли и trust domains, но не обязательно два независимых физических устройства. Реальное разделение ключей, процессов и аппаратных политик определяется threat model и платформой.
+
+**2. Probationary Boot и критерии подтверждения**
+- Подписанный manifest разрешает target, но не доказывает его работоспособность. Новый слот сначала запускается в ограниченном probationary состоянии с сохранением предыдущего подтверждённого слота.
+- Boot/Recovery Authority фиксирует `boot_verified` только по заранее определённым независимым критериям: проверка boot chain и критических образов, запуск обязательных системных служб, доступность Recovery, проверка хранилища/состояния обновления и прохождение ограниченного health window. Простого достижения user-space, app-controlled флага или единственного сигнала от обновляемого компонента недостаточно.
+- Health criteria и timeout зависят от платформы/компонентов и должны быть версионированы; универсальное время probation не устанавливается. Watchdog и аварийные перезапуски учитываются как отрицательные/неполные свидетельства.
+- Пока probation не завершён, rollback floor не повышается. При неудаче можно вернуться к предыдущему подтверждённому слоту только если он не ниже уже committed floor и остаётся совместимым с текущей Security Epoch.
+
+**3. Монотонность, шаг индекса и защита от исчерпания**
+- Для каждого rollback domain: `target_index` не может быть ниже текущего committed floor. Равный индекс допустим только при политике, допускающей замену/повторную установку того же security version; digest и transaction identity всё равно проверяются. Новый security revision обычно требует более высокого индекса.
+- Не вводится универсальный лимит скачка «миллионы» или фиксированный шаг. Для TPM NV Counter, где операция increment увеличивает значение на единицу, нельзя молча реализовать большой target как цикл неограниченных записей. Release policy задаёт допустимую схему версионирования/миграции; число аппаратных операций, NV wear, rate limits и power-loss recovery квалифицируются на конкретном TPM.
+- Boot/Recovery Authority применяет rate limits, idempotency, проверку ожидаемого текущего значения и защиту от повторного commit. Аномальный скачок, несоответствие manifest или исчерпание/ошибка backend переводят транзакцию в Recovery/degraded anti-rollback state, а не вызывают бесконечные попытки записи.
+- Повышение нескольких domains и Security Epoch следует DEC-039/DEC-040: нет предположения об атомарной транзакции между TPM и диском; pending transaction, readback, reconciliation и fault injection обязательны.
+
+**4. Пользовательские сборки и пользовательский root**
+- Пользователь может выбрать собственную trust policy и подписывать собственные сборки, если это поддержано политикой устройства и явно активировано через доверенную Recovery/присутствие пользователя.
+- User-owned signing key образует отдельный trust namespace/profile/slot или отдельный rollback domain. Он не может подписывать vendor manifests, понижать vendor rollback floor, менять глобальную Security Epoch или подменять vendor Recovery.
+- Переключение vendor ↔ user-owned trust требует явного подтверждения, проверки последствий и восстановления пути возврата. Требования физического присутствия, регистрации ключа, хранения/отзыва и восстановления определяются отдельной спецификацией. Не считать наличие локального ключа автоматическим разрешением.
+- Custom build mode может иметь собственную anti-rollback policy; при её отключении интерфейс честно показывает ослабление гарантий и не маркирует устройство как соответствующее vendor anti-rollback baseline.
+
+**5. Криптографические и архитектурные референсы**
+- AVB `vbmeta`/rollback metadata и boot-control success marking — полезный референс для separation между подписанным target и локальным подтверждением слота; детали зависят от реализации Android boot chain и не копируются как готовый протокол.
+- ChromiumOS Verified Boot показывает важность раннего доверенного контроля rollback state; конкретные TPM/NV lock semantics и firmware behavior платформенно-специфичны.
+- IETF SUIT (RFC 9019/9124) полезен для модели подписанного update manifest и проверки условий установки, но сам по себе не реализует Titmouse OS boot confirmation или аппаратный monotonic anchor.
+- TPM `PolicySigned`, `PolicyAuthorize` и `PolicyPCR` — примитивы для построения authorization policy, а не готовое утверждение «две подписи автоматически требуются». Их композицию, locality, PCR evolution, authorization recovery и NV attributes необходимо отдельно спроектировать и проверить по TCG specification.
+- Ни один референс не доказывает корректность реализации без тестирования power loss, replay, signer compromise, probation failure, TPM rate/lockout и восстановления.
