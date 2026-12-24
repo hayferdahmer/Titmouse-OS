@@ -1,7 +1,7 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0 COMPLETE — CI PASS; M1 bootable kernel ещё не реализован.**
-Ветка работы: **work/m0-bootstrap**.
+Статус: **M0 COMPLETE; M1.1a ABI и M1.1b ELF/UART implementation CI PASS; M1.1c QEMU boot pending.**
+Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
 ## 1. Цель
@@ -78,12 +78,28 @@ M0 не является готовым ядром и не реализует ke
 - Собрать bootable image с pinned Limine binary release.
 - Не скачивать плавающие версии инструментов в CI.
 
-### M1.1 — QEMU UART boot
-- Запустить x86_64 QEMU с UEFI firmware и образом Limine.
-- Подключить serial output к CI stdout/log artifact.
-- Kernel проверяет обязательные Limine responses и выводит стабильный marker, например TITMOUSE_BOOT_OK.
-- Ошибка boot response выдаёт отдельный marker и останавливает CPU безопасным halt loop.
-- Установить QEMU timeout, чтобы зависание не считалось успехом.
+### M1.1a — Limine ABI groundwork (реализовано в PR #2)
+- In-tree repr(C) ABI definitions для Base Revision 6, HHDM, memory map и framebuffer.
+- Request IDs и три protocol delimiters.
+- Host-side layout tests: sizes, alignments, offsets и request IDs.
+- GitHub Actions: 7 tests PASS; kernel target check PASS.
+
+### M1.1b — higher-half ELF, entry и UART (реализовано в PR #3)
+- x86-64 linker script с явными PHDRS: RW Limine requests, RX text, R rodata, RW data/BSS; KEEP в protocol order.
+- Higher-half link address 0xffffffff80000000, code-model=kernel, static relocation, page-size и no-exec-stack linker flags.
+- no_std/no_main kernel binary и kmain; Limine Base Revision 6 entry-state assumptions перепроверены по pinned protocol.
+- COM1 UART 115200 8N1, bounded polling, panic marker и cli/hlt halt.
+- Volatile reads для изменяемых Limine request fields и response data; ранние canonicality/alignment/count/overflow checks.
+- CI собирает ELF и проверяет entry point, .limine_requests после GC и PT_LOAD permissions. Подтверждены 4 сегмента: RW, RX, R, RW; W+X отсутствует.
+- Это подтверждение корректной сборки и ELF layout, не доказательство реального boot.
+
+### M1.1c — UEFI image и первый QEMU boot (следующий этап)
+- Скачать закреплённый Limine binary archive, проверить SHA-256 и подпись до использования; сохранить upstream 3RDPARTY notices.
+- Зафиксировать версии QEMU, OVMF и xorriso; собрать UEFI boot image и Limine configuration.
+- Запустить x86_64 QEMU с UEFI firmware, направить COM1 в serial log.
+- Получить TITMOUSE_ENTRY и TITMOUSE_BOOT_OK от реально загруженного ядра.
+- Добавить timeout-protected smoke test; isa-debug-exit подключать только с явно проверяемым expected exit status.
+- Не считать успешную сборку ELF успешной загрузкой.
 
 ### M1.2 — memory map/HHDM validation
 - Валидировать response pointer, entry count и каждую запись.
@@ -154,3 +170,12 @@ M0 не является готовым ядром и не реализует ke
 - QEMU system invocation: https://www.qemu.org/docs/master/system/invocation.html
 
 Все версии и API должны быть повторно проверены и закреплены на момент реализации. Ссылки на moving branches используются для чтения спецификации, но не как build inputs.
+
+
+## 13. Implementation status (2026-12-24)
+
+- M0 — complete; pinned Rust 1.100.1 Stable CI baseline passed.
+- M1.1a — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/2.
+- M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
+- No QEMU boot has been performed yet. The kernel's TITMOUSE_BOOT_OK serial marker is not runtime evidence until it is observed in QEMU.
+- PR #1, #2 and #3 remain Draft and unmerged; main is unchanged.

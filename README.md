@@ -2,7 +2,7 @@
 
 Самостоятельная операционная система для персональных компьютеров, разрабатываемая с нуля на Rust. Первый целевой ISA — x86-64; архитектурное направление ядра — микроядро. Проект не является дистрибутивом Linux или Windows.
 
-> Архитектурный цикл DEC-001…DEC-055 завершён. Начат этап M0 — подготовка воспроизводимой среды разработки. Загружаемое ядро ещё не реализовано; текущий kernel crate — только no_std workspace boundary. Документация не заявляет о наличии работающих или прошедших аудит системных компонентов.
+> Архитектурный цикл DEC-001…DEC-055 завершён. M0 завершён. В M1 реализованы Limine ABI, higher-half ELF, linker permissions, точка входа kmain и UART COM1; GitHub Actions подтвердил сборку и структуру ELF. Реальная загрузка в QEMU ещё не проверена — работающий boot пока не заявляется.
 
 ## Принципы
 - Собственное ядро и системная основа; Rust — основной язык реализации.
@@ -22,8 +22,10 @@
 
 ## Текущий этап
 - **M0 — Engineering Baseline:** COMPLETE (GitHub Actions CI PASS).
+- **M1.1a — Limine ABI:** implementation and tests PASS in [Draft PR #2](https://github.com/hayferdahmer/Titmouse-OS/pull/2).
+- **M1.1b — higher-half ELF, kmain, UART COM1:** implementation and ELF layout checks PASS in [Draft PR #3](https://github.com/hayferdahmer/Titmouse-OS/pull/3).
+- Реальная загрузка в QEMU ещё не проверена; следующий этап — M1.1c (UEFI boot image + QEMU smoke boot).
 - План работ: [M0 Bootstrap Plan](docs/03-implementation/M0_BOOTSTRAP_PLAN.md).
-- **Следующий этап — M1:** минимальная загрузка Rust kernel через Limine в QEMU с диагностикой UART.
 
 Архитектурные решения остаются нормативной основой; реализация будет добавляться поэтапно с тестами и проверяемыми артефактами.
 - [Модель угроз и безопасности](docs/02-architecture/THREAT_MODEL.md)
