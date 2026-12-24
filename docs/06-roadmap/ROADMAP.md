@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус main: M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены (PR #1–#7). M1.3b.2–M1.3c реализованы в PR #8–#10, но ещё не интегрированы в main. Следующий новый этап — M1.4a (physical frame allocator); M1.4b (own page tables) зависит от завершённого allocator и интегрированной exception foundation.**
+**Текущий статус main: PR #1–#7 объединены. M1.3b.2–M1.3c имеют PASS в PR #8–#10, но ещё не интегрированы. M1.4a имеет exact-head PASS в Draft PR #11, но также не объединён. Следующий шаг — интеграция этих проверенных foundations; M1.4b (own page tables) зависит от M1.4a и runtime exception foundation.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
@@ -130,7 +130,7 @@
 
 ### M1.4 — Memory Management Foundation
 Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
-- [ ] **M1.4a — PHYS-02:** bitmap frame allocator, conservative USABLE-only initialization, explicit reservations, checked metadata placement, typed frame ownership, double-free/invalid-free rejection, zero-on-allocation через validated HHDM.
+- [ ] **M1.4a — PHYS-02:** implementation PASS в Draft PR #11 (exact HEAD `eb97551`, M0 CI #360, M1 UEFI/QEMU #103), not merged. Compact bitmap over validated USABLE ranges, page-aligned metadata reservation, typed frame ownership, lower-1-MiB exclusion, double-free/invalid-free rejection and zero-on-allocation через checked HHDM.
 - [ ] **M1.4a acceptance/integration:** 45 kernel tests + 3 xtask tests PASS; QEMU allocated 3 frames, verified zero state and managed membership, then write/free/reallocate/verified all 4096 bytes zero. Serial: `regions=7 managed=52840 free=52840 metadata=1048576`. PR #11 remains Draft; merge is still pending.
 - [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
 - [ ] **M1.4b acceptance:** контролируемые #PF для RO write и NX instruction fetch; проверить CR2/error-code, page-table walk, TLB invalidation и rollback при неудачном map.
