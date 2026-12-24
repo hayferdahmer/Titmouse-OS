@@ -63,6 +63,7 @@ GDT — static array of 7 qword slots; TSS occupies slots 5 and 6. GDTR limit=55
 - Все gates — 64-bit interrupt gates, DPL 0, present; DPL 3 для software INT не выставлять.
 - В 64-bit mode аппаратный кадр **всегда** содержит пять qword: RIP, CS, RFLAGS, старый RSP и старый SS — даже при Ring 0 → Ring 0. Это отличается от legacy mode. `IRETQ` в 64-bit mode также безусловно восстанавливает SS:RSP. Не вводить два варианта аппаратного кадра и не добавлять синтетические SS/RSP.
 - Error-code и no-error-code vectors должны иметь разные входные stubs либо эквивалентную проверенную нормализацию: в общий кадр добавляется vector и ровно один error_code (аппаратный либо синтетический ноль).
+- **Software INT n caveat:** Intel SDM §7.4.2 specifies that software `INT n` to an architecturally defined exception vector does not push that vector's hardware error code. Therefore normal exception stubs assume architectural hardware exception delivery, not arbitrary software INT emulation. A vector-8 `int $8` routing test must use a separate test build whose vector-8 gate points to a no-error-code test stub; the genuine hardware #DF build uses the architectural #DF error-code path. Never use the same error-code assumption for both tests.
 - На входе сохранить все GPR, выполнить CLD до Rust и обеспечить ABI alignment перед вызовом обработчика. Сохранить исходный указатель на нормализованный TrapFrame в callee-saved регистре/слоте, переживающем вызов; восстановить исходный RSP из него перед эпилогом и IRETQ. Не применять `and rsp, -16` без сохранения исходного frame pointer.
 - В IA-32e процессор выравнивает RSP до 16 байт перед построением кадра; однако при stack switch/IST ОС обязана предоставить suitably aligned RSP в TSS. Выравнивание TSS IST top и ABI alignment непосредственно перед `call` — разные проверки.
 - Структура нормализованного trap frame должна быть документирована и покрыта layout tests; порядок полей обязан совпадать с assembly.
@@ -133,7 +134,7 @@ Host tests покрывают selector arithmetic, L/D/G/P/DPL/type bits, TSS de
 - Intel SDM (Combined Volumes, February 2026; Vol. 3A §§7.14.2–7.14.5 and §7.15): https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf
 - Intel machine-readable exception vector definitions: https://intel.github.io/SDM/definition/Exception%20Vector%20Numbers.html
 - AMD64 APM Vol. 2, current revision 3.44 (official AMD document viewer): https://docs.amd.com/v/u/en-US/24593_3.44_APM_Vol2
-- AMD64 APM Vol. 2, Rev. 3.41 PDF mirror (use only as a directly readable fallback if AMD viewer is unavailable): https://www.cs.wm.edu/~smherwig/readings/manuals/amd/amd64_arch_programmers_manual-vol2_system_programming.pdf
+- AMD64 APM Vol. 2, Rev. 3.41 PDF mirror (use only as a directly readable fallback if AMD viewer is unavailable): https://www.cs.wm.edu/~smherwig/readings/manuals/amd/sdm/amd64_arch_programmers_manual-vol2_system_programming.pdf
 - Rust x86_64 IDT IST safety reference: https://docs.rs/x86_64/latest/x86_64/structures/idt/struct.EntryOptions.html
 - Rust x86_64 STAR selector arithmetic: https://docs.rs/x86_64/latest/x86_64/registers/model_specific/struct.Star.html
 
