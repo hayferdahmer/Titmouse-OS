@@ -21,7 +21,7 @@
 - [x] Наблюдать TITMOUSE_ENTRY и TITMOUSE_BOOT_OK через COM1 serial log в реальном QEMU run.
 - [x] M1.2 initial validation slice: Limine Paging Mode, HHDM и Memory Map проверяются до BOOT_OK; host negative tests и QEMU markers PASS в Draft PR #5. Allocator/reclaim остаются отдельными этапами.
 - [x] Добавить timeout-protected QEMU smoke test с serial markers и сохранением evidence; isa-debug-exit намеренно не используется в первом smoke path, потому что kernel завершает работу через cli/hlt.
-- [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
+- [ ] Добавить framebuffer output отдельным необязательным этапом после UART и проверки framebuffer metadata.
 
 - [x] x86-64 и принцип HAL.
 - [x] Гибридная совместимость с Windows-приложениями.
@@ -115,6 +115,15 @@
 
 Каждая крупная функция получает отдельный mini-roadmap, threat model, критерии приёмки, тестовую матрицу и лицензионную проверку.
 
+
+### M1.3 — GDT, TSS/IST и обработка исключений
+- [ ] M1.3a: GDT selectors/descriptors, static 64-bit TSS, separate IST stacks for #DF/NMI/#MC, LGDT/far CS reload/LTR and SGDT/STR readback (implementation slice exists on work/m1-gdt-idt-exceptions; CI/QEMU acceptance pending).
+- [ ] M1.3b: IDT with safe exception entry stubs and correct stack-frame/error-code normalization.
+- [ ] Keep IF=0; do not enable external IRQs, APIC/PIC, scheduler, allocator, heap or user mode.
+- [ ] Host ABI/layout tests and UEFI/QEMU smoke markers for GDT/TSS/IDT.
+- [ ] Isolated QEMU scenarios #BP, #UD, #PF and deterministic hardware #DF; INT 8 alone tests vector-8 gate/IST delivery, not a hardware double fault.
+- [ ] Schedule SMEP/SMAP/UMIP CPU hardening after VM and user-memory access contract, but before first Ring 3 transition.
+- [ ] Framebuffer remains an independent optional task.
 
 ### Планирование потоков (DEC-009)
 - [ ] Спроектировать scheduler contract: состояния потоков, очереди готовности, блокировка/пробуждение, отмена и завершение.

@@ -423,11 +423,13 @@ fn qemu_smoke() -> ExitCode {
     }
 }
 
-const REQUIRED_BOOT_MARKERS: [&str; 5] = [
+const REQUIRED_BOOT_MARKERS: [&str; 7] = [
     "TITMOUSE_ENTRY",
     "TITMOUSE_HHDM_OK",
     "TITMOUSE_PAGING_MODE_4LVL",
     "TITMOUSE_MEMMAP_OK",
+    "TITMOUSE_GDT_OK",
+    "TITMOUSE_TSS_OK",
     "TITMOUSE_BOOT_OK",
 ];
 
@@ -529,7 +531,7 @@ mod tests {
     }
 
     #[test]
-    fn qemu_boot_requires_all_memory_validation_markers() {
+    fn qemu_boot_requires_memory_and_gdt_tss_markers() {
         let partial = "TITMOUSE_ENTRY\nTITMOUSE_HHDM_OK\nTITMOUSE_BOOT_OK\n";
         assert!(!boot_log_has_all_markers(partial));
 
@@ -538,6 +540,8 @@ mod tests {
             "TITMOUSE_HHDM_OK offset=18446603336221196288\n",
             "TITMOUSE_PAGING_MODE_4LVL\n",
             "TITMOUSE_MEMMAP_OK entries=12 usable=4 allocatable_bytes=123456\n",
+            "TITMOUSE_GDT_OK base=18446744071562067968 limit=55\n",
+            "TITMOUSE_TSS_OK selector=40 ist1=18446744071562072064 ist2=18446744071562088448 ist3=18446744071562104832\n",
             "TITMOUSE_BOOT_OK\n"
         );
         assert!(boot_log_has_all_markers(complete));
