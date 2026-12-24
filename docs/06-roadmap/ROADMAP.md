@@ -661,3 +661,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Специфицировать registry generation/checkpoint отдельно от Security Epoch; квалифицировать hardware-backed anti-rollback и software-degraded fallback.
 - [ ] Определить bootstrap/rotation/revocation/emergency freeze, включая компрометацию Time Authority и восстановление trust domain.
 - [ ] Fault injection: malicious valid signer, stolen delegated key, mass replacement, witness collusion/common-mode, stale/replayed registry, missing anchor, power loss during commit, downgrade, revoked role and frozen-registry recovery.
+
+
+ 
+### Этап 2U — экстренная заморозка Time Authority (DEC-052)
+- [ ] Определить локальные quarantine triggers и различить malformed/noisy input, transient network failure, protocol anomaly и подтверждённое нарушение scope.
+- [ ] Специфицировать bounded quarantine TTL, повторную оценку, renewal и условия снятия; TTL не должен автоматически реактивировать ключ.
+- [ ] Спроектировать BREAK_GLASS_FREEZE/REVOKE: trust domain, target role/key ID, scope, Security Epoch, monotonic sequence, parent checkpoint/delegation generation, expiry semantics и anti-replay.
+- [ ] Определить защищённое хранение freeze state/sequence и поведение при отсутствии qualified hardware anti-rollback anchor.
+- [ ] Специфицировать last_good_registry continuity: integrity, lineage, expiry/freshness, revoke awareness и ограничения при TIME_UNCERTAIN.
+- [ ] Определить асимметричное восстановление: local quarantine review отдельно от Emergency freeze; активный Emergency freeze снимается только через Offline Root metadata/delegation transition.
+- [ ] Fault injection: false-positive DoS, scope violation, stolen delegated key, validly signed malicious mass replacement, stale/replayed freeze order, sequence rollback, epoch mismatch, uncertain-time expiry, Emergency Root compromise, offline operation, missing anchor, audit exhaustion, power loss and recovery.
