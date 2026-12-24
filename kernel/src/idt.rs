@@ -161,7 +161,7 @@ pub const fn is_canonical_48(address: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::mem::{align_of, offset_of};
+    use core::mem::{align_of, offset_of, size_of};
 
     #[test]
     fn idt_gate_layout_and_table_limits_are_architectural() {
@@ -223,7 +223,10 @@ mod tests {
     #[test]
     fn rejects_corrupted_gate_metadata_and_reserved_bits() {
         let valid = IdtEntry::interrupt(0xffff_ffff_8000_1000, IST_NONE).unwrap();
-        let bad_type = IdtEntry { low: (valid.low & !(0x0f_u64 << 40)) | (0x0f_u64 << 40), ..valid };
+        let bad_type = IdtEntry {
+            low: (valid.low & !(0x0f_u64 << 40)) | (0x0f_u64 << 40),
+            ..valid
+        };
         let bad_dpl = IdtEntry { low: valid.low | (3_u64 << 45), ..valid };
         let bad_reserved = IdtEntry { low: valid.low | (1_u64 << 44), ..valid };
         assert!(!bad_type.is_valid_kernel_interrupt_gate());
