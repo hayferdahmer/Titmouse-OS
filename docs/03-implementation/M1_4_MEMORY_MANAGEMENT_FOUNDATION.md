@@ -1,6 +1,6 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **M1.4a implementation PASS в Draft PR #11 на exact HEAD `eb97551`; PR не объединён. M1.4b остаётся проектным этапом.** Code-integration baseline after PR #1–#7: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; subsequent main commits synchronize documentation.
+Статус: **M1.4a initial bitmap frame allocator объединён в main через PR #12.** Final exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`: M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 UEFI/QEMU #51615281805 PASS (default, #BP, #PF, genuine #DF profiles). M1.4b остаётся следующим проектным этапом и ещё не реализован.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
 
@@ -8,7 +8,7 @@
 
 M1.4 разделён на два изолированных vertical slices. M1.4a создаёт безопасный источник физических фреймов, не меняя активные page tables. M1.4b использует этот allocator для построения собственного 4-level paging root и контролируемого CR3 handoff.
 
-- **M1.4a — PHYS-01/02/03 initial slice:** compact bitmap frame allocator, typed ownership, lower-1-MiB exclusion, metadata reservation and zero-on-allocation через validated HHDM. Implementation PASS in PR #11; not merged.
+- **M1.4a — PHYS-01/02/03 initial slice:** compact bitmap frame allocator, typed PhysFrame handles, lower-1-MiB exclusion, metadata-prefix reservation and zero-on-allocation через validated HHDM. Merged in PR #12. The one-bit state is not an owner/generation token.
 - **M1.4b — VM bootstrap:** CPUID NX check, IA32_EFER.NXE, CR0.WP, собственные 4-level page tables, W^X, Supervisor-only kernel mappings, permission-aware HHDM aliases и CR3 handoff.
 
 M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC, DMA pool, KPTI или bootloader/ACPI reclaim. Эти функции остаются отдельными этапами.
@@ -18,7 +18,7 @@ M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC,
 - M1.2 проверяет Limine Base Revision 6, 4-level paging request, HHDM arithmetic и memory map structure. Это не доказывает, что произвольный HHDM pointer mapped или что каждый физический диапазон пригоден к записи.
 - По Limine contract только полностью проверенные `USABLE` ranges могут быть кандидатами allocator. `BOOTLOADER_RECLAIMABLE` и `ACPI_RECLAIMABLE` остаются занятыми; никаких reclaim в M1.4a.
 - Нижние 1 MiB физической памяти исключены политикой проекта.
-- M1.3a и M1.3b.1 уже в main. Runtime IDT/exception handlers и #PF diagnostics находятся в PR #8–#10 и ещё не интегрированы. Поэтому M1.4a не должен намеренно вызывать faults; M1.4b fault tests и CR3 handoff не начинаются, пока PR #8–#10 не интегрированы и не перепроверены на актуальном main.
+- M1.3a–M1.3c runtime exception foundation уже в main (PR #6–#10), включая #PF/CR2 diagnostics и genuine #DF/IST1. M1.4a allocator также в main (PR #12). Поэтому prerequisites для M1.4b fault tests закрыты; сами page tables, NXE/WP и CR3 handoff пока не реализованы.
 - QEMU/OVMF не является доказательством работы на физическом железе.
 
 ## 3. M1.4a — Bitmap Frame Allocator
@@ -29,7 +29,7 @@ M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC,
 - Все публичные операции используют typed `PhysAddr`/`PhysFrame`, checked arithmetic и явные ошибки. Сырые `u64` не становятся публичным allocator API.
 - Для избежания огромной bitmap из-за sparse physical address space используется одна компактная bitmap, индексирующая только concatenated 4-KiB frames из проверенных USABLE ranges. Descriptor каждого range хранит physical base, frame count и bit offset. Holes и высокие MMIO addresses не увеличивают bitmap.
 - Число ranges ограничено уже существующим лимитом M1.2 (4096 entries); превышение, арифметическое переполнение или невозможность разместить метаданные приводит к fail-closed init error.
-- Bitmap хранит свободно/занято. Фрейм вне managed USABLE segments никогда не может быть освобождён или выделен. Metadata reservation и дополнительные reservations проверяются отдельно до изменения bitmap, чтобы invalid-free не мог освободить reserved frame.
+- Bitmap хранит свободно/занято только для managed USABLE frames. Фреймы вне managed segments, включая lower 1 MiB и metadata prefix, не представлены в bitmap и не могут быть выделены/освобождены через allocator. В M1.4a нет общего runtime reservation-set API; его нельзя подразумевать.
 
 ### 3.2. Инициализация и размещение metadata
 
@@ -39,15 +39,15 @@ M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC,
 4. Суммировать число managed frames с overflow checks и вычислить bitmap bytes с checked ceil division.
 5. Найти один полностью USABLE interval, в котором можно разместить page-aligned bitmap storage. Проверить HHDM conversion и range arithmetic до записи. Если ни один interval не вмещает metadata, allocator initialization fails; нельзя размещать bitmap в RESERVED или BOOTLOADER_RECLAIMABLE памяти.
 6. Bitmap индексирует только managed USABLE frames после lower-1-MiB и metadata exclusion; поэтому все валидные bits изначально свободны. Padding bits за пределом total frame count выставляются в occupied. Non-USABLE ranges и holes вообще не представлены в bitmap; metadata prefix удалён из managed region descriptors.
-7. Перед первой выдачей проверить invariants: каждый free bit соответствует целому frame в одном USABLE range и не пересекается с reservation; свободные/занятые счётчики согласованы.
+7. Перед первой выдачей проверить invariants: каждый free bit соответствует целому frame в одном validated USABLE range после lower-1-MiB и metadata-prefix exclusion; свободные/занятые счётчики согласованы.
 
-USABLE по Limine уже исключает данные ядра и bootloader. Явная reservation set является дополнительной защитой и нужна для runtime objects/metadata, но не разрешает расширять пул за пределы USABLE.
+USABLE по Limine Base Revision 6 уже исключает данные ядра, bootloader, modules, framebuffer/MMIO и другие non-usable objects. M1.4a дополнительно исключает собственный bitmap metadata prefix. Полная runtime reservation/ownership map остаётся отдельной задачей; пул никогда не расширяется за пределы validated USABLE.
 
 ### 3.3. API и ownership
 
 - `alloc_zeroed_frame()` резервирует один свободный bit до очистки и возвращает типизированный frame только после успешного zeroing.
-- `free_frame(frame)` проверяет page alignment, принадлежность managed segment, отсутствие пересечения с metadata/explicit reservation и текущее allocated state.
-- Double-free возвращает typed error и не меняет bitmap. Free reserved/unknown/out-of-range frame также возвращает typed error и не меняет состояние.
+- `free_frame(frame)` проверяет page alignment, принадлежность managed segment и текущее allocated bit; metadata и другие исключённые ranges отсутствуют в managed descriptors.
+- Повторный free уже свободного бита возвращает typed error; metadata/unknown/out-of-range frame не входит в managed descriptors и также отклоняется. Однобитное состояние не отличает никогда не выделявшийся frame от уже освобождённого и не защищает от stale handle после повторной выдачи; ownership/generation tokens не входят в M1.4a.
 - Exhaustion возвращает `OutOfMemory`; wraparound cursor не должен повторно выдать frame или пропустить последний bit.
 - Начальный runtime режим single-core, IF=0. Синхронизация не маскируется как SMP-safe; контракт вызова и будущая точка locking документируются отдельно.
 
@@ -75,6 +75,15 @@ QEMU/OVMF:
 - проверить deterministic exhaustion на изолированном тестовом пуле, не исчерпывая системную память;
 - вывести bounded serial summary: managed/free/allocated frames, metadata range и PASS marker; не считать marker доказательством физического железа.
 
+
+
+### 3.6. M1.4a exact-head integration evidence (main, PR #12)
+
+- M0 run [#51615281765](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51615281765): PASS — 50 kernel tests + 6 xtask tests, formatting, ELF layout and trap-entry disassembly checks.
+- M1 run [#51615281805](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51615281805): PASS — default boot plus isolated #BP, #PF and genuine #DF profiles. Each profile emitted `TITMOUSE_FRAME_ALLOCATOR_OK`; #BP/#PF/#DF emitted their expected success markers.
+- QEMU observed 7 managed regions. Frame counts varied by profile (52,831 default; 52,845 #BP; 52,829 #PF; 52,830 #DF). `metadata=1048576` is the metadata physical base at 1 MiB, not its size. These are QEMU fixture observations, not fixed hardware constants.
+- The QEMU acceptance path verifies allocation from managed USABLE frames and zero-on-reuse after writing a pattern, freeing and reallocating a frame. Limine's active page tables remain in use; M1.4a does not switch CR3.
+
 ## 4. M1.4b — собственные 4-level page tables
 
 ### 4.1. CPU features и control registers
@@ -98,7 +107,7 @@ QEMU/OVMF:
 - Kernel `.text`: read + execute, not writable.
 - Kernel `.rodata`: read-only + NX.
 - Kernel `.data`/`.bss`, stacks, page tables и allocator metadata: read + write + NX.
-- HHDM aliases должны быть permission-aware. Нельзя отображать весь HHDM как RW+NX, если он создаёт writable alias к physical kernel `.text`/`.rodata`: это обходит W^X через alias. HHDM alias к `.text` и `.rodata` — read-only + NX; writable RAM/data/page-table frames — RW+NX.
+- HHDM aliases должны быть permission-aware. Нельзя отображать весь HHDM как RW+NX, если он создаёт writable alias к physical kernel `.text`/`.rodata`: это обходит W^X через alias. HHDM alias к `.text` и `.rodata` — read-only + NX; writable RAM/data/page-table frames — RW+NX. Нормативная матрица диапазонов и aliases приведена в [VIRTUAL_MEMORY.md §7.1.1](../02-architecture/VIRTUAL_MEMORY.md).
 - HHDM не должен автоматически включать holes, MMIO, framebuffer и reserved ranges как обычную cacheable RAM. Device mappings требуют отдельного memory-type/cache policy.
 - До CR3 switch сохранить mappings для всех live dependencies: kernel sections, текущий stack, GDT/TSS/IST, IDT/exception stubs, UART/diagnostic data, Limine responses и массивы, HHDM ranges, page-table pages и любые pointers, используемые сразу после handoff.
 - Новая root table полностью строится и проверяется до загрузки CR3. Код и стек switch trampoline должны быть корректны в старых и новых tables; переход не должен обращаться к unmapped адресам.
@@ -106,9 +115,9 @@ QEMU/OVMF:
 ### 4.4. TLB and fault tests
 
 - Для single-CPU bootstrap: `invlpg` для изменённой virtual page в активном address space; reload CR3 для активации нового root и требуемого локального flush. Global mappings не используются в первом срезе. SMP shootdown, PCID и INVPCID отложены.
-- `#PF` handler из интегрированной M1.3 exception foundation проверяет CR2 и error code.
-- Supervisor write to present read-only page при CR0.WP=1 ожидает error code `0x3`.
-- Supervisor instruction fetch from present NX page ожидает error code `0x11`. `0x15` означает user-mode instruction fetch violation и не ожидается до Ring 3.
+- `#PF` handler из интегрированной M1.3 exception foundation проверяет CR2 и полный error code.
+- Supervisor write to present read-only page при CR0.WP=1 ожидает `0x3`; supervisor instruction fetch from present NX page ожидает `0x11`.
+- Non-present supervisor read/write/instruction fetch ожидают соответственно `0x0` / `0x2` / `0x10`. `0x15` означает user-mode instruction fetch violation и не ожидается до Ring 3. Полная таблица — [VIRTUAL_MEMORY.md §7.1.2](../02-architecture/VIRTUAL_MEMORY.md).
 - Тесты должны подтверждать faulting VA, present/write/user/instruction bits, отсутствие triple fault и controlled fatal/recovery path.
 - Failure halfway through map must rollback newly allocated intermediate tables and release only frames still owned by the failed transaction.
 
@@ -125,9 +134,9 @@ QEMU/OVMF:
 
 ## 6. Порядок выполнения
 
-1. Завершить/интегрировать PR #8–#10 перед M1.4b, поскольку VM fault tests зависят от работающего IDT и #PF handler.
-2. Реализовать M1.4a в отдельной ветке от актуального main; host tests и QEMU/OVMF acceptance на точном HEAD.
-3. После M1.4a PASS и интеграции M1.3 exception foundation начать M1.4b отдельным PR.
+1. [x] Интегрировать runtime exception foundation PR #8–#10 и проверить #BP/#PF/#DF в M1 UEFI/QEMU.
+2. [x] Реализовать и объединить M1.4a через PR #12; M0/M1 exact-head acceptance пройдены.
+3. Следующий этап — M1.4b отдельным PR: CPU NX feature check, NXE/WP, own 4-level tables, audited HHDM aliases, page-table permission tests и controlled CR3 handoff.
 4. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
 
 ## 7. Источники
