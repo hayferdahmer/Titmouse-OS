@@ -6,7 +6,7 @@ use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 
 use kernel::limine;
-use kernel::memory::{Hhdm, MemoryMapValidator, PhysAddr, VirtAddr, MAX_MEMORY_MAP_ENTRIES};
+use kernel::memory::{Hhdm, MemoryMapValidator, VirtAddr, MAX_MEMORY_MAP_ENTRIES};
 mod serial;
 
 /// Read a Limine response pointer after checking its HHDM provenance and alignment.
@@ -148,11 +148,9 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
         };
         let entry_address = entry_pointer.as_ptr() as usize;
         if entry_address % align_of::<limine::MemoryMapEntry>() != 0
-            || hhdm
-                .virt_to_phys(VirtAddr::new(entry_address as u64))
-                .is_err()
+            || !hhdm_range_is_valid(entry_pointer.as_ptr(), hhdm)
         {
-            serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRY_POINTER\n");
+            serial::write_str("TITMOUSE_ERROR:MEMMAP_ENTRY_POINTER\\n");
             return false;
         }
 
@@ -180,20 +178,24 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
     true
 }
 
+fn hhdm_range_is_valid<T>(pointer: *mut T, hhdm: Hhdm) -> bool {
+    let address = pointer as usize;
+    let Ok(physical) = hhdm.virt_to_phys(VirtAddr::new(address as u64)) else {
+        return false;
+    };
+    hhdm.phys_range_to_virt(physical, core::mem::size_of::<T>() as u64)
+        .is_ok_and(|(start, _)| start.get() == address as u64)
+}
+
 fn validate_boot_responses() -> bool {
-    // SAFETY: Limine populated both response pointers before handoff.
+    // SAFETY: Limine populates these response pointers before handoff.
     let hhdm_response = unsafe {
         read_initial_response(ptr::addr_of!(limine::HHDM_REQUEST.response))
     };
     let Some(hhdm_response) = hhdm_response else {
-        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
+        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\\n");
         return false;
     };
-
-    // SAFETY: Pointer is canonical and aligned; Limine specifies response
-    // pointers as HHDM virtual pointers.
-    let hhdm_offset =
-        unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
     let paging_mode_response = unsafe {
         read_initial_response(ptr::addr_of!(limine::PAGING_MODE_REQUEST.response))
     };
@@ -202,22 +204,34 @@ fn validate_boot_responses() -> bool {
         return false;
     };
 
+    // SAFETY: HHDM response pointer is canonical/aligned; protocol defines it
+    // as a mapped HHDM pointer. Its offset is needed to validate both objects.
+    let hhdm_offset =
+        unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
     let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
         Ok(hhdm) => hhdm,
         Err(_) => {
-            serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
+            serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\\n");
             return false;
         }
     };
 
-    if hhdm
-        .virt_to_phys(VirtAddr::new(hhdm_response.as_ptr() as u64))
-        .is_err()
+    if !hhdm_range_is_valid(hhdm_response.as_ptr(), hhdm)
+        || !hhdm_range_is_valid(paging_mode_response.as_ptr(), hhdm)
     {
-        serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE_RANGE\n");
+        serial::write_str("TITMOUSE_ERROR:BOOT_RESPONSE_RANGE\\n");
         return false;
     }
 
+    // SAFETY: Paging mode response is now validated as a complete HHDM object.
+    let paging_mode =
+        unsafe { read_u64_field(ptr::addr_of!((*paging_mode_response.as_ptr()).mode)) };
+    if paging_mode != 0 {
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_UNSUPPORTED\\n");
+        return false;
+    }
+
+    serial::write_str("TITMOUSE_PAGING_MODE_4LVL\\n");
     validate_memory_map(hhdm)
 }
 
