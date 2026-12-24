@@ -184,8 +184,8 @@ M0 не является готовым ядром и не реализует ke
 - M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
 - M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
 - The PR #4 final head 5d732bbd6d4efe9af09953982bd062f04b37d1ad passed both M0 CI and M1 UEFI/QEMU CI (run 51580831595).
-- M1.1c first-boot objective is demonstrated. Full M1 acceptance is pending M1.2 validation and its QEMU/negative-test evidence.
-- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. Draft PR #5 code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894. No changes to main.
+- M1.1c first-boot and M1.2 initial validation objectives pass on the pinned QEMU/OVMF configuration. Next low-level foundation is GDT/IDT and exception handling; physical frame allocation remains gated on a separate ownership/reservation and zero-on-allocation design.
+- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. Code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894; current documentation HEAD 2f2d1c2bcc6ea434f8a5193e9c56cbe84f9ccc02 passed M0 run 51584658244 and M1/QEMU run 51584658285. No changes to main.
 - PR #1–#5 remain Draft and unmerged.
 
 
