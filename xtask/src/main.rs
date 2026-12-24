@@ -91,9 +91,14 @@ fn verify_kernel_elf() -> ExitCode {
     const ELF_PATH: &str = "target/x86_64-unknown-none/debug/kernel";
 
     let header = match Command::new("readelf").args(["-hW", ELF_PATH]).output() {
-        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
         Ok(output) => {
-            eprintln!("readelf -hW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -hW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -115,7 +120,10 @@ fn verify_kernel_elf() -> ExitCode {
     let sections = match Command::new("readelf").args(["-SW", ELF_PATH]).output() {
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
         Ok(output) => {
-            eprintln!("readelf -SW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -SW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -132,7 +140,10 @@ fn verify_kernel_elf() -> ExitCode {
     let program_headers = match Command::new("readelf").args(["-lW", ELF_PATH]).output() {
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
         Ok(output) => {
-            eprintln!("readelf -lW failed: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf -lW failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -150,9 +161,9 @@ fn verify_kernel_elf() -> ExitCode {
         .first()
         .is_some_and(|line| line.split_whitespace().any(|field| field == "RW"));
     let has_rx_segment = load_segments.iter().any(|line| line.contains("R E"));
-    let has_read_only_segment = load_segments.iter().any(|line| {
-        line.split_whitespace().any(|field| field == "R") && !line.contains("R E")
-    });
+    let has_read_only_segment = load_segments
+        .iter()
+        .any(|line| line.split_whitespace().any(|field| field == "R") && !line.contains("R E"));
     let has_writable_executable_segment = load_segments.iter().any(|line| {
         line.contains("W E")
             || line
