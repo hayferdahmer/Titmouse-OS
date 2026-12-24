@@ -527,3 +527,13 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Реализовать per-component rollback constraints там, где одной глобальной эпохи недостаточно.
 - [ ] Fault injection на каждом disk/TPM durable boundary: torn write, reorder, readback mismatch, power loss до/после increment, commit interruption, TPM absent/clear/lockout/NV_RATE и stale snapshot replay.
 - [ ] Проверить, что отсутствие qualified hardware anchor явно снижает AntiRollbackLevel по DEC-038, но не приводит к ложным заявлениям о защите или ненужной блокировке старого оборудования.
+### Этап 2I — rollback domains и матрица совместимости (DEC-040)
+- [ ] Формально разделить Security Epoch, per-domain Rollback Index и Compatibility Constraint; определить события и authority для каждого.
+- [ ] Определить bounded logical rollback vector для Boot/Recovery Chain, Microkernel/HAL и Base System Security Services; не фиксировать количество физических TPM NV indices до platform qualification.
+- [ ] Квалифицировать TPM NV capacity, index count, endurance, authorization, atomicity, reset/clear и возможность хранения нескольких логических индексов.
+- [ ] Спроектировать versioned signed release BOM: component digests, rollback floors, ABI/API compatibility, dependency constraints, keyset version, Recovery compatibility и transaction identity.
+- [ ] Проверить mix-and-match, downgrade и inconsistent vector scenarios до update commit.
+- [ ] Определить Recovery staged update protocol, гарантирующий доступность хотя бы одной verified Recovery, совместимой с активным trust state и rollback floors.
+- [ ] На M1–M3 использовать Security Epoch + единый system rollback index для цельного base image; подготовить миграцию к bounded vector.
+- [ ] Использовать TUF/package metadata для user-space components без отдельного TPM counter на каждый пакет; проверить snapshot replay и persistent freshness assumptions.
+- [ ] Fault injection: power loss при обновлении OS/Recovery, частичный vector update, stale BOM, dependency downgrade, несовместимый Recovery, TPM capacity/rate failure и старый disk snapshot.
