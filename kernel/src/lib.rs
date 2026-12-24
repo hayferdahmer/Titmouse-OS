@@ -2,8 +2,10 @@
 
 //! Minimal no_std kernel workspace boundary.
 //!
-//! The executable entry point and Limine protocol integration are introduced
-//! in M1 after the toolchain and boot artifacts are pinned and tested.
+//! M1 introduces the pinned Limine ABI surface. Boot entry, linker layout,
+//! response validation, and UART handoff remain separate implementation steps.
+
+pub mod limine;
 
 pub const KERNEL_NAME: &str = "Titmouse OS";
 pub const KERNEL_ARCH: &str = "x86_64";
