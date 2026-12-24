@@ -1,7 +1,7 @@
 # M0 — Engineering Baseline и план первого запуска
 
 Статус: **M0, M1.1a–M1.1c и начальный M1.2 validation slice PASS. PR #5 остаётся Draft для review; allocator и memory reclaim не реализуются на этом этапе.**
-Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation**.
+Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation → work/m1-gdt-idt-exceptions**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
 ## 1. Цель
@@ -112,16 +112,18 @@ M0 не является готовым ядром и не реализует ke
 - Наблюдаемая QEMU memory map: 32 entries, 8 USABLE entries, 216801280 allocatable candidate bytes после исключения первого MiB. Это результат конкретной виртуальной конфигурации, не универсальная характеристика оборудования.
 - M1.2 не создаёт allocator, не освобождает Bootloader/ACPI Reclaimable и не строит page tables. Эти действия требуют отдельного reservation/ownership design и последующих этапов.
 
-### M1.3 — framebuffer (опционально после UART)
-- Проверить count, pointer, dimensions, pitch, bpp, memory model, channel masks и overflow при вычислении размера.
-- Проверить, что адрес доступен в текущем mapping и диапазон относится к framebuffer memory map entry.
-- Только затем вывести простой статус/пиксель. UART остаётся независимым диагностическим каналом.
+### M1.3 — GDT, TSS/IST и обработка исключений (план реализации)
+- Детальная спецификация и acceptance matrix: [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
+- Установить собственную GDT с зарезервированными User Data/User Code селекторами и 64-bit TSS descriptor.
+- Установить TSS, отдельные IST stacks для #DF, NMI и #MC, затем IDT и корректные stubs для exceptions.
+- Сохранить IF=0; не добавлять PIC/APIC, scheduler, allocator, heap, own page tables или user mode.
+- Проверить GDT/TSS/IDT ABI host-тестами и обычный UEFI/QEMU boot.
+- Добавить отдельные fault-test сценарии для #BP, #UD, #PF и контролируемого #DF; не смешивать их с обычным smoke boot.
+- Framebuffer output остаётся отдельной необязательной задачей после UART и не блокирует M1.3.
 
 ## 8. GDT/IDT, allocator и isa-debug-exit: последовательность
 
-Предложение включить всё в первый запуск слишком широкое. Разбить так:
-
-- **После первого UART boot:** GDT/IDT и exception handlers как отдельный проверяемый этап. Double Fault handler требует корректного IST/TSS setup; Page Fault handler должен безопасно читать и печатать только валидные fault metadata.
+- **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
 - **Затем:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, reserved ranges, zero-on-allocation и overflow.
 - **Затем:** virtual memory ownership/mapping contract по DEC-007; только после этого ранний bump allocator и затем heap по DEC-008.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
