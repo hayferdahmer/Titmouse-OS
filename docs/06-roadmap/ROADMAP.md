@@ -569,3 +569,16 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить безопасный отказ при недоступном/скомпрометированном Emergency Root, недоверенном Recovery media, отмене владельцем и отсутствии аппаратного monotonic anchor.
 - [ ] Проверить изоляцию User-Owned Root от vendor Root compromise и обратное отсутствие полномочий пользовательского Root над vendor floor/Recovery.
 - [ ] Fault injection: compromised primary Root threshold, compromised Emergency Root, обе цепочки недоступны, conflicting/replayed/delayed metadata, freeze attack, offline/stale clients, power loss на каждом durable boundary, TPM clear/lockout/absent, owner cancellation и восстановление после частичного re-anchoring.
+
+
+
+### Этап 2M — первоначальное доверие внешней Recovery (DEC-044)
+- [ ] Определить platform capability matrix для UEFI Secure Boot: PK/KEK/db/dbx, User/Setup Mode, owner key enrollment, revocation, firmware reset и проверка полной цепочки EFI/Recovery; MOK не считать универсальным требованием.
+- [ ] Спроектировать отдельный Recovery Root threshold: custodians, offline storage, ceremony, rotation/revocation, manifest scope и анализ общих инфраструктурных зависимостей.
+- [ ] Реализовать Recovery manifest с platform/product compatibility, ABI, image/module digests, security version, keyset, freshness/revocation и допустимыми recovery actions.
+- [ ] Согласовать Recovery anti-rollback с DEC-038…DEC-041, сохраняя хотя бы один проверенный совместимый Recovery path при обновлении ключей/образов.
+- [ ] Спроектировать owner OOB ceremony: fingerprint Recovery image + new Root, заранее аутентифицированный независимый эталон, явное подтверждение и безопасная отмена; проверить общие зависимости цифровых зеркал.
+- [ ] Реализовать Pre-Trust Isolation: запрет cryptod keys, password/recovery-key prompt, TPM-assisted unlock и plaintext user-volume access до полной проверки Recovery и authorization.
+- [ ] Включить Recovery images в reproducible/hermetic builds: pinned inputs/toolchain, provenance, SBOM, independent builders, digest comparison и документирование nondeterminism; не заявлять reproducibility до независимой проверки.
+- [ ] Recovery UI должен показывать фактические уровни firmware verification, Recovery Root, OOB confirmation и AntiRollbackLevel; недоступные механизмы не обозначаются как PASS.
+- [ ] Fault injection: Secure Boot disabled/Setup Mode/firmware reset, unknown/revoked signer, modified config/module, compromised Recovery Root, stale signed Recovery, compromised mirror, wrong fingerprint, owner cancellation, TPM absent/clear/lockout, pre-trust data access attempt и power loss на каждом шаге ceremony.
