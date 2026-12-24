@@ -596,7 +596,7 @@ fn qemu_smoke() -> ExitCode {
     }
 }
 
-const PRE_EXCEPTION_MARKERS: [&str; 7] = [
+const PRE_EXCEPTION_MARKERS: [&str; 8] = [
     "TITMOUSE_ENTRY",
     "TITMOUSE_HHDM_OK",
     "TITMOUSE_PAGING_MODE_4LVL",
@@ -604,9 +604,10 @@ const PRE_EXCEPTION_MARKERS: [&str; 7] = [
     "TITMOUSE_GDT_OK",
     "TITMOUSE_TSS_OK",
     "TITMOUSE_IDT_OK",
+    "TITMOUSE_FRAME_ALLOCATOR_OK",
 ];
 
-const REQUIRED_BOOT_MARKERS: [&str; 8] = [
+const REQUIRED_BOOT_MARKERS: [&str; 9] = [
     "TITMOUSE_ENTRY",
     "TITMOUSE_HHDM_OK",
     "TITMOUSE_PAGING_MODE_4LVL",
@@ -614,6 +615,7 @@ const REQUIRED_BOOT_MARKERS: [&str; 8] = [
     "TITMOUSE_GDT_OK",
     "TITMOUSE_TSS_OK",
     "TITMOUSE_IDT_OK",
+    "TITMOUSE_FRAME_ALLOCATOR_OK",
     "TITMOUSE_BOOT_OK",
 ];
 
@@ -762,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn qemu_boot_requires_memory_and_gdt_tss_markers() {
+    fn qemu_boot_requires_memory_gdt_tss_idt_and_frame_allocator_markers() {
         let partial = "TITMOUSE_ENTRY\nTITMOUSE_HHDM_OK\nTITMOUSE_BOOT_OK\n";
         assert!(!boot_log_has_all_markers(partial));
 
@@ -774,6 +776,7 @@ mod tests {
             "TITMOUSE_GDT_OK base=18446744071562067968 limit=55\n",
             "TITMOUSE_TSS_OK selector=40 ist1=18446744071562072064 ist2=18446744071562088448 ist3=18446744071562104832\n",
             "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FRAME_ALLOCATOR_OK regions=4 managed=12000 free=12000 metadata=16777216\n",
             "TITMOUSE_BOOT_OK\n"
         );
         assert!(boot_log_has_markers_for_fault(complete, ""));
@@ -789,6 +792,7 @@ mod tests {
             "TITMOUSE_GDT_OK\n",
             "TITMOUSE_TSS_OK\n",
             "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FRAME_ALLOCATOR_OK regions=4 managed=12000 free=12000 metadata=16777216\n",
             "TITMOUSE_FAULT_TEST_BP_BEGIN\n",
             "TITMOUSE_EXCEPTION_BP\n",
             "TITMOUSE_FAULT_TEST_BP_OK\n",
@@ -804,6 +808,7 @@ mod tests {
             "TITMOUSE_GDT_OK\n",
             "TITMOUSE_TSS_OK\n",
             "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FRAME_ALLOCATOR_OK regions=4 managed=12000 free=12000 metadata=16777216\n",
             "TITMOUSE_FAULT_TEST_PF_BEGIN\n",
             "TITMOUSE_EXCEPTION_PF\n",
             "TITMOUSE_FAULT_TEST_PF_OK\n"
@@ -825,6 +830,7 @@ mod tests {
             "TITMOUSE_GDT_OK\n",
             "TITMOUSE_TSS_OK\n",
             "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_FRAME_ALLOCATOR_OK regions=4 managed=12000 free=12000 metadata=16777216\n",
             "TITMOUSE_DF_TEST_NP_GATE_NOT_PRESENT\n",
             "TITMOUSE_FAULT_TEST_DF_BEGIN\n",
             "TITMOUSE_EXCEPTION_DF error=0\n",
