@@ -693,3 +693,15 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Определить Trust Catch-Up Bundle schema для air-gapped носителей, offline freshness, anti-replay, resource limits и payload separation.
 - [ ] Связать catch-up с Security Epoch pending/commit/probation DEC-039/040 и qualified hardware anchor DEC-038.
 - [ ] Fault injection: skipped/intermediate Root versions, stale Emergency Root USB command, root threshold mismatch, rollback/snapshot restore, conflicting checkpoints, missing proof, partial/replayed bundle, uncertain time, TPM loss, power failure during epoch commit and audit exhaustion.
+
+
+### Этап 2X — потеря и повторная привязка TPM anchor (DEC-055)
+- [ ] Определить признаки TPM2_Clear/reset/replacement, EK mismatch, Clock continuity loss и NV index/counter loss для поддерживаемых платформ.
+- [ ] Специфицировать ANCHOR_DEGRADED transitions, audit evidence и запрещённые операции; сохранить интерактивные password/Recovery Key slots.
+- [ ] Определить TCG EK/Platform credential trust roots, revocation/freshness, TPM firmware/platform qualification и альтернативный путь при отсутствии EK credential.
+- [ ] Спроектировать signed re-anchor record: old/new anchor identity, Security Epoch, component rollback floors, checkpoint generation, owner authorization, Offline Root threshold, nonce и anti-replay.
+- [ ] Спроектировать новый TPM NV counter baseline/mapping без предположения, что новый monotonic counter можно произвольно установить на старое значение.
+- [ ] Определить PCR policy и measured-boot conditions для нового TPM slot; старый slot отзывать только после проверки password/recovery и нового TPM unlock paths.
+- [ ] Связать re-binding с DEC-038…040 pending/commit/reconciliation; не допускать снижения committed rollback floor и обеспечить crash recovery.
+- [ ] Проверить Read-Only Data Rescue при повреждении локальной trust history и запрет записи/format/wipe исходного тома.
+- [ ] Fault injection: TPM2_Clear, TPM replacement, EK mismatch/missing/revoked credential, NV loss, snapshot rollback, stale catch-up bundle, unknown rollback floor, interrupted re-binding, PCR change, damaged keyslot/header, failed recovery credential, TPM auto-unlock regression and audit exhaustion.
