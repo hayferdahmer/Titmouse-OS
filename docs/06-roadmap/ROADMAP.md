@@ -3,6 +3,26 @@
 Статус: предварительная архитектурная дорожная карта. Календарные сроки не назначаются без подтверждённых оценок.
 
 ## Этап 0 — проектная основа
+
+**Текущий статус разработки: M0 — Engineering Baseline IN PROGRESS.**
+Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
+
+### M0 — Engineering Baseline
+- [ ] Создать Cargo workspace и минимальные kernel/xtask crates.
+- [ ] Проверить Stable Rust и официальный target x86_64-unknown-none; закрепить точную версию toolchain.
+- [ ] Проверить и закрепить Limine release, protocol revision и Rust bindings с учётом лицензий и unsafe surface.
+- [ ] Закрепить host tools, QEMU/UEFI firmware, checksum/signature и build instructions.
+- [ ] Добавить Cargo.lock, форматирование, базовые host tests и CI build checks.
+- [ ] Обеспечить воспроизводимый локальный/CI build path.
+
+### M1 — Bootable Rust Skeleton
+- [ ] Собрать минимальный no_std kernel ELF для x86_64-unknown-none.
+- [ ] Создать boot image с закреплённым Limine и загрузить его в QEMU UEFI x86-64.
+- [ ] Получить проверяемый UART marker и контролируемый halt/error path.
+- [ ] Валидировать Limine responses, memory map и HHDM до использования адресов/диапазонов.
+- [ ] Добавить QEMU smoke test с timeout, serial marker и корректной обработкой isa-debug-exit.
+- [ ] Добавить framebuffer output только после UART и проверки framebuffer metadata.
+
 - [x] x86-64 и принцип HAL.
 - [x] Гибридная совместимость с Windows-приложениями.
 - [x] Микроядерная архитектура.
