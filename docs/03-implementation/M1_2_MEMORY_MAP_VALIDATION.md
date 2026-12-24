@@ -1,6 +1,6 @@
 # M1.2 — Memory Map and HHDM Validation
 
-Статус: implementation in progress in Draft PR #5. This document defines the M1.2 slice; it does not authorize a physical frame allocator.
+Статус: **initial validation slice PASS** in Draft PR #5 (M0 CI 51584269924, M1/QEMU CI 51584269894). This document defines the M1.2 slice; it does not authorize a physical frame allocator.
 
 ## 1. Цель
 
@@ -130,3 +130,17 @@ M1 boot smoke test должен требовать все markers:
 - Negative host tests подтверждают fail-closed поведение.
 - README, ROADMAP, PHYSICAL_MEMORY.md и BOOT_PROTOCOL.md отражают фактическое состояние.
 - PR остаётся Draft до review; `main` не изменяется без отдельного approval.
+
+
+## 10. Verified implementation evidence
+
+Code head: `fa939509f5eb901a02710a179eb761650cefa8e4`.
+
+- M0 CI: https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269924 — PASS.
+- M1 UEFI/QEMU CI: https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51584269894 — PASS.
+- Host tests: 24 kernel library tests + 3 xtask tests, 0 failures.
+- Serial markers: `TITMOUSE_ENTRY`, `TITMOUSE_HHDM_OK`, `TITMOUSE_PAGING_MODE_4LVL`, `TITMOUSE_MEMMAP_OK`, `TITMOUSE_BOOT_OK`.
+- QEMU observation: 32 memory-map entries, 8 USABLE entries, 216801280 candidate bytes after lower-MiB exclusion.
+- Evidence artifact digest: `sha256:64c43fe270edfabef48e901342246cb708436f899da4ff84c94f74af542b8ffb`.
+
+This is a QEMU/OVMF result for the pinned virtual configuration. It does not claim physical-hardware coverage or allocator correctness.
