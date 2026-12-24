@@ -9,8 +9,8 @@ use core::slice;
 use kernel::frame::{FrameAllocator, FrameRegion, PhysFrame};
 use kernel::limine;
 use kernel::memory::{
-    Hhdm, LOWER_MEMORY_LIMIT, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, MemoryType, PhysAddr,
-    PhysRange, VirtAddr, PAGE_SIZE,
+    Hhdm, LOWER_MEMORY_LIMIT, MAX_MEMORY_MAP_ENTRIES, MemoryMapValidator, MemoryType, PAGE_SIZE,
+    PhysAddr, PhysRange, VirtAddr,
 };
 mod gdt_init;
 mod serial;
@@ -292,7 +292,6 @@ fn validate_boot_responses() -> Option<(Hhdm, usize)> {
     validate_memory_map(hhdm).map(|regions| (hhdm, regions))
 }
 
-
 fn frame_is_zeroed(frame: PhysFrame, hhdm: Hhdm) -> bool {
     let Ok((start, end)) = hhdm.phys_range_to_virt(frame.start_address(), PAGE_SIZE) else {
         return false;
@@ -374,7 +373,8 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
 
     let mut metadata_start = None;
     for region in regions.iter() {
-        let Some(region_bytes) = u64::try_from(region.frame_count()).ok()
+        let Some(region_bytes) = u64::try_from(region.frame_count())
+            .ok()
             .and_then(|frames| frames.checked_mul(PAGE_SIZE))
         else {
             serial::write_str("TITMOUSE_ERROR:FRAME_REGION_SIZE\\n");
@@ -412,9 +412,8 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> bool {
 
     // SAFETY: The bitmap backing range is inside validated USABLE memory,
     // removed from the managed set, and mapped by the active Limine HHDM.
-    let bitmap = unsafe {
-        slice::from_raw_parts_mut(metadata_virtual.get() as *mut u64, bitmap_words)
-    };
+    let bitmap =
+        unsafe { slice::from_raw_parts_mut(metadata_virtual.get() as *mut u64, bitmap_words) };
     let mut allocator = match FrameAllocator::initialize(regions, bitmap, metadata) {
         Ok(allocator) => allocator,
         Err(_) => {
