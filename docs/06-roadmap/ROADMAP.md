@@ -606,3 +606,16 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Проверить, что Data Rescue не меняет исходный том, boot partitions, Root, Security Epoch или rollback floors; fault injection на write attempts, malicious image, target confusion, cancellation и power loss.
 - [ ] Реализовать TRUST_UNESTABLISHED/RECOVERY_LOCKED: никаких автоматических Root install, key release, TPM-assisted unlock, plaintext mount, format или wipe при неразрешимом конфликте.
 - [ ] Fault injection: common-mode channel compromise, split view, stale checkpoint, witness disagreement, missing log, malicious reproducible source, compromised compiler, TPM/firmware reset, read-only bypass и pre-trust key access.
+
+
+
+
+### Этап 2P — категориальный кворум Recovery Root (DEC-047)
+- [ ] Специфицировать обязательную Authorization/identity-continuity категорию и независимые corroboration categories: Platform, Transparency/Witness, Independent Build.
+- [ ] Определить допустимые комбинации для обычного восстановления и целевые усиленные комбинации Hardened/Amnestic без скрытой деградации.
+- [ ] Разработать реестр authorities/witnesses/builders: identity, key custody, operator, CI/source/hosting/control-plane dependencies, scope, freshness и revocation.
+- [ ] Определить доказательства независимости категорий и common-mode failure analysis; не использовать простое число URL/подписей как proxy.
+- [ ] Специфицировать witness checkpoint/cosignature validation, persisted checkpoints, consistency proofs, stale state, split-view и доказательство equivocation.
+- [ ] Разделить доказанное противоречие доверенного authority и неизвестное/неавторизованное мнение; определить scoped veto и incident transition DISPUTED_ROOT/RECOVERY_LOCKED.
+- [ ] Определить отдельную owner-defined quorum policy для User-Owned Root без изменения vendor trust namespace или rollback floors.
+- [ ] Fault injection: shared operator/CI, compromised upstream, fake independent rebuilders, unknown witness veto, stale checkpoint, conflicting valid checkpoints, witness timeout, owner anchor loss и silent quorum downgrade.
