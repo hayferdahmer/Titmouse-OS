@@ -48,7 +48,7 @@ jobs:
             https://github.com/limine-bootloader/limine/releases/download/v12.12.0/limine-binary.tar.gz.sig \
             --output "$signature"
           echo "c79f417dbda8f431c6907f1306da83205fe4200130d7d5011786d290e860ff40  $archive" | sha256sum --check
-          echo "f7328d4274103c4c86364fc7334780c3558de33b3f5b3b281aa422c9a07924de4  $signature" | sha256sum --check
+          echo "f7328d4274103c4c86364fc7334780c3558de33b3f5b3b281aa422c9a07924de4a  $signature" | sha256sum --check
           fingerprint="05D29860D0A0668AAEFB9D691F3C021BECA23821"
           gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys "$fingerprint"
           actual="$(gpg --with-colons --fingerprint "$fingerprint" | awk -F: '$1 == "fpr" { print $10; exit }')"
