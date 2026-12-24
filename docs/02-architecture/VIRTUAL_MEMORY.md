@@ -1,6 +1,6 @@
 # Виртуальная память и адресные пространства
 
-Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI.
+Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI. M1.4b — будущий bootstrap собственного 4-level page-table root после M1.4a FrameAllocator и интеграции runtime exception handlers.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine, x86-64), DEC-006 (bitmap physical frame allocator), DEC-007 (отдельное адресное пространство каждого процесса).
 
@@ -81,6 +81,23 @@ Page-table manager получает физические фреймы через
 
 Изоляция MMU не защищает от side channels, компрометации ядра, ошибочной выдачи capabilities, DMA без IOMMU/policy, firmware/SMM и аппаратных дефектов. Нужны отдельные threat model и меры защиты.
 
+## 7.1. M1.4b bootstrap boundary
+
+M1.4b не создаёт полноценные per-process address spaces. Первая задача — построить собственные 4-level tables и контролируемо переключить CR3, сохранив непрерывную работу текущего Ring 0 kernel.
+
+До переключения CR3 реализация обязана инвентаризировать все активные виртуальные диапазоны, необходимые сразу после handoff: kernel text/rodata/data/bss, текущий stack, GDT, TSS/IST, IDT и exception entry code, UART/diagnostic state, Limine boot responses/arrays, HHDM metadata и все physical pages, к которым обращается текущий код. Нельзя считать, что отображение только kernel image и HHDM автоматически сохраняет все используемые адреса.
+
+- Paging mode остаётся 4-level; 5-level mode отвергается.
+- CPUID NX support проверяется до установки IA32_EFER.NXE. Отсутствие NX означает явный отказ M1.4b profile, а не silent fallback к executable data.
+- IA32_EFER изменяется read-modify-write с сохранением остальных bits; CR0.WP включается, чтобы supervisor writes действительно подчинялись read-only mappings.
+- Каждая PTE строится из typed physical/virtual addresses, checked indices и явного permission set. Reserved bits, alignment, canonicality, overflow и physical-address width проверяются.
+- W^X и Supervisor-only права проверяются на всех уровнях hierarchy. Kernel .text — R+X; .rodata — R+NX; .data/.bss — R+W+NX.
+- HHDM не может иметь один общий RW+NX permission для всех физических страниц: writable HHDM alias к physical page, отображённой как executable kernel .text, нарушил бы W^X через alias. HHDM aliases для kernel .text должны быть read-only+NX; aliases для .rodata — read-only+NX; data/page-table/allocator frames — RW+NX. MMIO/framebuffer не отображаются как обычная cacheable RAM.
+- HHDM coverage задаётся явной политикой физических диапазонов; holes и reserved/MMIO ranges не становятся автоматически обычной RAM.
+- Новый CR3 не загружается, пока все необходимые mappings и page-table pages полностью построены и проверены. Переключение выполняется из кода и стека, гарантированно mapped и с корректными правами в обеих таблицах.
+- Для single-CPU bootstrap использовать локальную TLB invalidation с documented scope; invlpg применяется к конкретной изменённой virtual page, reload CR3 — когда требуется активировать новый root/flush. SMP shootdown, PCID и INVPCID не входят в M1.4b.
+- Fault tests: supervisor write в present read-only page при CR0.WP=1 даёт #PF error code 0x3; supervisor instruction fetch из present NX page даёт 0x11. 0x15 соответствует user-mode instruction fetch violation и не ожидается до Ring 3.
+- Ошибка частичного map должна откатить созданные промежуточные таблицы и вернуть принадлежащие allocator фреймы без утечки.
 ## 8. План реализации и критерии приёмки
 
 - VM-01 — определить x86-64 paging mode, canonical layout и CPU feature baseline; проверить совместимость с Limine.
