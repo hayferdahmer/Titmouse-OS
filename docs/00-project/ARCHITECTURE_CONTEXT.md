@@ -990,3 +990,49 @@ DEC-048 — архитектурное решение; state machine, evidence e
 - TUF Specification — metadata version/expiry and freeze/rollback workflow; RFC 9334 — informational architecture describing freshness via synchronized timestamps, nonces and epoch IDs, not a mandatory implementation protocol; TCG TPM 2.0 Part 2 — semantics/limits of TPMS_CLOCK_INFO; Whonix Time Attacks/sdwdate — practical threat/mitigation reference, not a Titmouse time protocol.
 
 DEC-049 — архитектурное решение. Time source architecture, trust/uncertainty model, thresholds, offline update authorization, implementation, platform qualification and fault-injection remain open. Документальная фиксация не означает наличия trusted time service или TPM-qualified support.
+
+### DEC-050 — разрешение конфликтов доверенного времени (вопрос 25/30)
+Выбран вариант D: гибридная оценка нескольких аутентифицированных временных свидетельств с учётом независимости операторов/инфраструктуры, интервалов погрешности, локальной монотонной истории и квалифицированных аппаратных данных. При неразрешимом конфликте устанавливается TIME_UNCERTAIN; ограничиваются только операции, требующие достоверного календарного времени. DEC-050 дополняет DEC-049.
+
+**Модель источников и каналов**
+- Каждый источник имеет закреплённую identity/key, протокол, заявленную точность/радиус, время получения, nonce/request binding, validity interval, expiry/revocation и provenance.
+- Учитывается не число URL, IP, Tor circuits или ответов, а независимость операторов, владельцев ключей, upstream clocks, hosting/ASN, DNS/CA, build/control plane и конфигурационных каналов. Неизвестная независимость считается common-mode risk, а не независимым голосом.
+- Tor/Arti stream isolation может уменьшить linkability и разделить сетевые маршруты, но не доказывает независимость самих time authorities. Несколько цепочек до одного оператора или общего upstream — одна correlated failure domain.
+- Time Service использует Network Broker и текущую egress policy. Tor-friendly transport предпочтителен там, где требуется privacy/Tor-only; clearnet fallback в Tor-only profile запрещён. Сам Tor не аутентифицирует источник времени.
+- NTS (RFC 8915) обеспечивает identity/authentication, replay prevention и request-response consistency для NTP, но не доказывает, что серверные часы верны или независимы. Базовые time fields не являются конфиденциальными просто из-за NTS.
+- Roughtime (RFC 10049, Experimental, October 2026) использует подписанные ответы, nonce и chained multi-server measurements для rough time и cryptographic malfeasance evidence. Ни один протокол сам по себе не создаёт доверие к первоначальному списку ключей/операторов.
+- Нельзя сводить политику к запрету UDP/123. NTS использует NTP transport с криптографически защищёнными extension fields; допустимость конкретного транспорта определяется выбранным протоколом и Network Broker policy. Неаутентифицированный NTP не является источником доверенного времени.
+
+**Согласование интервалов**
+- Каждое валидное свидетельство преобразуется в интервал времени с учётом заявленного радиуса, задержки/RTT, локальной погрешности и ограничений протокола; точечные значения и среднее арифметическое не считаются достаточной моделью.
+- Interval intersection/selection по принципам Marzullo/NTP может выделять согласованную группу и отбрасывать falsetickers. Это алгоритм отбора временных интервалов при заданных предположениях, а не универсальный Byzantine Fault Tolerant протокол и не защита от Sybil/common-mode compromise.
+- Перед согласованием источники группируются по независимым failure domains. Один оператор/ключ/upstream не получает несколько голосов за счёт зеркал, адресов, Tor exits/circuits или endpoint names.
+- Решение принимается только при достаточном количестве действительно независимых, аутентифицированных и пригодных источников, удовлетворяющих заранее заданной политике uncertainty/consistency. Минимальный quorum, допустимое число fault domains, max interval width и profile thresholds остаются открытыми.
+- Если нет достаточного пересечения, группы расходятся за пределами uncertainty bounds, обнаружен доказанный protocol-level malfeasance или независимость не может быть обоснована, результат — TIME_UNCERTAIN, не усреднённый компромисс и не автоматический выбор большинства.
+
+**Монотонная история и anti-rollback**
+- Сохранённая last_verified_time используется только вместе с защищённым происхождением, записью времени/uncertainty, source set, protocol evidence, boot identity и квалифицированным monotonic continuity evidence.
+- Внутри непрерывного интервала работы монотонные часы не должны идти назад; расхождение с trusted time beyond uncertainty вызывает investigation/TIME_UNCERTAIN. RTC и wall clock не могут понижать сохранённую нижнюю границу.
+- Нельзя утверждать, что TPM Clock доказывает календарный ход времени во время полного power-off. Если continuity gap не измерим, нижняя граница остаётся последним подтверждённым состоянием, а текущий календарный момент — TIME_UNCERTAIN до нового достаточного свидетельства.
+- Старый, но корректно подписанный ответ не становится свежим: nonce/request binding, replay protection, freshness windows, saved checkpoint/epoch и причинная последовательность проверяются отдельно.
+
+**Roughtime evidence и реакция на malfeasance**
+- RFC 10049 описывает цепочку запросов: nonce следующего запроса зависит от предыдущего ответа; клиент проверяет причинный порядок временных интервалов. Несовместимость при успешной криптографической валидации может образовать cryptographic malfeasance report.
+- Такое доказательство подтверждает несогласованность поведения конкретного ключа/сервера в конкретной последовательности, но само по себе не доказывает, кто контролировал сервер, глобальный компромисс инфраструктуры или вечную непригодность всех связанных операторов.
+- Сохранять bounded, tamper-evident audit evidence: raw request/response, public key/key version, server identity/list version, receive order, nonce chain, verification result, interval calculation, monotonic/boot context и policy decision. Учитывать privacy, retention и возможность заполнения хранилища.
+- Автоматическая отправка отчётов, глобальный blacklist или окончательное исключение ключа не следуют из самого RFC: policy for review/impeachment и server-list governance находятся вне протокола. Локальное временное quarantine может быть scoped и обратимым; постоянная revocation требует отдельного подтверждённого процесса.
+- Обычное расхождение интервалов разных серверов не всегда является криптографическим доказательством лжи одного конкретного сервера. Отличать protocol-proven malfeasance от statistical disagreement, timeout, stale data и неизвестной независимости.
+
+**Разделение clock domains и безопасная коррекция**
+- Разделять monotonic runtime clock, system wall clock, trusted-time estimate/uncertainty и security freshness state. Scheduler/timeouts/duration измеряются монотонными часами; календарные приложения используют wall clock; TUF/Recovery/Root operations проверяют TrustedTimeState и собственную freshness policy.
+- TIME_UNCERTAIN не требует грубого скачка глобальных часов. Wall clock correction должна быть bounded/slew-based либо выполняться через контролируемую процедуру; monotonic clock не корректируется назад.
+- В TIME_UNCERTAIN обычная работа и локальные приложения продолжаются. Сетевые TLS-соединения могут быть ограничены собственными certificate validity checks, но нельзя объявлять их гарантированно работающими при любом неверном wall clock. Критичные trust-changing/expiry-dependent операции fail-closed согласно DEC-049.
+- Отображать пользователю состояние, uncertainty interval, причины конфликта и затронутые операции без раскрытия лишних сетевых метаданных.
+
+**Reference status**
+- RFC 10049 — Roughtime, Experimental RFC (October 2026), а не только draft; поддерживает authenticated rough time, nonce-bound responses, multi-server causal consistency и malfeasance reports. Это не Standards Track и не готовая Titmouse policy.
+- RFC 8915 — Standards Track NTS for NTP; аутентификация и anti-replay не равны истинности времени или независимости сервера.
+- RFC 5905 — NTPv4 selection/cluster algorithms, including Marzullo-derived interval selection; алгоритм требует корректно определённых candidates и assumptions.
+- Whonix sdwdate/Time Attacks — практические privacy/time attack references, не нормативная спецификация consensus.
+
+DEC-050 — архитектурное решение. Не утверждены: protocol implementation, pinned server/key-list governance, minimum independent quorum, fault-domain taxonomy, interval/uncertainty thresholds, bootstrap when TLS time is wrong, time-source update/revocation, wall-clock slew policy, audit retention and implementation/tests. Документальная фиксация не означает наличие работающего trusted-time service.
