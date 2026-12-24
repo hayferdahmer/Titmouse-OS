@@ -346,6 +346,20 @@ fn verify_trap_entry() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let double_fault = match disassemble_symbol("titmouse_isr_8") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !contains_in_order(&double_fault, &["push 0x8", "jmp"]) || double_fault.contains("push 0x0")
+    {
+        eprintln!("hardware #DF stub must preserve its hardware error-code slot");
+        eprintln!("{double_fault}");
+        return ExitCode::FAILURE;
+    }
+
     let machine_check = match disassemble_symbol("titmouse_isr_18") {
         Ok(disassembly) => disassembly,
         Err(error) => {
@@ -631,6 +645,18 @@ fn boot_log_has_markers_for_fault(log: &str, fault: &str) -> bool {
                 && !log.contains("TITMOUSE_FAULT_TEST_PF_NO_FAULT")
                 && !log.contains("TITMOUSE_FAULT_TEST_PF_MISMATCH")
         }
+        "df" => {
+            [
+                "TITMOUSE_DF_TEST_NP_GATE_NOT_PRESENT",
+                "TITMOUSE_FAULT_TEST_DF_BEGIN",
+                "TITMOUSE_EXCEPTION_DF",
+                "TITMOUSE_FAULT_TEST_DF_OK",
+            ]
+            .iter()
+            .all(|marker| log.contains(marker))
+                && !log.contains("TITMOUSE_FAULT_TEST_DF_NO_DF")
+                && !log.contains("TITMOUSE_FAULT_TEST_DF_MISMATCH")
+        }
         _ => REQUIRED_BOOT_MARKERS
             .iter()
             .all(|marker| log.contains(marker)),
@@ -786,6 +812,28 @@ mod tests {
         assert!(!boot_log_has_markers_for_fault(
             "TITMOUSE_FAULT_TEST_PF_BEGIN\nTITMOUSE_EXCEPTION_PF\nTITMOUSE_FAULT_TEST_PF_NO_FAULT\n",
             "pf"
+        ));
+    }
+
+    #[test]
+    fn qemu_double_fault_profile_requires_real_df_markers() {
+        let df = concat!(
+            "TITMOUSE_ENTRY\n",
+            "TITMOUSE_HHDM_OK\n",
+            "TITMOUSE_PAGING_MODE_4LVL\n",
+            "TITMOUSE_MEMMAP_OK\n",
+            "TITMOUSE_GDT_OK\n",
+            "TITMOUSE_TSS_OK\n",
+            "TITMOUSE_IDT_OK\n",
+            "TITMOUSE_DF_TEST_NP_GATE_NOT_PRESENT\n",
+            "TITMOUSE_FAULT_TEST_DF_BEGIN\n",
+            "TITMOUSE_EXCEPTION_DF error=0\n",
+            "TITMOUSE_FAULT_TEST_DF_OK\n"
+        );
+        assert!(boot_log_has_markers_for_fault(df, "df"));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_DF_TEST_NP_GATE_NOT_PRESENT\nTITMOUSE_FAULT_TEST_DF_BEGIN\nTITMOUSE_FAULT_TEST_DF_NO_DF\n",
+            "df"
         ));
     }
 

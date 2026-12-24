@@ -8,6 +8,7 @@ publish = false
 default = []
 fault-test-bp = []
 fault-test-pf = []
+fault-test-df = []
 
 [lib]
 path = "src/lib.rs"

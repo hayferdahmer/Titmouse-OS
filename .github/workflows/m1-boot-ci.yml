@@ -109,6 +109,16 @@ jobs:
           TITMOUSE_QEMU_EXPECT_FAULT: pf
         run: cargo +1.100.1 xtask qemu-smoke
 
+      - name: "Build isolated #DF escalation-test image"
+        env:
+          TITMOUSE_KERNEL_FEATURES: fault-test-df
+        run: cargo +1.100.1 xtask build-image
+
+      - name: "Verify genuine #DF escalation on IST1 in QEMU"
+        env:
+          TITMOUSE_QEMU_EXPECT_FAULT: df
+        run: cargo +1.100.1 xtask qemu-smoke
+
       - name: Upload boot evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
