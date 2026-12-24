@@ -1,7 +1,7 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0, M1.1a–M1.1c и начальный M1.2 validation slice PASS. PR #5 остаётся Draft для review; allocator и memory reclaim не реализуются на этом этапе.**
-Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation → work/m1-gdt-idt-exceptions**.
+Статус: **M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены в main через PR #1–#7. M1.3b.2–M1.3c остаются отдельными PR #8–#10. M1.4a allocator ещё не реализован; bootloader/ACPI reclaim не разрешён.**
+История веток: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation → work/m1-gdt-idt-exceptions → work/m1-idt-foundation**; PR #1–#7 объединены в main. Текущая дальнейшая работа ведётся от актуального main, а не от устаревших stacked bases.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
 ## 1. Цель
@@ -124,8 +124,9 @@ M0 не является готовым ядром и не реализует ke
 ## 8. GDT/IDT, allocator и isa-debug-exit: последовательность
 
 - **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
-- **Затем:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, reserved ranges, zero-on-allocation и overflow.
-- **Затем:** virtual memory ownership/mapping contract по DEC-007; только после этого ранний bump allocator и затем heap по DEC-008.
+- **M1.4a:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, explicit reservations, metadata placement, double-free и zero-on-allocation.
+- **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff; только после успешного M1.4a и интеграции runtime exception handlers.
+- **После M1.4:** ранний bump allocator/heap по DEC-008 — отдельный этап; не смешивать его с physical frame allocator и page-table bootstrap.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
 - **QEMU isa-debug-exit:** добавить для автоматических тестов отдельным device и отдельным test mode. Устройство кодирует guest value в exit status процесса QEMU; успешный guest exit обычно не равен host exit code 0. Скрипт обязан проверять ожидаемый код, serial PASS marker и отсутствие timeout. Нельзя трактовать любой ненулевой exit code как провал или любой завершившийся QEMU как успех.
 
