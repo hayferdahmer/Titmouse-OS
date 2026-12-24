@@ -1069,3 +1069,42 @@ DEC-050 — архитектурное решение. Не утверждены
 - Проверить compromised Time Authority, stolen delegated key, malicious but validly signed mass replacement, Witness collusion/common-mode, rollback/replay of old registry, stale/expired metadata, missing anchor, power loss during commit, partial update, revoked signer, policy downgrade и recovery from frozen registry.
 
 DEC-051 — архитектурное решение. Не выбраны точные форматы, криптографические алгоритмы, quorum/threshold, число Witness, freshness windows, hardware anchor implementation, metadata toolchain или протокол реализации. Документальная фиксация не означает работающего registry/update service.
+
+
+### DEC-052 — экстренная заморозка Time Authority (вопрос 27/30)
+Выбран вариант D: гибридная модель локального карантина, узкого аварийного распоряжения и окончательной ротации через Offline Root. Цель — остановить принятие опасных обновлений реестра без глобального отзыва всей инфраструктуры доверенного времени.
+
+**Три уровня реакции**
+- **Локальный карантин клиента:** клиент может временно приостановить принятие новых обновлений от конкретной Time Authority при строгих проверяемых триггерах: нарушение делегированного scope, недопустимый переход registry lineage/generation, некорректная подпись/threshold, replay/rollback, противоречие защищённой локальной истории либо подтверждённая аномалия протокола. Простая недоступность сервера, timeout, единичный сетевой сбой или неизвестная независимость сами по себе не доказывают компрометацию и не должны вызывать глобальный отзыв.
+- **Аварийный приказ Emergency Root:** Emergency Root может подписать только узкое BREAK_GLASS_FREEZE или BREAK_GLASS_REVOKE для конкретного trust domain/роли/ключа в пределах DEC-043. Приказ не назначает новый Time Authority и не заменяет Offline Root.
+- **Окончательное восстановление:** только Offline Root выполняет штатную ротацию/переназначение Time Authority, выпускает новые Root/delegation metadata и формально восстанавливает доверие. Time Authority и Emergency Root не могут самостоятельно отменить активный аварийный freeze и вернуть старый ключ в active state.
+
+**Bounded local quarantine**
+- Локальный карантин ограничен по времени и сохраняет локальную автономность. TTL — срок до обязательной повторной оценки, а не автоматическое разрешение ключу снова подписывать registry updates. По истечении TTL клиент повторяет проверку по доступному независимому evidence/маршруту; если основания не сняты, quarantine остаётся в силе либо эскалирует по policy. Нельзя автоматически снимать карантин только по таймеру.
+- Конкретные TTL, триггеры, число повторных проверок и независимость маршрутов остаются открытыми. Другой Tor circuit сам по себе не доказывает независимость источника, оператора, upstream clock или control plane; Tor-only no-clearnet-fallback сохраняется по DEC-021.
+- При подозрении без доказательства компрометации локальное состояние роли — временно SUSPENDED/QUARANTINED, не глобальное COMPROMISED. Подписанные обновления, созданные в период приостановки, не принимаются как новые доверенные изменения. Исторические подписи можно использовать только по отдельной policy и при доказуемой временной/версийной границе; не считать их автоматически безопасными.
+- Карантин scoped к конкретной роли/key_id и registry trust domain. Он не должен блокировать локальную работу с уже проверенной конфигурацией, если её собственные integrity, freshness, expiry и anti-rollback требования ещё соблюдаются.
+
+**Сохранение последнего проверенного реестра**
+- При freeze клиент отвергает новые registry updates от затронутой роли, сохраняет last_good_registry и продолжает использовать его только в пределах его проверенной применимости: валидная локальная целостность, допустимая версия/lineage, отсутствие известного revoke, соответствующая freshness/expiry policy DEC-049/050 и пригодность конкретных time sources.
+- last_good_registry не считается бессрочно свежим. При истечении применимости, недостаточной независимости источников или TIME_UNCERTAIN клиент сохраняет локальную работу, но ограничивает только операции, которым требуется свежая trusted-time evidence; никаких silent downgrade или автоматического перехода к неизвестным серверам.
+- Аномалии, принятые решения, evidence и переходы состояний фиксируются в bounded protected audit store согласно DEC-028. Переполнение audit storage не должно заставлять принимать спорный registry.
+
+**Защита аварийного приказа от replay и расширения полномочий**
+- BREAK_GLASS_FREEZE должен криптографически связывать точный trust domain, target_role=time_authority, target_key_id (или явный набор ключей), действие, scope, причину/класс инцидента, Security Epoch, монотонный freeze_seq_num, родительский/предыдущий checkpoint или delegation generation и ограничения срока/условия действия.
+- Клиент проверяет подпись и полномочия Emergency Root, scope, epoch, sequence monotonicity, lineage, применимость и отсутствие replay до атомарного применения приказа. Более старый приказ не может отменить или переиграть более новый state.
+- expires_at допустим только при наличии надёжной временной основы. При TIME_UNCERTAIN срок нельзя считать истёкшим только по локальным RTC; нужны epoch/generation-based условия либо подтверждённое trusted-time evidence. Истечение приказа само по себе не возвращает ключ в active state.
+- Freeze state и freeze_seq_num защищаются локальным anti-rollback механизмом по DEC-038…040. При отсутствии квалифицированного hardware anchor assurance явно degraded; файл на том же диске не защищает от snapshot rollback.
+
+**Снятие карантина и переходы ключа**
+- Локальный карантин может быть снят только по формализованной policy после получения независимых evidence, показывающих, что первоначальное подозрение было ложным, и при отсутствии Emergency Root freeze/revoke. Это не даёт клиенту права самостоятельно восстановить глобально отозванный ключ.
+- Активный BREAK_GLASS_FREEZE не снимается Time Authority или Emergency Root. Возврат роли к работе требует подписанного перехода от Offline Root с новым delegation generation/metadata; безопасный default — ротация ключа, а не реактивация подозреваемого старого ключа.
+- Если Offline Root ещё не доступен, freeze остаётся в силе в соответствующем domain; это может ограничить обновление списка времени, но не должно приводить к удалению last_good_registry или к глобальному shutdown ОС.
+
+**Открытые вопросы и fault tests**
+- Уточнить строгие локальные триггеры, TTL/renewal, допустимые состояния и процедуру снятия локального quarantine.
+- Определить формат приказа, freeze sequence persistence, epoch/lineage binding, expiry semantics и emergency role thresholds.
+- Определить критерии допустимого использования last_good_registry при stale/expired/time-uncertain состояниях.
+- Fault injection: ложные malformed packets/DoS, scope violation, stolen Time Authority key, malicious validly signed mass replacement, stale/replayed freeze order, freeze_seq rollback, Security Epoch mismatch, expired order with uncertain time, Emergency Root compromise, concurrent local and remote freeze, offline client, missing hardware anchor, audit exhaustion, power loss during freeze commit, rotation and recovery.
+
+DEC-052 — архитектурное решение. Не выбраны числовой TTL, точный набор триггеров, wire format, криптографические алгоритмы, emergency threshold, persistence backend или implementation. Документальная фиксация не означает наличие работающего механизма.
