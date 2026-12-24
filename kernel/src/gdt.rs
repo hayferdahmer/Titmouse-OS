@@ -1,7 +1,7 @@
 //! Minimal x86-64 GDT and Task State Segment definitions.
 //! This module contains pure descriptor encoding and ABI layout only.
 
-use core::mem::{align_of, offset_of, size_of};
+use core::mem::size_of;
 
 pub const NULL_SELECTOR: u16 = 0x00;
 pub const KERNEL_CODE_SELECTOR: u16 = 0x08;
