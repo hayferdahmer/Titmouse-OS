@@ -71,7 +71,7 @@ NXE никогда не устанавливается до успешной CPU
 
 ### 2.3. Физическая база ядра: обязательный Limine request
 
-Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Kernel Address. Поэтому M1.4b должен добавить in-tree ABI определения:
+Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Executable Address. Поэтому M1.4b должен добавить in-tree ABI определения:
 - `ExecutableAddressRequest`;
 - `ExecutableAddressResponse { revision, physical_base, virtual_base }`;
 - request ID `{ COMMON_MAGIC, 0x71ba76863cc55f63, 0xb2644a48c516a487 }`;
@@ -253,7 +253,7 @@ M1 UEFI/QEMU:
 
 ## 7. Разбиение реализации
 
-1. **M1.4b.1 — ABI и primitives:** Limine Kernel Address ABI, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется.
+1. **M1.4b.1 — ABI и primitives:** Limine Executable Address ABI, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется.
 2. **M1.4b.2 — inactive builder:** mapping plan, 4-KiB page-table construction, HHDM/kernel mappings, software walker/audit, rollback. Всё ещё работает на Limine CR3.
 3. **M1.4b.3 — controlled handoff:** allocator-backed bootstrap stack, assembly trampoline, NXE/WP/PGE checks, CR3 activation, baseline QEMU profile.
 4. **M1.4b.4 — permission fault matrix:** RO/NX/null profiles, xtask CPU flags, exact error-code and CR2 assertions, final M0+M1 exact-head verification.
