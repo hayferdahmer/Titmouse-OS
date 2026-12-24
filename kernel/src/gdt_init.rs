@@ -1,0 +1,161 @@
+//! Early CPU table activation for the bootstrap processor.
+//!
+//! Static storage is kernel-owned. This module installs GDT and TSS only;
+//! M1.3b must install a complete IDT before exception-dependent operations.
+
+use core::arch::asm;
+use core::mem::{MaybeUninit, size_of};
+use core::ptr;
+
+use kernel::gdt::{
+    DescriptorTablePointer, GDT_ENTRY_COUNT, GDT_LIMIT, KERNEL_CODE_SELECTOR,
+    KERNEL_DATA_SELECTOR, TSS_SELECTOR, TaskStateSegment, initial_gdt, tss_descriptor,
+};
+
+const IST_STACK_SIZE: usize = 16 * 1024;
+
+#[repr(C, align(16))]
+struct IstStack([u8; IST_STACK_SIZE]);
+
+static mut DOUBLE_FAULT_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
+static mut NMI_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
+static mut MACHINE_CHECK_STACK: IstStack = IstStack([0; IST_STACK_SIZE]);
+static mut TSS: TaskStateSegment = TaskStateSegment::new();
+static mut GDT: [u64; GDT_ENTRY_COUNT] = initial_gdt();
+
+#[cfg(target_os = "none")]
+core::arch::global_asm!(
+    ".global titmouse_load_gdt_and_tss",
+    ".type titmouse_load_gdt_and_tss, @function",
+    "titmouse_load_gdt_and_tss:",
+    "    lgdt [rdi]",
+    "    push 0x08",
+    "    lea rax, [rip + 2f]",
+    "    push rax",
+    "    retfq",
+    "2:",
+    "    mov ax, 0x10",
+    "    mov ds, ax",
+    "    mov es, ax",
+    "    mov ss, ax",
+    "    mov ax, si",
+    "    ltr ax",
+    "    ret",
+    ".size titmouse_load_gdt_and_tss, .-titmouse_load_gdt_and_tss",
+);
+
+#[cfg(target_os = "none")]
+unsafe extern "C" {
+    fn titmouse_load_gdt_and_tss(gdtr: *const DescriptorTablePointer, tss_selector: u16);
+}
+
+/// Install the static GDT and TSS, then verify GDTR/TR and the hardware busy bit.
+/// Called once with IF=0, before LIDT is introduced.
+pub fn initialize() -> bool {
+    // SAFETY: Initialization runs once on the bootstrap CPU before concurrency.
+    unsafe {
+        let gdt_ptr = ptr::addr_of_mut!(GDT).cast::<u64>();
+        let tss_ptr = ptr::addr_of_mut!(TSS);
+
+        let df_base = ptr::addr_of_mut!(DOUBLE_FAULT_STACK.0).cast::<u8>() as u64;
+        let nmi_base = ptr::addr_of_mut!(NMI_STACK.0).cast::<u8>() as u64;
+        let mc_base = ptr::addr_of_mut!(MACHINE_CHECK_STACK.0).cast::<u8>() as u64;
+        let Some(df_top) = df_base.checked_add(IST_STACK_SIZE as u64) else {
+            return false;
+        };
+        let Some(nmi_top) = nmi_base.checked_add(IST_STACK_SIZE as u64) else {
+            return false;
+        };
+        let Some(mc_top) = mc_base.checked_add(IST_STACK_SIZE as u64) else {
+            return false;
+        };
+
+        if !is_canonical_48(df_base)
+            || !is_canonical_48(df_top)
+            || !is_canonical_48(nmi_base)
+            || !is_canonical_48(nmi_top)
+            || !is_canonical_48(mc_base)
+            || !is_canonical_48(mc_top)
+            || df_top & 0xf != 0
+            || nmi_top & 0xf != 0
+            || mc_top & 0xf != 0
+            || ranges_overlap(df_base, df_top, nmi_base, nmi_top)
+            || ranges_overlap(df_base, df_top, mc_base, mc_top)
+            || ranges_overlap(nmi_base, nmi_top, mc_base, mc_top)
+        {
+            return false;
+        }
+
+        let mut tss = TaskStateSegment::new();
+        // TSS uses packed(4); IST1 begins at byte offset 36 and is not
+        // naturally 8-byte aligned. Never create aligned references to it.
+        let ist = ptr::addr_of_mut!(tss).cast::<u8>().add(36).cast::<u64>();
+        ist.write_unaligned(df_top);
+        ist.add(1).write_unaligned(nmi_top);
+        ist.add(2).write_unaligned(mc_top);
+        let iomap_base = ptr::addr_of!(tss.iomap_base).read_unaligned();
+        if iomap_base as usize != size_of::<TaskStateSegment>() {
+            return false;
+        }
+        ptr::write(tss_ptr, tss);
+
+        let tss_base = tss_ptr as u64;
+        if !is_canonical_48(tss_base) {
+            return false;
+        }
+        let [tss_low, tss_high] = tss_descriptor(tss_base, size_of::<TaskStateSegment>() as u32 - 1);
+        let mut entries = initial_gdt();
+        entries[5] = tss_low;
+        entries[6] = tss_high;
+        ptr::copy_nonoverlapping(entries.as_ptr(), gdt_ptr, GDT_ENTRY_COUNT);
+
+        let gdtr = DescriptorTablePointer {
+            limit: GDT_LIMIT,
+            base: gdt_ptr as u64,
+        };
+        if !is_canonical_48(gdtr.base) {
+            return false;
+        }
+
+        #[cfg(target_os = "none")]
+        titmouse_load_gdt_and_tss(&gdtr, TSS_SELECTOR);
+
+        #[cfg(not(target_os = "none"))]
+        return false;
+
+        let mut observed = MaybeUninit::<DescriptorTablePointer>::uninit();
+        asm!(
+            "sgdt [{pointer}]",
+            pointer = in(reg) observed.as_mut_ptr(),
+            options(nostack, preserves_flags)
+        );
+        let observed = observed.assume_init();
+        let observed_limit = ptr::addr_of!(observed.limit).read_unaligned();
+        let observed_base = ptr::addr_of!(observed.base).read_unaligned();
+
+        let tr_selector: u16;
+        asm!(
+            "str {selector:x}",
+            selector = out(reg) tr_selector,
+            options(nomem, nostack, preserves_flags)
+        );
+        let loaded_tss_type = (ptr::read_volatile(gdt_ptr.add(5)) >> 40) & 0x0f;
+
+        observed_base == gdt_ptr as u64
+            && observed_limit == GDT_LIMIT
+            && tr_selector == TSS_SELECTOR
+            && loaded_tss_type == 0x0b
+            && KERNEL_CODE_SELECTOR == 0x08
+            && KERNEL_DATA_SELECTOR == 0x10
+    }
+}
+
+fn is_canonical_48(address: u64) -> bool {
+    let sign = (address >> 47) & 1;
+    let upper = address >> 48;
+    (sign == 0 && upper == 0) || (sign == 1 && upper == 0xffff)
+}
+
+fn ranges_overlap(a_start: u64, a_end: u64, b_start: u64, b_end: u64) -> bool {
+    a_start < b_end && b_start < a_end
+}
