@@ -12,6 +12,7 @@ pub const TSS_SELECTOR: u16 = 0x28;
 
 const DESCRIPTOR_LIMIT: u64 = 0x000f_ffff;
 const PRESENT: u64 = 1 << 47;
+#[cfg(test)]
 const CODE_OR_DATA: u64 = 1 << 44;
 
 const fn segment_descriptor(access: u8, flags: u8) -> u64 {
@@ -122,8 +123,8 @@ mod tests {
         assert_eq!(USER_DATA_SELECTOR, 0x18);
         assert_eq!(USER_CODE_SELECTOR, 0x20);
         assert_eq!(TSS_SELECTOR, 0x28);
-        assert_eq!(USER_DATA_SELECTOR + 8 | 3, 0x1b);
-        assert_eq!(USER_DATA_SELECTOR + 16 | 3, 0x23);
+        assert_eq!(USER_DATA_SELECTOR | 3, 0x1b);
+        assert_eq!(USER_CODE_SELECTOR | 3, 0x23);
     }
 
     #[test]
