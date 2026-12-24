@@ -294,3 +294,14 @@ Trusted time — не простое большинство серверов. К
 - TIME_UNCERTAIN не блокирует локальную работу и загрузку уже проверенного слота; операции, требующие достоверного времени (TUF expiry, Root/Recovery rotation, re-anchoring), fail-closed по DEC-049. TLS и приложения продолжают собственную проверку сертификатов/времени, поэтому универсальная доступность сетевых приложений не гарантируется.
 
 DEC-050 дополняет DEC-049. RFC 10049 — Experimental, RFC 8915 и RFC 5905 — нормативные протокольные ориентиры; ни один из них не задаёт готовый trust policy Titmouse OS.
+
+## Длительный оффлайн и восстановление доверия — DEC-054
+Устройство после длительного оффлайна сохраняет ограниченную локальную работу по последнему проверенному состоянию, если локальная integrity/rollback policy остаётся валидной. В HARD_STALE/TIME_UNCERTAIN запрещено принимать новые BREAK_GLASS_FREEZE/REVOKE только на основании устаревшего Emergency Root metadata. Ранее принятые freezes сохраняются; отсутствие сети не вызывает общий shutdown.
+
+При восстановлении связи Root metadata catch-up идёт строго N -> N+1 -> ... -> M: каждая следующая версия проверяется порогом предыдущего и нового Root, точным increment версии, scope, lineage и anti-rollback. Нельзя перескакивать сразу к последней версии. Expiry/freshness проверяются по DEC-049/050, а не по произвольным локальным часам. Root metadata rotation не следует путать с универсальным revocation log: применяются только те revoke/delegation statements, которые определены доверенной policy.
+
+Transparency checkpoints проверяются по log identity, signature, tree size/root hash, inclusion и consistency proofs относительно локального checkpoint; Witness учитываются по DEC-047/048. Merkle consistency доказывает непрерывность дерева, но не истинность записей или полномочия issuer.
+
+Security Epoch выравнивается через pending/commit/probation DEC-039/040 только после полной проверки обязательной metadata chain и evidence. Не предполагать атомарность TPM и диска; без qualified hardware anchor anti-rollback assurance деградирует.
+
+Для air-gapped устройств предусмотрен Trust Catch-Up Bundle на переносном носителе. Носитель недоверенный; bundle проходит ту же проверку Root chain, delegation/revocation, epoch, checkpoint и freshness. Наличие bundle не доказывает его текущую свежесть и не разрешает автоматически устанавливать payload. См. DEC-054 в ARCHITECTURE_CONTEXT.md.
