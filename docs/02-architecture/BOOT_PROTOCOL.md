@@ -1,6 +1,6 @@
 # Загрузочная архитектура: Limine и x86-64
 
-Статус: архитектурное решение принято; M1.1a–M1.1c реализованы, M1.2 initial Memory Map/HHDM validation slice прошёл CI/QEMU в Draft PR #5; M1.3 GDT/TSS/IST/IDT планируется в Draft PR #6. Связанные решения: DEC-001 (x86-64), DEC-003 (микроядро), DEC-005 (Limine).
+Статус: архитектурное решение принято. M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены в main через PR #2–#7. Runtime exception implementation M1.3b.2–M1.3c находится в PR #8–#10 и пока не объединена. M1.4a frame allocator прошёл exact-head CI/QEMU в Draft PR #11, но не входит в main. Связанные решения: DEC-001 (x86-64), DEC-003 (микроядро), DEC-005 (Limine).
 
 ## 1. Назначение
 
