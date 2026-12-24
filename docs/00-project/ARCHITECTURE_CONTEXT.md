@@ -887,3 +887,37 @@ DEC-045 — архитектурное решение; реализация, cry
 - Любой неразрешимый конфликт оставляет volume locked; отсутствие проверки не приводит к автоматическому wipe, format или key release.
 
 DEC-046 — архитектурное решение; quorum policy, channel independence scoring, digest profile, Data Rescue format, DDC feasibility, crypto review, implementation and hardware qualification остаются открытыми.
+
+
+
+### DEC-047 — категориальный кворум для принятия нового Recovery Root (вопрос 22/30)
+Выбран вариант D: гибридный кворум по ортогональным категориям доверия. Количество подписей само по себе не определяет независимость. DEC-047 конкретизирует DEC-046, но не фиксирует окончательные криптографические алгоритмы, числовые пороги или конкретных операторов.
+
+**Категории свидетельств разделены по тому, что именно они подтверждают:**
+1. **Authorization / identity continuity:** доказательство полномочия назначить новый Recovery Root и его связи с Titmouse OS — например, действующая доверенная цепочка ключевых хранителей, ранее аутентифицированная threshold-политика или независимая owner OOB ceremony. Это обязательная категория. Новый ключ не может подтвердить сам себя.
+2. **Platform / execution integrity:** квалифицированные UEFI Secure Boot и TPM measured-boot/PCR evidence подтверждают состояние конкретной платформенной цепочки и среды исполнения. Они не доказывают сами по себе, что новый Recovery Root является ключом Titmouse OS; поэтому не заменяют категорию Authorization.
+3. **Transparency / witness evidence:** SCITT/Rekor или совместимые transparency services, подписанные receipts/checkpoints, consistency proofs и независимые witness cosignatures подтверждают публикацию и согласованность истории заявлений. Они не подтверждают истинность statement и начальную идентичность issuer без отдельной политики доверия к issuer.
+4. **Independent build / artifact correspondence:** независимые rebuilders и in-toto/SLSA-подобные attestations подтверждают соответствие бинарного артефакта заявленным source/build inputs и policy. Reproducibility не доказывает безопасность исходников, компилятора или build recipe.
+
+**Правило принятия и пороги:**
+- Для обычного восстановления требуется обязательное Authorization evidence плюс как минимум одна независимая corroboration category, выбранная из квалифицированной Platform, Transparency или Independent Build evidence. Конкретный допустимый набор зависит от threat model и доступности платформы; отсутствие аппаратного якоря не считается PASS.
+- Для Hardened/Amnestic профилей целевой режим — Authorization плюс как минимум две независимые corroboration categories, если они доступны и квалифицированы. Невозможность собрать усиленный набор не даёт права молча понижать профиль; владелец получает явный отказ/ожидание или отдельную явно подтверждённую процедуру, предусмотренную будущей policy. Эти security postures не меняют root namespace и не ослабляют baseline.
+- Несколько подписей/серверов внутри одной категории могут усиливать её внутренний порог, но не заменяют другую категорию. Не устанавливать универсальное «3 из 5» или фиксированное число каналов без оценки common-mode failures.
+- Независимость оценивается по владельцам/операторам, ключам и custodians, CI/build, исходным репозиториям, identity provider, DNS/hosting/control plane, финансированию/администрированию и общим upstream dependencies. Разные домены/URL сами по себе не доказывают независимость.
+- Категории не взаимозаменяемы: аппаратное измерение не равно полномочию издателя; transparency inclusion не равно истинности statement; воспроизводимая сборка не равна проверке исходников; несколько maintainer signatures не дают независимого build evidence.
+
+**Equivocation / veto semantics:**
+- Криптографически валидные противоречащие утверждения от уже доверенного и релевантного witness/authority, относящиеся к одному и тому же trust domain, subject, epoch/security version и policy context, блокируют принятие соответствующего Root. Состояние — DISPUTED_ROOT / RECOVERY_LOCKED; сохраняются доказательства и запускается incident review.
+- Не всякое несогласие любого сервера является доказанной equivocation: сначала проверяются witness identity/authority, подпись, freshness, checkpoint consistency, scope, epoch и возможность устаревшего/отозванного statement. Неавторизованный или неизвестный witness не получает глобального veto.
+- Доказанное двойное подписание несовместимых checkpoint/statement одним доверенным участником или несовместимые cosigned views для одной логической истории — сильный сигнал split-view/equivocation; автоматическое принятие нового Root запрещено до разрешения конфликта.
+- Недоступность witness/log — это отсутствие свидетельства, а не положительное или отрицательное криптографическое утверждение. Timeout не превращается в согласие и не позволяет автоматически уменьшить quorum.
+
+**User-Owned Root:**
+- User-Owned Root — отдельное trust namespace с отдельной политикой владельца; проектные witness/rebuilder services не обязаны знать о частных ключах пользователя.
+- Владелец может определить собственные локальные Authorization и corroboration evidence (например, сохранённый owner anchor/OOB fingerprint, локально проверяемые source/build artifacts и квалифицированный hardware evidence), но система явно показывает, какие категории фактически доступны и какие отсутствуют.
+- Это не автоматическая деградация требований и не перенос проектных ключей в owner namespace. User-Owned Root не может менять vendor Root, vendor Recovery, global Security Epoch или vendor rollback floors (DEC-041).
+- Если независимость/происхождение локального source или toolchain не подтверждены, локальная сборка не считается полноценным доказательством. Если необходимый минимум не выполнен, состояние остаётся locked.
+
+**Reference guidance:** C2SP Transparency Log Witness Protocol — конкретный кандидат для witness cosignatures/consistency checks; SCITT RFC 9943 и RFC 10103 — для signed supply-chain statements/receipts; in-toto — для описания ролей и шагов supply chain; reproducible-builds.org/rebuilderd — практические примеры независимых пересборок. Ни один из этих механизмов сам по себе не задаёт Titmouse Root authorization policy.
+
+DEC-047 остаётся архитектурной политикой. Требуют отдельной спецификации: точные quorum combinations, authority registry, witness onboarding/revocation, freshness windows, equivocation evidence format, независимость builders, owner policy UX и fault-injection tests.
