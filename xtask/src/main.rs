@@ -1,11 +1,21 @@
 use std::process::{Command, ExitCode};
 
-fn main() -> ExitCode {
-    let command = std::env::args().nth(1);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TaskCommand {
+    Verify,
+    CheckKernel,
+    TestHost,
+    Help,
+    Missing,
+    Unknown,
+}
 
-    match command.as_deref() {
-        Some("verify") => verify(),
-        Some("check-kernel") => run_cargo(&[
+fn main() -> ExitCode {
+    let argument = std::env::args().nth(1);
+
+    match parse_command(argument.as_deref()) {
+        TaskCommand::Verify => verify(),
+        TaskCommand::CheckKernel => run_cargo(&[
             "check",
             "--locked",
             "-p",
@@ -13,20 +23,31 @@ fn main() -> ExitCode {
             "--target",
             "x86_64-unknown-none",
         ]),
-        Some("test-host") => run_cargo(&["test", "--locked", "--workspace"]),
-        Some("help") | None => {
+        TaskCommand::TestHost => run_cargo(&["test", "--locked", "--workspace"]),
+        TaskCommand::Help => {
             print_help();
-            if command.is_none() {
-                ExitCode::FAILURE
-            } else {
-                ExitCode::SUCCESS
-            }
+            ExitCode::SUCCESS
         }
-        Some(other) => {
-            eprintln!("Unknown xtask command: {other}");
+        TaskCommand::Missing => {
             print_help();
             ExitCode::FAILURE
         }
+        TaskCommand::Unknown => {
+            eprintln!("Unknown xtask command: {}", argument.as_deref().unwrap_or_default());
+            print_help();
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn parse_command(argument: Option<&str>) -> TaskCommand {
+    match argument {
+        Some("verify") => TaskCommand::Verify,
+        Some("check-kernel") => TaskCommand::CheckKernel,
+        Some("test-host") => TaskCommand::TestHost,
+        Some("help") => TaskCommand::Help,
+        None => TaskCommand::Missing,
+        Some(_) => TaskCommand::Unknown,
     }
 }
 
@@ -75,4 +96,23 @@ fn print_help() {
     println!("  cargo xtask verify       Run formatting, host tests and kernel target check");
     println!("  cargo xtask test-host    Run workspace host tests");
     println!("  cargo xtask check-kernel Check the no_std kernel crate for x86_64-unknown-none");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TaskCommand, parse_command};
+
+    #[test]
+    fn parses_supported_commands() {
+        assert_eq!(parse_command(Some("verify")), TaskCommand::Verify);
+        assert_eq!(parse_command(Some("check-kernel")), TaskCommand::CheckKernel);
+        assert_eq!(parse_command(Some("test-host")), TaskCommand::TestHost);
+        assert_eq!(parse_command(Some("help")), TaskCommand::Help);
+    }
+
+    #[test]
+    fn distinguishes_missing_and_unknown_commands() {
+        assert_eq!(parse_command(None), TaskCommand::Missing);
+        assert_eq!(parse_command(Some("not-a-command")), TaskCommand::Unknown);
+    }
 }
