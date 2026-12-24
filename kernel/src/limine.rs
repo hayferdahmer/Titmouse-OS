@@ -111,7 +111,7 @@ pub const FRAMEBUFFER_REQUEST_ID: [u64; 4] =
 #[unsafe(link_section = ".limine_requests")]
 pub static mut BASE_REVISION_REQUEST: BaseRevision = BASE_REVISION_6;
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".limine_requests_start")]
 pub static REQUESTS_START: [u64; 4] = REQUESTS_START_MARKER;
 #[used]
 #[unsafe(link_section = ".limine_requests")]
@@ -129,7 +129,7 @@ pub static mut FRAMEBUFFER_REQUEST: FramebufferRequest = FramebufferRequest {
     id: FRAMEBUFFER_REQUEST_ID, revision: 0, response: core::ptr::null_mut(),
 };
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".limine_requests_end")]
 pub static REQUESTS_END: [u64; 2] = REQUESTS_END_MARKER;
 
 #[cfg(test)]
