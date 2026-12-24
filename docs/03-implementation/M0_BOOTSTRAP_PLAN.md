@@ -1,6 +1,6 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены в main через PR #1–#7. M1.3b.2–M1.3c остаются отдельными PR #8–#10. M1.4a allocator ещё не реализован; bootloader/ACPI reclaim не разрешён.**
+Статус: **M0, M1.1a–M1.1c, M1.2, M1.3a и M1.3b.1 объединены в main через PR #1–#7. M1.3b.2–M1.3c остаются отдельными PR #8–#10. M1.4a реализован и exact-head CI/QEMU PASS в Draft PR #11 (`eb97551`), но ещё не объединён; bootloader/ACPI reclaim не разрешён.**
 История веток: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation → work/m1-gdt-idt-exceptions → work/m1-idt-foundation**; PR #1–#7 объединены в main. Текущая дальнейшая работа ведётся от актуального main, а не от устаревших stacked bases.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
@@ -112,19 +112,18 @@ M0 не является готовым ядром и не реализует ke
 - Наблюдаемая QEMU memory map: 32 entries, 8 USABLE entries, 216801280 allocatable candidate bytes после исключения первого MiB. Это результат конкретной виртуальной конфигурации, не универсальная характеристика оборудования.
 - M1.2 не создаёт allocator, не освобождает Bootloader/ACPI Reclaimable и не строит page tables. Эти действия требуют отдельного reservation/ownership design и последующих этапов.
 
-### M1.3 — GDT, TSS/IST и обработка исключений (план реализации)
+### M1.3 — GDT, TSS/IST, IDT и exception handling (integration status)
 - Детальная спецификация и acceptance matrix: [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
-- Установить собственную GDT с зарезервированными User Data/User Code селекторами и 64-bit TSS descriptor.
-- Установить TSS, отдельные IST stacks для #DF, NMI и #MC, затем IDT и корректные stubs для exceptions.
-- Сохранить IF=0; не добавлять PIC/APIC, scheduler, allocator, heap, own page tables или user mode.
-- Проверить GDT/TSS/IDT ABI host-тестами и обычный UEFI/QEMU boot.
-- Добавить отдельные fault-test сценарии для #BP, #UD, #PF и контролируемого #DF; не смешивать их с обычным smoke boot.
-- Framebuffer output остаётся отдельной необязательной задачей после UART и не блокирует M1.3.
+- M1.3a GDT/TSS/IST и M1.3b.1 host-testable IDT foundation merged in main through PR #6–#7.
+- Runtime IDT/stubs, Rust #BP/#PF handlers, CR2 capture and genuine hardware #DF test are implemented in PR #8–#10 with exact-head CI/QEMU PASS, but are not yet in main.
+- IF=0 remains mandatory; no PIC/APIC, scheduler, heap, own page tables or user mode in this foundation.
+- M1.4b page-table/permission fault tests wait for PR #8–#10 integration and revalidation.
+- Framebuffer output remains an independent optional task.
 
 ## 8. GDT/IDT, allocator и isa-debug-exit: последовательность
 
 - **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
-- **M1.4a:** physical memory normalization и bitmap frame allocator по DEC-006; тесты границ, explicit reservations, metadata placement, double-free и zero-on-allocation. Подробный контракт: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+- **M1.4a:** physical frame allocator по DEC-006 — implementation PASS в Draft PR #11, exact HEAD `eb97551`; 45 kernel tests + 3 xtask tests, M0 CI #360 и M1 QEMU #103 прошли. PR пока не merged. Подробный контракт: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 - **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff; только после успешного M1.4a и интеграции runtime exception handlers.
 - **После M1.4:** ранний bump allocator/heap по DEC-008 — отдельный этап; не смешивать его с physical frame allocator и page-table bootstrap.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
@@ -187,9 +186,9 @@ M0 не является готовым ядром и не реализует ke
 - M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
 - M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
 - The PR #4 final head 5d732bbd6d4efe9af09953982bd062f04b37d1ad passed both M0 CI and M1 UEFI/QEMU CI (run 51580831595).
-- M1.1c first-boot and M1.2 initial validation objectives pass on the pinned QEMU/OVMF configuration. Next low-level foundation is GDT/IDT and exception handling; physical frame allocation remains gated on a separate ownership/reservation and zero-on-allocation design.
+- Historical note: after the initial M1.2 validation, the next foundation was GDT/IDT and exception handling. M1.3a/M1.3b.1 are now merged; runtime exceptions are in PR #8–#10. The next physical-memory slice is M1.4a (PR #11).
 - Historical implementation branch was work/m1-memory-validation, stacked on work/m1-uefi-qemu. Code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894. This work was later merged to main via PR #5.
-- PR #1–#5 remain Draft and unmerged.
+- PR #1–#7 are merged into main. PR #8–#10 remain open and unmerged. M1.4a is in Draft PR #11 with exact-head M0/QEMU PASS; merge is pending.
 
 
 ## 14. CI workflow governance
