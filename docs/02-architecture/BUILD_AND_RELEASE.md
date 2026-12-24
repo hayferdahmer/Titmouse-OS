@@ -203,3 +203,9 @@ Rate limits и blast-radius caps задаются per key/domain/target. Пре�
 При длительном оффлайне устройство продолжает ограниченную локальную работу по последнему проверенному состоянию, но в HARD_STALE/TIME_UNCERTAIN не принимает новые аварийные приказы от устаревшего Emergency Root. При reconnect Root metadata проверяются последовательно N+1; пропуск промежуточной версии недопустим. Проверяются пороги предыдущего и нового Root, lineage, scope, anti-rollback, revocation/delegation metadata и freshness по DEC-049/050.
 
 Повышение Security Epoch выполняется через pending/commit/probation DEC-039/040 только после полной верификации цепочки и применимых checkpoints. Transparency consistency proofs подтверждают непрерывность Merkle log, но не истинность записей. Air-gapped Trust Catch-Up Bundle переносится на недоверенном носителе и проверяется теми же правилами; он не доказывает свежесть timestamp и не активирует OS payload автоматически. См. DEC-054 в ARCHITECTURE_CONTEXT.md.
+
+
+## TPM anchor loss and re-binding — DEC-055
+TPM reset/replacement/EK mismatch/expected NV state loss переводит устройство в ANCHOR_DEGRADED; TPM-assisted auto-unlock и операции, зависящие от прежней hardware monotonic continuity, приостанавливаются. Password и Recovery key slots остаются независимыми от TPM slot и не удаляются из-за TPM failure. Локально подтверждённый rollback floor не понижается.
+
+Новый TPM не наследует старый аппаратный counter. Re-binding требует owner ceremony, квалификации TPM/platform и EK credential (если доступен) по доверенной issuer/revocation policy, актуальной Root chain/DEC-054 bundle и Offline Root authorization. Signed re-anchor record связывает старый/новый anchor, Security Epoch, component rollback floors и checkpoint generation. При невозможности независимо подтвердить текущий floor re-binding запрещён. TPM NV layout/counter mapping и ceremony protocol остаются открытыми engineering decisions. См. DEC-055 в ARCHITECTURE_CONTEXT.md.
