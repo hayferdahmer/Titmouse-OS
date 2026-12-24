@@ -505,7 +505,6 @@ fn initialize_frame_allocator(hhdm: Hhdm, region_count: usize) -> Option<FrameAl
     Some(allocator)
 }
 
-
 #[cfg(feature = "fault-test-pf")]
 #[used]
 #[unsafe(link_section = ".rodata")]
