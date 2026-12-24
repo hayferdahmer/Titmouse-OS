@@ -10,15 +10,14 @@ mod serial;
 
 const MAX_MEMORY_MAP_ENTRIES: u64 = 4096;
 
-/// x86-64 canonical upper-half pointer check valid for both 4-level and
-/// 5-level paging. Limine protocol response pointers are HHDM virtual pointers.
+/// Accept canonical upper-half addresses under either 4-level or 5-level paging.
+/// The Limine protocol specifies that non-null response pointers are HHDM pointers.
 fn is_canonical_higher_half(address: usize) -> bool {
     (address as u64 >> 57) == 0x7f
 }
 
-/// Read a pointer field that Limine populated before control was handed over.
-/// Volatile access prevents Rust from assuming the original null initializer
-/// is still the value in memory.
+/// Read a pointer field populated by Limine before control was handed over.
+/// Volatile access prevents Rust from assuming the null initializer is unchanged.
 unsafe fn read_hhdm_pointer<T>(field: *const *mut T) -> Option<NonNull<T>> {
     // SAFETY: The field address refers to a live Limine request in the image.
     let raw = unsafe { ptr::read_volatile(field) };
@@ -32,9 +31,9 @@ unsafe fn read_hhdm_pointer<T>(field: *const *mut T) -> Option<NonNull<T>> {
     Some(pointer)
 }
 
-unsafe fn read_u64_field<T>(base: NonNull<T>, field: *const u64) -> u64 {
-    let _ = base;
-    // SAFETY: Caller forms this field pointer from the validated response.
+/// Read a scalar field from a validated Limine response using a volatile load.
+unsafe fn read_u64_field(field: *const u64) -> u64 {
+    // SAFETY: Caller forms this field pointer from a validated response pointer.
     unsafe { ptr::read_volatile(field) }
 }
 
@@ -46,24 +45,17 @@ fn validate_base_revision() -> bool {
 }
 
 fn validate_boot_responses() -> bool {
-    // HHDM response: its response pointer and payload are HHDM virtual pointers.
+    // HHDM response pointer and payload are HHDM virtual pointers.
     // SAFETY: Limine request statics remain mapped in the loaded kernel image.
-    let hhdm = unsafe {
-        read_hhdm_pointer(ptr::addr_of!(limine::HHDM_REQUEST.response))
-    };
+    let hhdm = unsafe { read_hhdm_pointer(ptr::addr_of!(limine::HHDM_REQUEST.response)) };
     let Some(hhdm) = hhdm else {
         serial::write_str("TITMOUSE_ERROR:HHDM_RESPONSE\n");
         return false;
     };
 
-    // SAFETY: hhdm was checked for non-null, canonical upper-half form and
-    // alignment; the protocol guarantees response storage in reclaimable memory.
-    let hhdm_offset = unsafe {
-        read_u64_field(
-            hhdm,
-            ptr::addr_of!((*hhdm.as_ptr()).offset),
-        )
-    };
+    // SAFETY: hhdm passed null, canonical-address and alignment checks.
+    let hhdm_offset =
+        unsafe { read_u64_field(ptr::addr_of!((*hhdm.as_ptr()).offset)) };
     if !is_canonical_higher_half(hhdm_offset as usize) || hhdm_offset & 0xfff != 0 {
         serial::write_str("TITMOUSE_ERROR:HHDM_OFFSET\n");
         return false;
@@ -71,24 +63,21 @@ fn validate_boot_responses() -> bool {
 
     // Memory-map response pointer is also returned as an HHDM pointer.
     // SAFETY: Limine populated this request before transferring control.
-    let memory_map = unsafe {
-        read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response))
-    };
+    let memory_map =
+        unsafe { read_hhdm_pointer(ptr::addr_of!(limine::MEMORY_MAP_REQUEST.response)) };
     let Some(memory_map) = memory_map else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RESPONSE\n");
         return false;
     };
 
-    // SAFETY: memory_map has passed pointer canonicality and alignment checks.
+    // SAFETY: memory_map passed null, canonical-address and alignment checks.
     let entry_count = unsafe {
-        read_u64_field(
-            memory_map,
-            ptr::addr_of!((*memory_map.as_ptr()).entry_count),
-        )
+        read_u64_field(ptr::addr_of!((*memory_map.as_ptr()).entry_count))
     };
-    let entries_field = ptr::addr_of!((*memory_map.as_ptr()).entries);
+    // SAFETY: Form a raw field pointer from the validated response object.
+    let entries_field = unsafe { ptr::addr_of!((*memory_map.as_ptr()).entries) };
     // SAFETY: Read the loader-populated pointer field without assuming its
-    // initial null value remains unchanged.
+    // original null value remains unchanged.
     let entries = unsafe { ptr::read_volatile(entries_field) };
 
     if entry_count == 0 || entry_count > MAX_MEMORY_MAP_ENTRIES {
@@ -101,12 +90,13 @@ fn validate_boot_responses() -> bool {
         return false;
     };
     let entries_address = entries.as_ptr() as usize;
-    let Some(entries_end) = entries_address.checked_add(
-        (entry_count as usize) * size_of::<*mut limine::MemoryMapEntry>(),
-    ) else {
+    let entries_bytes =
+        (entry_count as usize) * size_of::<*mut limine::MemoryMapEntry>();
+    let Some(entries_end) = entries_address.checked_add(entries_bytes) else {
         serial::write_str("TITMOUSE_ERROR:MEMMAP_RANGE_OVERFLOW\n");
         return false;
     };
+
     if !is_canonical_higher_half(entries_address)
         || entries_address % align_of::<*mut limine::MemoryMapEntry>() != 0
         || !is_canonical_higher_half(entries_end.saturating_sub(1))
@@ -129,8 +119,8 @@ fn halt() -> ! {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kmain() -> ! {
-    // Limine Base Revision 6 guarantees IF=0 and DF=0, but establish both
-    // explicitly before entering Rust code and serial diagnostics.
+    // Limine Base Revision 6 guarantees IF=0 and DF=0. Establish both explicitly
+    // before entering Rust code and serial diagnostics.
     // SAFETY: This is the first kernel entry on the bootstrap processor.
     unsafe {
         core::arch::asm!("cli", "cld", options(nomem, nostack));
