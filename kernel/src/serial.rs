@@ -73,3 +73,24 @@ pub fn write_str(message: &str) {
         write_byte(byte);
     }
 }
+
+/// Write an unsigned integer in decimal without allocation.
+pub fn write_u64(mut value: u64) {
+    let mut buffer = [0u8; 20];
+    let mut cursor = buffer.len();
+
+    if value == 0 {
+        write_byte(b'0');
+        return;
+    }
+
+    while value != 0 {
+        cursor -= 1;
+        buffer[cursor] = b'0' + (value % 10) as u8;
+        value /= 10;
+    }
+
+    for byte in &buffer[cursor..] {
+        write_byte(*byte);
+    }
+}

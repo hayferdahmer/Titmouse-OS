@@ -1,7 +1,7 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0 COMPLETE; M1.1a ABI и M1.1b ELF/UART implementation CI PASS; M1.1c QEMU boot pending.**
-Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart**.
+Статус: **M0, M1.1a–M1.1c и начальный M1.2 validation slice PASS. PR #5 остаётся Draft для review; allocator и memory reclaim не реализуются на этом этапе.**
+Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart → work/m1-uefi-qemu → work/m1-memory-validation**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
 ## 1. Цель
@@ -93,19 +93,24 @@ M0 не является готовым ядром и не реализует ke
 - CI собирает ELF и проверяет entry point, .limine_requests после GC и PT_LOAD permissions. Подтверждены 4 сегмента: RW, RX, R, RW; W+X отсутствует.
 - Это подтверждение корректной сборки и ELF layout, не доказательство реального boot.
 
-### M1.1c — UEFI image и первый QEMU boot (следующий этап)
-- Скачать закреплённый Limine binary archive, проверить SHA-256 и подпись до использования; сохранить upstream 3RDPARTY notices.
-- Зафиксировать версии QEMU, OVMF и xorriso; собрать UEFI boot image и Limine configuration.
-- Запустить x86_64 QEMU с UEFI firmware, направить COM1 в serial log.
-- Получить TITMOUSE_ENTRY и TITMOUSE_BOOT_OK от реально загруженного ядра.
-- Добавить timeout-protected smoke test; isa-debug-exit подключать только с явно проверяемым expected exit status.
-- Не считать успешную сборку ELF успешной загрузкой.
+### M1.1c — UEFI image и первый QEMU boot (реализовано в PR #4)
+- Limine v12.12.0 binary archive проверяется по закреплённому SHA-256 и detached GPG signature/fingerprint до распаковки; upstream 3RDPARTY notices сохраняются.
+- QEMU, OVMF и xorriso закреплены в CI; создаётся UEFI boot image и Limine configuration.
+- QEMU UEFI запускает x86-64 kernel; COM1 serial log сохраняется как evidence.
+- Успешный запуск подтверждён: TITMOUSE_ENTRY и TITMOUSE_BOOT_OK наблюдались в serial log; timeout не сработал.
+- CI требует оба маркера, сохраняет serial evidence и имеет ограниченный timeout.
+- Сборка ELF и реальная загрузка остаются разными acceptance gates.
 
-### M1.2 — memory map/HHDM validation
-- Валидировать response pointer, entry count и каждую запись.
-- Проверять base + length на overflow, alignment policy, zero-length/invalid ranges и корректную классификацию типов.
-- Не считать весь адресный диапазон usable; зарезервировать kernel image, bootloader-reclaimable memory, modules, framebuffer, firmware/platform regions и другие непригодные ranges согласно протоколу.
-- Пока только нормализовать и вывести сводку. Не передавать фреймы allocator до отдельного тестируемого контракта.
+### M1.2 — Memory Map/HHDM Validation (initial acceptance PASS в PR #5)
+- Limine Paging Mode Request revision 1 явно фиксирует x86-64 four-level paging; unsupported mode отвергается.
+- PhysAddr/VirtAddr и Hhdm API проверяют checked arithmetic, 48-bit canonicality, round-trip и полные диапазоны.
+- Response structures, pointer array и каждый MemoryMapEntry проверяются до использования; entry_count ограничен 4096.
+- Limine Base Revision 6 guarantees проверяются: sorted base; page alignment и отсутствие пересечений для USABLE и BOOTLOADER_RECLAIMABLE. Non-usable overlaps допустимы.
+- Unknown types treated as reserved; только USABLE входит в immediate candidate summary; первые 1 MiB исключены.
+- 24 kernel tests и 3 xtask tests прошли; включая overflow, zero length, сортировку, выравнивание, пересечения, duplicate usable, non-usable overlaps, holes, unknown types, lower-MiB exclusion и HHDM boundaries.
+- UEFI/QEMU run 51584269894 на code HEAD fa939509f5eb901a02710a179eb761650cefa8e4 подтвердил все пять markers: ENTRY, HHDM, PAGING_MODE_4LVL, MEMMAP и BOOT_OK. Limine signature/checksum, ISO build, ELF checks и evidence upload PASS.
+- Наблюдаемая QEMU memory map: 32 entries, 8 USABLE entries, 216801280 allocatable candidate bytes после исключения первого MiB. Это результат конкретной виртуальной конфигурации, не универсальная характеристика оборудования.
+- M1.2 не создаёт allocator, не освобождает Bootloader/ACPI Reclaimable и не строит page tables. Эти действия требуют отдельного reservation/ownership design и последующих этапов.
 
 ### M1.3 — framebuffer (опционально после UART)
 - Проверить count, pointer, dimensions, pitch, bpp, memory model, channel masks и overflow при вычислении размера.
@@ -163,8 +168,8 @@ M0 не является готовым ядром и не реализует ke
 ## 12. Проверенные внешние ориентиры
 
 - Rust target: https://doc.rust-lang.org/rustc/platform-support/x86_64-unknown-none.html
-- Limine protocol: https://github.com/limine-bootloader/limine-protocol/blob/trunk/PROTOCOL.md
-- Limine headers: https://github.com/limine-bootloader/limine-protocol/blob/trunk/include/limine.h
+- Limine protocol (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md
+- Limine headers (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/include/limine.h
 - Limine releases: https://github.com/limine-bootloader/limine/releases
 - Rust limine crate: https://crates.io/crates/limine
 - QEMU system invocation: https://www.qemu.org/docs/master/system/invocation.html
@@ -178,9 +183,10 @@ M0 не является готовым ядром и не реализует ke
 - M1.1a — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/2.
 - M1.1b — implemented and CI-verified in https://github.com/hayferdahmer/Titmouse-OS/pull/3: ELF entry 0xffffffff80002610; four PT_LOAD segments RW/RX/R/RW; retained Limine requests; no W+X.
 - M1.1c — first UEFI boot successfully verified in GitHub Actions run 51580491918 at code head 416d335957c680d446a5cccadde5331a69405034: Limine v12.12.0 SHA-256 and GPG signature passed; UEFI ISO was created; QEMU/OVMF boot serial log contained both TITMOUSE_ENTRY and TITMOUSE_BOOT_OK; timeout was not hit; evidence artifact was uploaded.
-- The current PR head 89c957d7ca93003dc914059518665a232d2b7c9f changes only CI trigger/concurrency behavior after the successful boot. M0 CI passed on this current head; the M1 workflow revalidation for this exact head is pending.
-- M1.1c first-boot objective is demonstrated; full M1 bootable-skeleton acceptance is still pending M1.2 memory-map/HHDM validation and later negative/fault tests.
-- PR #1, #2, #3 and #4 remain Draft and unmerged; main is unchanged.
+- The PR #4 final head 5d732bbd6d4efe9af09953982bd062f04b37d1ad passed both M0 CI and M1 UEFI/QEMU CI (run 51580831595).
+- M1.1c first-boot and M1.2 initial validation objectives pass on the pinned QEMU/OVMF configuration. Next low-level foundation is GDT/IDT and exception handling; physical frame allocation remains gated on a separate ownership/reservation and zero-on-allocation design.
+- M1.2 implementation branch is work/m1-memory-validation, stacked on work/m1-uefi-qemu. Code head fa939509f5eb901a02710a179eb761650cefa8e4 passed M0 run 51584269924 and M1/QEMU run 51584269894; subsequent documentation-only updates were also revalidated by both CI workflows. No changes to main.
+- PR #1–#5 remain Draft and unmerged.
 
 
 ## 14. CI workflow governance
@@ -189,4 +195,4 @@ M0 не является готовым ядром и не реализует ke
 - M0 CI remains a fast formatting, host-test and ELF build gate.
 - M1.1c adds verified Limine inputs, UEFI image creation, bounded QEMU boot and retained serial evidence.
 - No formatter auto-commit, bot merge, auto-release or signing key in ordinary CI.
-- Current M1.1c workflow implementation is in Draft PR #4. Its green result is pending; code being committed is not test evidence.
+- M1.1c workflow is implemented in Draft PR #4; M0 and M1 workflows passed on its final HEAD. M1.2 extends the QEMU smoke assertions to require HHDM, explicit paging mode, memory map and boot-success markers; latest M1.2 run passed on code HEAD fa939509f5eb901a02710a179eb761650cefa8e4.
