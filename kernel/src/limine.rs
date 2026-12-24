@@ -116,8 +116,7 @@ pub struct FramebufferRequest {
 const fn request_id(feature: u64, tail: u64) -> [u64; 4] {
     [COMMON_MAGIC[0], COMMON_MAGIC[1], feature, tail]
 }
-pub const HHDM_REQUEST_ID: [u64; 4] =
-    request_id(0x48dc_f1cb_8ad2_b852, 0x6398_4e95_9a98_244b);
+pub const HHDM_REQUEST_ID: [u64; 4] = request_id(0x48dc_f1cb_8ad2_b852, 0x6398_4e95_9a98_244b);
 pub const MEMORY_MAP_REQUEST_ID: [u64; 4] =
     request_id(0x67cf_3d9d_378a_806f, 0xe304_acdf_c50c_3c62);
 pub const FRAMEBUFFER_REQUEST_ID: [u64; 4] =
