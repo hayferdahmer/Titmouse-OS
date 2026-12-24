@@ -4,16 +4,16 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус разработки: M0 — Engineering Baseline IN PROGRESS.**
+**Текущий статус разработки: M0 — Engineering Baseline COMPLETE (CI PASS); M1 — Bootable Rust Skeleton NEXT.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
 - [x] Создать Cargo workspace и минимальные kernel/xtask crates.
 - [x] Проверить Stable Rust и официальный target x86_64-unknown-none; закрепить точную версию toolchain (Rust 1.100.1).
-- [ ] Проверить и закрепить Limine release, protocol revision и Rust bindings с учётом лицензий и unsafe surface.
-- [ ] Закрепить host tools, QEMU/UEFI firmware, checksum/signature и build instructions.
+- [x] Закрепить Limine v12.12.0, protocol base revision 6, verified protocol source commit и минимальный in-tree 0BSD Rust ABI binding; сторонний limine crate не принят из-за nightly feature.
+- [x] Закрепить Limine host tool release, checksum, signing fingerprint и license notices; QEMU/OVMF/xorriso pins перенесены в M1 до первого QEMU boot.
 - [x] Добавить Cargo.lock, форматирование, базовые host tests и CI build checks (M0 CI PASS).
-- [ ] Обеспечить воспроизводимый локальный/CI build path.
+- [x] Описать локальный build path и подтвердить pinned CI workspace/target checks (M0_VERIFY_OK).
 
 ### M1 — Bootable Rust Skeleton
 - [ ] Собрать минимальный no_std kernel ELF для x86_64-unknown-none.
