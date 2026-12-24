@@ -211,14 +211,14 @@ mod tests {
         assert_eq!(offset_of!(PagingModeResponse, mode), 8);
         assert_eq!(
             (size_of::<PagingModeRequest>(), align_of::<PagingModeRequest>()),
-            (80, 8)
+            (72, 8)
         );
         assert_eq!(offset_of!(PagingModeRequest, id), 0);
         assert_eq!(offset_of!(PagingModeRequest, revision), 32);
         assert_eq!(offset_of!(PagingModeRequest, response), 40);
         assert_eq!(offset_of!(PagingModeRequest, mode), 48);
         assert_eq!(offset_of!(PagingModeRequest, max_mode), 56);
-        assert_eq!(offset_of!(PagingModeRequest, min_mode), 72);
+        assert_eq!(offset_of!(PagingModeRequest, min_mode), 64);
     }
 
     #[test]
