@@ -582,3 +582,14 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Включить Recovery images в reproducible/hermetic builds: pinned inputs/toolchain, provenance, SBOM, independent builders, digest comparison и документирование nondeterminism; не заявлять reproducibility до независимой проверки.
 - [ ] Recovery UI должен показывать фактические уровни firmware verification, Recovery Root, OOB confirmation и AntiRollbackLevel; недоступные механизмы не обозначаются как PASS.
 - [ ] Fault injection: Secure Boot disabled/Setup Mode/firmware reset, unknown/revoked signer, modified config/module, compromised Recovery Root, stale signed Recovery, compromised mirror, wrong fingerprint, owner cancellation, TPM absent/clear/lockout, pre-trust data access attempt и power loss на каждом шаге ceremony.
+
+
+
+### Этап 2N — восстановление доверия при компрометации Recovery Root (DEC-045)
+- [ ] Обновить Emergency Root policy: единый keyset DEC-043 может domain/incident-bound BREAK_GLASS_REVOKE/FREEZE для Offline Root и Recovery Root; не может подписывать Recovery images, назначать новый Recovery Root или завершать re-anchoring.
+- [ ] Спроектировать штатную Recovery Root rotation через доверенный Offline Root threshold с revocation, freshness, keyset/version и compatibility checks.
+- [ ] Спроектировать DISPUTED_RECOVERY и UPDATE_FROZEN; определить переходы, replay protection, domain scope и безопасный конфликт metadata.
+- [ ] Помечать локальный Recovery image QUARANTINED/UNTRUSTED при отзыве/споре; запретить автоматический запуск и тихое обновление до независимой проверки и замены.
+- [ ] Связать Recovery rollback index с DEC-038…DEC-041, отделив его от Security Epoch; определить pending/commit/reconciliation и degraded behavior без qualified monotonic anchor.
+- [ ] Реализовать owner OOB re-anchoring по DEC-044 с fingerprint образа и нового Recovery Root, локальной аутентификацией, явным подтверждением и безопасной отменой.
+- [ ] Fault injection: compromised Recovery Root, Offline/Emergency Root trusted/disputed/compromised, scoped revoke, cross-domain isolation, stale/replayed signed image, local Recovery quarantine, OOB mismatch/cancel, power loss, TPM absent/clear/lockout/NV exhaustion и anchor failure.
