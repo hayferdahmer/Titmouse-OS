@@ -1,6 +1,6 @@
 # Виртуальная память и адресные пространства
 
-Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI. M1.4b — будущий bootstrap собственного 4-level page-table root после M1.4a FrameAllocator и интеграции runtime exception handlers.
+Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI. M1.3 runtime exception foundation (PR #8–#10) и M1.4a FrameAllocator (PR #12) уже объединены в main. M1.4b — следующий, ещё не реализованный этап собственного 4-level page-table root и CR3 handoff.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine, x86-64), DEC-006 (bitmap physical frame allocator), DEC-007 (отдельное адресное пространство каждого процесса).
 
@@ -98,6 +98,42 @@ M1.4b не создаёт полноценные per-process address spaces. П�
 - Для single-CPU bootstrap использовать локальную TLB invalidation с documented scope; invlpg применяется к конкретной изменённой virtual page, reload CR3 — когда требуется активировать новый root/flush. SMP shootdown, PCID и INVPCID не входят в M1.4b.
 - Fault tests: supervisor write в present read-only page при CR0.WP=1 даёт #PF error code 0x3; supervisor instruction fetch из present NX page даёт 0x11. 0x15 соответствует user-mode instruction fetch violation и не ожидается до Ring 3.
 - Ошибка частичного map должна откатить созданные промежуточные таблицы и вернуть принадлежащие allocator фреймы без утечки.
+
+
+### 7.1.1. HHDM alias permission matrix (normative for M1.4b)
+
+The permission decision is based on the physical page's role, not only on the virtual address used to reach it. Every alias of a physical page must be included in the audit.
+
+| Physical page class | Kernel image mapping | HHDM alias | Notes |
+|---|---|---|---|
+| Kernel `.text` | R+X | R+NX | No writable alias may exist. |
+| Kernel `.rodata` | R+NX | R+NX | Read-only through every alias. |
+| Kernel `.data` / `.bss` and kernel stacks | RW+NX | RW+NX | Never executable. |
+| Allocator-managed free frames and page-table frames | Not mapped executable | RW+NX | Page-table frames remain supervisor-only; writes occur only through controlled kernel paths. |
+| Live boot response objects | R+NX by default | R+NX by default | Any required mutation must be explicit and narrowly scoped. |
+| MMIO / framebuffer | Dedicated device mapping | Not a generic cacheable-RAM alias | Select PAT/MTRR-compatible memory type; never feed these ranges to FrameAllocator. |
+| Holes and reserved physical ranges | Unmapped unless explicitly required | Unmapped unless explicitly required | Do not map as ordinary WB RAM merely because an HHDM offset exists. |
+
+Before CR3 activation, the page-table builder must classify every physical page that belongs to the kernel image and ensure its HHDM alias receives the matching restrictive permissions. In particular, mapping all HHDM pages RW+NX is forbidden: a writable HHDM alias to kernel `.text` would bypass the intended read-only executable mapping. Kernel `.text` and `.rodata` HHDM aliases are both R+NX.
+
+Set `CR0.WP=1` before relying on supervisor read-only mappings. With WP enabled, supervisor-mode writes are subject to the PTE R/W permission; therefore a write through the HHDM alias to a read-only kernel text page must fault just like a write through its kernel-image virtual address. NX must be enabled only after CPUID feature detection and setting `IA32_EFER.NXE`.
+
+If a physical page is later promoted to executable code, all writable aliases (including HHDM) must first be removed or changed to RO+NX, with the required local TLB invalidation, before the executable mapping is installed. The initial M1.4b design does not permit writable+executable aliases at any point in the completed mapping transaction.
+
+### 7.1.2. Expected supervisor #PF error codes
+
+All initial M1.4b permission tests execute at CPL0. The expected error code is determined by the access type and whether the page was present:
+
+| Test access | P | W | U | I | Expected code |
+|---|---:|---:|---:|---:|---:|
+| Write to a present read-only page with `CR0.WP=1` | 1 | 1 | 0 | 0 | `0x3` |
+| Instruction fetch from a present NX page | 1 | 0 | 0 | 1 | `0x11` |
+| Read from a non-present page | 0 | 0 | 0 | 0 | `0x0` |
+| Write to a non-present page | 0 | 1 | 0 | 0 | `0x2` |
+| Instruction fetch from a non-present page | 0 | 0 | 0 | 1 | `0x10` |
+
+The tests must check CR2 against the exact faulting virtual address and compare the complete expected error code, not merely assert that some #PF occurred. `0x15` includes the U/S bit and represents a user-mode instruction-fetch protection violation; it is not an expected code before Ring 3 exists.
+
 ## 8. План реализации и критерии приёмки
 
 - VM-01 — определить x86-64 paging mode, canonical layout и CPU feature baseline; проверить совместимость с Limine.
