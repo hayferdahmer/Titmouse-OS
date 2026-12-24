@@ -1,6 +1,6 @@
 # M1.3 — GDT, TSS/IST и обработка исключений x86-64
 
-Статус: **M1.3a implementation slice добавлен в ветку; CI/QEMU acceptance ожидаются. M1.3b (IDT/stubs) и M1.3c (fault tests) не реализованы.**
+Статус: **M1.3a PASS в QEMU/OVMF на commit cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f (M0 CI #210 и M1 QEMU #54). M1.3b.1 — host-testable IDT gate/table foundation добавлена в отдельную ветку; LIDT, assembly stubs и runtime IDT acceptance ещё не реализованы. M1.3c не реализован.**
 База: M1.2 validation slice, ветка `work/m1-memory-validation`, commit `fa6f6f83a79fb1da3d0126b7a90cb4e0174c8b4b`.
 Целевая ветка: `work/m1-gdt-idt-exceptions`.
 Архитектурная основа: DEC-001…DEC-055. Этот этап не меняет утверждённые решения.
@@ -61,15 +61,17 @@ GDT — static array of 7 qword slots; TSS occupies slots 5 and 6. GDTR limit=55
 
 - Создать IDT с 256 слотами; все записи должны быть инициализированы до LIDT. Для 0–31 установить специализированные exception stubs; для остальных — безопасный unexpected-vector stub без включения внешних IRQ.
 - Все gates — 64-bit interrupt gates, DPL 0, present; DPL 3 для software INT не выставлять.
-- Error-code и no-error-code vectors должны иметь разные входные stubs либо эквивалентную проверенную нормализацию stack frame.
-- На входе сохранить все GPR, привести DF к ожидаемому состоянию через CLD и обеспечить корректное выравнивание стека перед вызовом Rust handler. Не полагаться на автоматическое выравнивание RSP процессором после формирования аппаратного interrupt frame: это обязанность assembly stubs.
+- В 64-bit mode аппаратный кадр **всегда** содержит пять qword: RIP, CS, RFLAGS, старый RSP и старый SS — даже при Ring 0 → Ring 0. Это отличается от legacy mode. `IRETQ` в 64-bit mode также безусловно восстанавливает SS:RSP. Не вводить два варианта аппаратного кадра и не добавлять синтетические SS/RSP.
+- Error-code и no-error-code vectors должны иметь разные входные stubs либо эквивалентную проверенную нормализацию: в общий кадр добавляется vector и ровно один error_code (аппаратный либо синтетический ноль).
+- На входе сохранить все GPR, выполнить CLD до Rust и обеспечить ABI alignment перед вызовом обработчика. Сохранить исходный указатель на нормализованный TrapFrame в callee-saved регистре/слоте, переживающем вызов; восстановить исходный RSP из него перед эпилогом и IRETQ. Не применять `and rsp, -16` без сохранения исходного frame pointer.
+- В IA-32e процессор выравнивает RSP до 16 байт перед построением кадра; однако при stack switch/IST ОС обязана предоставить suitably aligned RSP в TSS. Выравнивание TSS IST top и ABI alignment непосредственно перед `call` — разные проверки.
 - Структура нормализованного trap frame должна быть документирована и покрыта layout tests; порядок полей обязан совпадать с assembly.
 - Возврат через IRETQ разрешён только для обработчиков, которым явно разрешено продолжение. Fatal exceptions завершаются диагностикой и halt, не возвращаются.
 - Не использовать форматирование с heap/alloc и не разыменовывать потенциально недоверенные указатели при диагностике.
 - Для #PF прочитать CR2 немедленно в assembly/раннем обработчике до потенциальных вложенных fault paths; вывести error code и CR2 как числа.
 - #DF handler должен быть минимальным, использовать только выделенный IST и bounded UART writes, после чего halt.
 
-Error-code vector set должен быть сверён с выбранным x86-64 CPU baseline и спецификациями Intel/AMD; не считать один список универсальным для всех будущих расширений. Для исходного набора архитектурных exceptions отдельно документировать в коде vectors 8, 10–14, 17 и поддерживаемые дополнительные vectors (например #CP/#VC/#SX), если они включены в baseline.
+Error-code vector set должен быть сверён с выбранным x86-64 CPU baseline и спецификациями Intel/AMD; не считать один список универсальным для всех будущих расширений. Для Intel baseline использовать нормативную таблицу исключений Intel SDM, а AMD-specific #VC/#SX включать только в явно заявленный AMD-compatible baseline. #VE (20) не имеет error code; #CP (21) имеет error code. #MC (18) требует отдельного учёта model-dependent поведения и не должен автоматически классифицироваться по чужому списку. Таблица vector → has_error_code должна быть кодом и host-test.
 
 ## 5. Порядок инициализации
 
@@ -128,8 +130,10 @@ Host tests покрывают selector arithmetic, L/D/G/P/DPL/type bits, TSS de
 ## 10. Источники и provenance
 
 - Limine protocol source (pinned): https://github.com/limine-bootloader/limine-protocol/blob/877c2d4c50e170575f8b8e7fbf7b8fa89b1dc157/PROTOCOL.md
-- Intel SDM: https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
-- AMD64 Architecture Programmer's Manual: https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/programmer-references/24593.pdf
+- Intel SDM (Combined Volumes, February 2026; Vol. 3A §§7.14.2–7.14.5 and §7.15): https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf
+- Intel machine-readable exception vector definitions: https://intel.github.io/SDM/definition/Exception%20Vector%20Numbers.html
+- AMD64 APM Vol. 2, current revision 3.44 (official AMD document viewer): https://docs.amd.com/v/u/en-US/24593_3.44_APM_Vol2
+- AMD64 APM Vol. 2, Rev. 3.41 PDF mirror (use only as a directly readable fallback if AMD viewer is unavailable): https://www.cs.wm.edu/~smherwig/readings/manuals/amd/amd64_arch_programmers_manual-vol2_system_programming.pdf
 - Rust x86_64 IDT IST safety reference: https://docs.rs/x86_64/latest/x86_64/structures/idt/struct.EntryOptions.html
 - Rust x86_64 STAR selector arithmetic: https://docs.rs/x86_64/latest/x86_64/registers/model_specific/struct.Star.html
 
@@ -166,3 +170,23 @@ Do not generalize the IA-32e automatic stack-alignment rule to IST stack switchi
 - M1.3b must test both error-code and no-error-code paths, and must verify the exact stack alignment at the Rust call boundary. The ABI contract is the call-site alignment, not an assumption based only on the number of hardware pushes.
 
 Normative reference: Intel SDM Vol. 3A, section “64-Bit Mode Stack Frame” (current manual, see the IA-32e alignment paragraph and its explicit IST/stack-switch qualification): https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf
+
+
+## 12. M1.3a acceptance and M1.3b.1 implementation snapshot
+
+M1.3a acceptance evidence on commit `cfc1daa0e657cd5ee9e536333ace5eeaed9f9e1f`:
+- M0 CI run #210: PASS — 29 kernel library tests + 3 xtask tests, formatting and workspace checks.
+- M1 UEFI/QEMU run #54: PASS — ELF build/layout, UEFI ISO, QEMU/OVMF boot.
+- UART markers: `TITMOUSE_ENTRY`, `TITMOUSE_HHDM_OK`, `TITMOUSE_PAGING_MODE_4LVL`, `TITMOUSE_MEMMAP_OK`, `TITMOUSE_GDT_OK`, `TITMOUSE_TSS_OK`, `TITMOUSE_BOOT_OK`.
+- Runtime readback checks compare SGDT base/limit, STR selector and TSS descriptor busy type. The current UART line logs GDTR base/limit and TR selector; explicit busy-bit value logging remains a diagnostic improvement.
+- Evidence artifact digest: `sha256:3e72d00872e9e15bee73d39bccba912615ca0fbb49caf1c2a37999070a490639`.
+- This is QEMU/OVMF evidence only, not physical hardware validation.
+
+M1.3b.1 adds pure, host-testable IDT descriptor construction in `kernel/src/idt.rs`:
+- 16-byte, 16-byte-aligned gate entries; 256-entry table; IDTR limit 4095.
+- Present ring-0 64-bit Interrupt Gate (type 0xE), selector 0x08, DPL 0.
+- Validates nonzero canonical 48-bit handler addresses and IST index 0..=7.
+- Table builder rejects the entire table if any vector has an invalid handler or IST assignment; no partially initialized table is accepted.
+- Host tests cover layout, descriptor fields, reserved bits, handler round-trip, IST assignments, complete population and IDTR pointer.
+- This slice does **not** execute LIDT, does not yet install runtime stubs, and does not claim an active IDT.
+- The Rust `x86_64-unknown-none` target already specifies no red zone and, by default, emits no vector/FPU registers. Do not add blanket `-soft-float` or ABI-changing target flags without separate review. CI must later inspect generated exception-path machine code and retain this target baseline.
