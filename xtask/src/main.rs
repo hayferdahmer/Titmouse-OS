@@ -5,7 +5,14 @@ fn main() -> ExitCode {
 
     match command.as_deref() {
         Some("verify") => verify(),
-        Some("check-kernel") => run_cargo(&["check", "--locked", "-p", "kernel", "--target", "x86_64-unknown-none"]),
+        Some("check-kernel") => run_cargo(&[
+            "check",
+            "--locked",
+            "-p",
+            "kernel",
+            "--target",
+            "x86_64-unknown-none",
+        ]),
         Some("test-host") => run_cargo(&["test", "--locked", "--workspace"]),
         Some("help") | None => {
             print_help();
@@ -27,7 +34,14 @@ fn verify() -> ExitCode {
     let checks: [&[&str]; 3] = [
         &["fmt", "--all", "--", "--check"],
         &["test", "--locked", "--workspace"],
-        &["check", "--locked", "-p", "kernel", "--target", "x86_64-unknown-none"],
+        &[
+            "check",
+            "--locked",
+            "-p",
+            "kernel",
+            "--target",
+            "x86_64-unknown-none",
+        ],
     ];
 
     for args in checks {
