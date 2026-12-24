@@ -423,9 +423,8 @@ mod tests {
     fn rejects_double_free_and_frames_outside_managed_regions() {
         let mut regions = [region(0x10_0000, 3)];
         let mut bitmap = [0u64; 1];
-        let mut allocator = FrameAllocator::initialize(
-            &mut regions, &mut bitmap, metadata(0x10_0000, 1)
-        ).unwrap();
+        let mut allocator =
+            FrameAllocator::initialize(&mut regions, &mut bitmap, metadata(0x10_0000, 1)).unwrap();
 
         let allocated = allocator.allocate_with_zeroer(|_| Ok(())).unwrap();
         allocator.free_frame(allocated).unwrap();
