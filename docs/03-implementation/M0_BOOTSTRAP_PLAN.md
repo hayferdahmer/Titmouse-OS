@@ -124,7 +124,7 @@ M0 не является готовым ядром и не реализует ke
 
 - **M1.3:** сначала собственные GDT/TSS/IST/IDT и минимальная exception foundation по отдельной acceptance matrix. SMEP/SMAP и SYSCALL/SYSRET остаются отложенными до появления VM и user-memory ABI.
 - **M1.4a:** physical frame allocator по DEC-006 merged in PR #12. Final exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`; M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 #51615281805 PASS (default, #BP, #PF, genuine #DF QEMU profiles). Подробный контракт и ограничения: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
-- **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff; только после успешного M1.4a и интеграции runtime exception handlers.
+- **M1.4b:** собственные 4-level page tables по DEC-007, NXE/W^X и безопасный CR3 handoff. Предпосылки выполнены: M1.3 runtime exceptions и M1.4a allocator объединены в main; реализация M1.4b ещё не начата.
 - **После M1.4:** ранний bump allocator/heap по DEC-008 — отдельный этап; не смешивать его с physical frame allocator и page-table bootstrap.
 - **Не создавать GlobalAlloc на первом boot.** alloc требует корректного allocator и OOM behavior; глобальный heap до VM/frame lifecycle увеличит риск use-after-free и повреждения памяти.
 - **QEMU isa-debug-exit:** добавить для автоматических тестов отдельным device и отдельным test mode. Устройство кодирует guest value в exit status процесса QEMU; успешный guest exit обычно не равен host exit code 0. Скрипт обязан проверять ожидаемый код, serial PASS marker и отсутствие timeout. Нельзя трактовать любой ненулевой exit code как провал или любой завершившийся QEMU как успех.
