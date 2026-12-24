@@ -59,7 +59,7 @@ Huge pages можно добавить позднее отдельным опт�
 Limine Base Revision 6 в закреплённом протоколе уже гарантирует `CR0.WP=1` и `IA32_EFER.NXE=1`, если CPU поддерживает NX; Base Revision 5+ также очищает остальные неоговорённые биты CR0/CR4/EFER. Следовательно, ожидаемы `CR4.PGE=0`, `PCIDE=0` и `LA57=0`. M1.4b всё равно читает фактические регистры и проверяет эти предпосылки, чтобы обнаружить несовместимый handoff.
 
 Непосредственно перед CR3 handoff:
-1. Убедиться, что `CR4.PGE=0`; если неожиданно установлен — очистить его read-modify-write, сохранив остальные биты. Это исключает перенос старых global translations через обычный CR3 reload.
+1. Убедиться, что `CR4.PGE=0`; если неожиданно установлен — очистить его read-modify-write, сохранив остальные биты. PGE отключается как осознанное упрощение bootstrap: в M1.4b global mappings не используются и выгоды от PGE нет. Это не означает, что `INVLPG` не способен инвалидировать global translation для указанной страницы. Обычный CR3 reload при `PGE=1` может сохранять global entries, поэтому на первом handoff проще иметь `PGE=0`.
 2. Убедиться, что `IA32_EFER.NXE=1`. Только после успешной CPUID-проверки установить его при необходимости через RDMSR/WRMSR с сохранением остальных EFER bits.
 3. Убедиться, что `CR0.WP=1`. Установить при необходимости read-modify-write, сохранив остальные CR0 bits.
 4. Повторно проверить register state и физическую выровненность/ширину адреса PML4.
@@ -93,17 +93,25 @@ NXE никогда не устанавливается до успешной CPU
 
 Обязательные изменения:
 - добавить in-tree `StackSizeRequest/Response` ABI по pinned Limine header (ID `{ COMMON_MAGIC, 0x224ef0460a8e8926, 0xe1cb0fc25f46ea3d }`) и запросить 128 KiB;
-- добавить assembly entry stub `titmouse_entry`, который захватывает исходный RSP **до Rust prologue**, затем передаёт его в `kmain(initial_rsp)`;
+- добавить assembly entry stub `titmouse_entry` и сделать его фактической linker entry point: в `kernel/linker.ld` заменить `ENTRY(kmain)` на `ENTRY(titmouse_entry)`. Иначе Limine войдёт непосредственно в Rust `kmain`, минуя захват исходного RSP;
+- первая инструкция `titmouse_entry` должна сохранить исходный RSP до любого `push`, изменения RSP или Rust prologue и передать его как первый аргумент SysV AMD64 ABI (`RDI`) в `kmain(initial_rsp)`;
+- на входе от Limine ожидается `RSP % 16 == 8`: протокол помещает invalid return address `0` на стек перед передачей управления. Поэтому нельзя выполнять прямой `call kmain` с исходным RSP. После сохранения исходного значения в `RDI` assembly stub должен выровнять рабочий RSP вниз/на 16 байт (для известного входного остатка достаточно `sub rsp, 8`), так чтобы непосредственно перед `call` выполнялось `RSP % 16 == 0`; тогда на входе в `kmain` будет требуемое SysV AMD64 состояние `RSP % 16 == 8`. Выравнивание и отсутствие промежуточных push до захвата исходного RSP проверяются в M1.4b.1.
 - сохранить Limine stack size и initial RSP в kernel-owned boot state;
-- вычислить `stack_top = initial_rsp + 8` (Limine уже положил invalid return address), затем page-aligned range, покрывающий `[stack_top - requested_stack_size, stack_top)` с checked arithmetic;
+- вычислить `stack_top = initial_rsp + 8`: это прямое следствие контракта Limine x86-64 entry, который помещает invalid return address `0` на стек до передачи управления; это не эвристика. Все операции — checked arithmetic;
+- запросить 128 KiB через Stack Size request. Протокол гарантирует стек размером не менее 64 KiB либо запрошенного размера, то есть при принятом запросе — не менее 128 KiB. Поле `stack_size` находится в request; `limine_stack_size_response` содержит только `revision` и **не сообщает фактически выделенный размер**. Нельзя читать или подразумевать в response поле фактического размера;
+- отобразить page-aligned диапазон, покрывающий гарантированный используемый интервал `[stack_top - 128 KiB, stack_top)`; после округления границ проверить, что весь отображаемый физический диапазон остаётся внутри validated `BOOTLOADER_RECLAIMABLE` memory. Response pointer и revision валидируются, но не используются для получения размера.
 - проверить, что RSP — canonical upper-half HHDM address: `Hhdm::virt_to_phys(initial_rsp)` должен успешно вернуть физический адрес, а преобразование диапазона должно быть линейным;
 - проверить, что весь соответствующий physical range лежит в validated `BOOTLOADER_RECLAIMABLE` memory-map entry и не пересекается с USABLE/другими типами;
 - отобразить **только эти страницы текущего stack** в HHDM как RW+NX. Остальные BOOTLOADER_RECLAIMABLE ranges не отображать;
 - не менять RSP во время CR3 handoff: тот же virtual stack address остаётся доступным в новом root.
 
-Pinned Limine Base Revision 6 protocol определяет RSP как stack в BOOTLOADER_RECLAIMABLE memory, минимум 64 KiB либо размер из Stack Size request. Сам факт, что stack находится в BOOTLOADER_RECLAIMABLE, не доказывает, что RSP является HHDM address; это отдельный runtime precondition, который проверяется до построения/активации root. Если RSP не преобразуется через HHDM или не принадлежит ожидаемому диапазону, M1.4b fail-closed и CR3 не переключает. Нельзя компенсировать это identity mapping в нижней половине.
+Pinned Limine Base Revision 6 protocol гарантирует, что RSP указывает на stack в `BOOTLOADER_RECLAIMABLE` memory, но не гарантирует, что сам регистр RSP содержит HHDM-адрес. Общее правило о higher-half direct-map pointers относится к указателям в response structures и не доказывает HHDM-размещение аппаратного RSP. Поэтому HHDM-расположение стека — обязательная runtime-проверка, а не предположение.
 
-Stack Size request нужен для точной границы; response pointer и revision проверяются до использования. В request задаётся 128 KiB. Отдельный contiguous allocator не требуется. Stack физические страницы не принадлежат FrameAllocator и не освобождаются в M1.4b.
+**Предварительный барьер CR3 (обязателен):** до реализации/испытания M1.4b.3 нужно экспериментально подтвердить, что исходный RSP является canonical upper-half HHDM address и весь требуемый стековый диапазон переводится через текущий HHDM в физические страницы validated `BOOTLOADER_RECLAIMABLE`. Если любая проверка не проходит, CR3 handoff запрещён; реализация останавливается с UART diagnostic и fail-closed halt. Никакого identity mapping в нижней половине и никакого ослабления mapping policy.
+
+Если этот барьер не проходит, альтернативный способ сохранить тот же виртуальный stack address (например, проверенный walk текущих Limine page tables через текущий CR3 для доказательства VA→PA, с последующим отображением того же VA в новом root) должен быть отдельно спроектирован, документирован и повторно reviewed **до** любого CR3 handoff. Само наличие Executable Address или Memory Map response не является VA→PA translation и не заменяет такого доказательства. Этот fallback не входит в текущую реализацию и не разрешает обходить барьер молча.
+
+Stack Size request задаёт гарантируемый минимум 128 KiB для данного проекта; response содержит только `revision`. Фактический выделенный размер из response получить нельзя. Отдельный contiguous allocator не требуется. Stack физические страницы не принадлежат FrameAllocator и не освобождаются в M1.4b.
 
 ### 2.5. TLB
 
@@ -112,7 +120,7 @@ Stack Size request нужен для точной границы; response point
 Для будущих изменений уже активной таблицы:
 - `INVLPG [va]` — инвалидирует translations для указанной страницы, включая global entry этой страницы;
 - CR3 reload — переключение/перезагрузка root; при PGE=1 global entries могут сохраняться;
-- в M1.4b PGE принудительно выключен, PCID не используется, global bit не выставляется.
+- в M1.4b PGE принудительно выключен как временное упрощение: global mappings не нужны на bootstrap-этапе; PCID не используется, global bit не выставляется. Не трактовать это как ограничение возможностей `INVLPG`.
 
 Не добавлять неиспользуемый динамический map/unmap API только ради обёртки. Если `tlb::invalidate_page` появится в этом этапе, он должен иметь точный контракт и host/disassembly test; фактические mutation/shootdown APIs остаются будущей задачей.
 
@@ -151,7 +159,9 @@ Software walker после построения проверяет effective per
 
 Текущий `kernel/linker.ld` задаёт отдельные PT_LOAD для `.limine_requests`, `.text`, `.rodata`, `.data`, а `.bss` находится в writable segment. В M1.4b добавить экспортируемые linker symbols для начала/конца каждой секции и полного image range.
 
-Все границы, используемые для page mappings, должны быть приведены к page-aligned half-open ranges. Linker layout должен гарантировать, что страницы с разными правами не разделяются одной 4-KiB страницей. Проверить это по фактическому ELF program-header/section layout в xtask; не полагаться только на исходный linker script.
+Так как Limine должен войти сначала в assembly trampoline, linker script обязан явно содержать `ENTRY(titmouse_entry)`; `ENTRY(kmain)` недопустим после добавления trampoline. Символ `titmouse_entry` должен быть экспортирован и находиться в executable kernel text.
+
+Все границы, используемые для page mappings, должны быть приведены к page-aligned half-open ranges. Начало и конец секций с различными permissions должны быть разнесены по границе 4 KiB: ни одна физическая/виртуальная страница не может одновременно содержать байты двух секций с разными правами. Как минимум `.text`, `.rodata` и writable `.data/.bss` должны иметь независимые page-aligned границы; linker symbols должны описывать именно фактические границы, а mapping builder — применять checked align-up/align-down без расширения прав соседней секции. Проверить это по фактическому ELF program-header/section layout в xtask; не полагаться только на исходный linker script.
 
 ### 3.4. Нормативная mapping policy
 
@@ -233,7 +243,7 @@ QEMU CPU должен явно предоставлять NX: использов
 
 Fault handler сравнивает полный ожидаемый error code и точный CR2, не маскирует RSVD или дополнительные биты. Ожидаемый fault profile печатает свой PASS marker и завершает QEMU штатным тестовым halt. Неожиданный fault печатает mismatch/fatal marker и не считается PASS.
 
-**Reserved-bit diagnostic correction:** `0x9` = P=1 + RSVD=1 для read access; это не write bit. Для reserved-bit fault при write ожидается `0xB`, при instruction fetch — `0x19` (при соответствующих остальных условиях). M1.4b не должен намеренно генерировать reserved-bit entries в production builder; такие combinations покрываются host tests/negative validation, а аппаратный reserved-bit fault можно оставить отдельному диагностическому профилю.
+**Reserved-bit diagnostic correction:** `0x9` = P=1 + RSVD=1, без W/I bits (read access); `0xB` = P=1 + W=1 + RSVD=1 (write access); `0x19` = P=1 + RSVD=1 + I=1 (instruction fetch). Это диагностические комбинации при соответствующих условиях CPU/страничной структуры, а не обычные permission tests. M1.4b не должен намеренно генерировать reserved-bit entries в production builder; такие combinations покрываются host tests/negative validation, а аппаратный reserved-bit fault можно оставить отдельному диагностическому профилю.
 
 M0 CI:
 - page-index and canonicality tests;
@@ -257,7 +267,7 @@ M1 UEFI/QEMU:
 
 ## 7. Разбиение реализации
 
-1. **M1.4b.1 — ABI и primitives:** Limine Executable Address ABI, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется.
+1. **M1.4b.1 — ABI и primitives:** Limine Executable Address и Stack Size ABI, assembly `titmouse_entry` с захватом исходного RSP до пролога, `ENTRY(titmouse_entry)` и проверка SysV AMD64 stack alignment, linker symbols, CPU feature/control-register helpers, typed entries, host tests. Активный CR3 не меняется; CR3 handoff не реализуется.
 2. **M1.4b.2 — inactive builder:** mapping plan, 4-KiB page-table construction, HHDM/kernel mappings, software walker/audit, rollback. Всё ещё работает на Limine CR3.
 3. **M1.4b.3 — controlled handoff:** сохранённый Limine stack, assembly entry/CR3 trampoline, NXE/WP/PGE checks, CR3 activation, baseline QEMU profile.
 4. **M1.4b.4 — permission fault matrix:** RO/NX/null profiles, xtask CPU flags, exact error-code and CR2 assertions, final M0+M1 exact-head verification.
