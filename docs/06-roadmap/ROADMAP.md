@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c UEFI image + QEMU boot NEXT.**
+**Текущий статус разработки: M0 COMPLETE; M1.1a ABI и M1.1b higher-half ELF/UART implementation COMPLETE (CI PASS); M1.1c implementation in progress in Draft PR #4; first QEMU boot pending.**
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
