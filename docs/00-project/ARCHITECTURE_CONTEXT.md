@@ -1036,3 +1036,36 @@ DEC-049 — архитектурное решение. Time source architecture,
 - Whonix sdwdate/Time Attacks — практические privacy/time attack references, не нормативная спецификация consensus.
 
 DEC-050 — архитектурное решение. Не утверждены: protocol implementation, pinned server/key-list governance, minimum independent quorum, fault-domain taxonomy, interval/uncertainty thresholds, bootstrap when TLS time is wrong, time-source update/revocation, wall-clock slew policy, audit retention and implementation/tests. Документальная фиксация не означает наличие работающего trusted-time service.
+
+
+### DEC-051 — управление списком доверенных серверов времени (вопрос 26/30)
+Выбран вариант D: гибридное делегированное управление. Отдельная Time Authority выполняет обычные изменения списка в ограниченной области полномочий; изменения, затрагивающие критические ключи, независимые trust domains или саму политику доверия, требуют независимого подтверждения по заранее установленной процедуре. Offline Root сохраняет верховные полномочия отзыва/ротации делегированной роли и восстановления доверия. Локальная защищённая история и anti-rollback не позволяют незаметно вернуть старую конфигурацию.
+
+**Роли и границы полномочий**
+- Offline Root авторизует Time Authority как отдельную делегированную роль: фиксирует её ключи/threshold, scope, допустимые типы изменений, срок действия/условия ротации и процедуру отзыва. Time Authority не получает право менять Offline Root, Recovery Root, общую модель доверия, Security Epoch policy или rollback floors.
+- Time Authority может выпускать обычные версии registry: добавлять/удалять/ротировать endpoints и ключи в пределах утверждённых операторских/failure-domain границ и политик. Делегирование не означает неограниченного права заменить весь bootstrap trust set.
+- Критические изменения — смена/переназначение корневых ключей time authorities, массовая замена источников, изменение границ независимых failure domains, ослабление authentication/freshness/uncertainty policy, снижение quorum/assurance, переход на новый протокол доверия или изменение bootstrap trust — требуют независимой corroboration по DEC-047. Точный набор категорий, quorum и threshold остаются открытыми.
+- Witness подтверждает конкретный digest/version/scope registry update и независимость evidence в пределах своей роли; Witness не становится time authority и не может единолично назначить новый доверенный сервер. Несколько Witness с общим оператором, ключевым хранением или control plane не считаются независимыми.
+- Offline Root сохраняет право отозвать/заморозить Time Authority и инициировать восстановление её trust domain. Emergency Root действует только в границах DEC-043: узкий BREAK_GLASS_REVOKE/FREEZE, не назначает новый Offline Root и не подписывает произвольные новые time authorities.
+
+**Формат обновления и защита от отката**
+- Registry update должен быть подписан полномочной делегированной ролью и содержать версию/поколение, scope, parent/base version, validity/freshness metadata, полный набор endpoint identities/public keys, протоколы, операторские/failure-domain сведения, policy constraints и digest. Точная схема и сериализация не выбраны.
+- Клиент проверяет подпись/threshold, делегированный scope, версию, parent lineage, freshness/expiry, revocation, допустимость перехода состояния и требуемые независимые Witness attestations до атомарной активации новой конфигурации.
+- Хранить защищённую локальную историю принятой версии и checkpoint. Старая корректно подписанная конфигурация не принимается только потому, что подпись валидна. Registry generation/rollback state отделён от Security Epoch и от календарного времени; повышать Security Epoch на каждую обычную ротацию не требуется.
+- При отсутствии квалифицированного аппаратного anchor anti-rollback assurance явно деградирует согласно DEC-038. Локальная подпись и файл на том же диске сами по себе не защищают от восстановления старого disk snapshot. Никакого молчаливого перехода к более слабой политике.
+- Ротация ключей предусматривает контролируемый overlap/transition и проверку lineage; при подозрении на компрометацию — немедленный scoped freeze/revoke делегированной роли, сохранение evidence и повторная оценка registry. Нельзя принимать новый ключ только потому, что его предъявил скомпрометированный Time Authority.
+- Если подпись, scope, lineage, freshness или обязательная corroboration не проходят проверку, новая конфигурация не активируется. Сохраняется последний локально проверенный registry, но его актуальность обозначается согласно DEC-049/050; при невозможности доказать свежесть критичные операции ограничиваются, а локальная проверенная работа продолжается.
+- Первоначальное bootstrap доверие к Offline Root и Time Authority не создаётся самим registry update. Оно наследуется из уже установленной цепочки доверия либо отдельной Recovery/owner ceremony по DEC-044…047.
+
+**Связь с DEC-049/050 и TUF**
+- DEC-049 определяет freshness по типу операции; DEC-050 — проверку временных свидетельств и TIME_UNCERTAIN; DEC-051 — полномочия и процедуру изменения списка, который используется DEC-050.
+- TUF delegated metadata roles и version/expiry/freeze protections — полезная основа для модели делегирования и проверки обновлений, но конкретный TUF role layout, thresholds, metadata format и integration profile не утверждены. В частности, валидная подпись Time Authority не заменяет независимую corroboration для критических изменений.
+- Tor/Arti stream isolation может защищать сетевую приватность, но не подтверждает полномочия подписанта и не доказывает независимость Witness или time providers.
+
+**Открытые вопросы и проверки**
+- Определить обычные/критические классы изменений, scope Time Authority, threshold/expiry и процедуру emergency freeze/revoke.
+- Определить минимальные corroboration categories и quorum по DEC-047, включая граф общих зависимостей.
+- Выбрать registry metadata format и TUF delegation profile; специфицировать bootstrap, key overlap, revocation и offline update.
+- Проверить compromised Time Authority, stolen delegated key, malicious but validly signed mass replacement, Witness collusion/common-mode, rollback/replay of old registry, stale/expired metadata, missing anchor, power loss during commit, partial update, revoked signer, policy downgrade и recovery from frozen registry.
+
+DEC-051 — архитектурное решение. Не выбраны точные форматы, криптографические алгоритмы, quorum/threshold, число Witness, freshness windows, hardware anchor implementation, metadata toolchain или протокол реализации. Документальная фиксация не означает работающего registry/update service.
