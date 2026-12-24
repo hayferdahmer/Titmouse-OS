@@ -1,7 +1,7 @@
 # M0 — Engineering Baseline и план первого запуска
 
-Статус: **M0 COMPLETE — CI PASS; M1 bootable kernel ещё не реализован.**
-Ветка работы: **work/m0-bootstrap**.
+Статус: **M0 COMPLETE; M1.1a ABI и M1.1b ELF/UART implementation CI PASS; M1.1c QEMU boot pending.**
+Ветки работ: **work/m0-bootstrap → work/m1-limine-abi → work/m1-entry-uart**.
 Базовая архитектура: DEC-001…DEC-055. Этот документ не создаёт новые архитектурные решения и не меняет их.
 
 ## 1. Цель
