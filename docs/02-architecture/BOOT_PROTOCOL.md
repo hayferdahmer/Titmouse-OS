@@ -305,3 +305,11 @@ Transparency checkpoints проверяются по log identity, signature, tr
 Security Epoch выравнивается через pending/commit/probation DEC-039/040 только после полной проверки обязательной metadata chain и evidence. Не предполагать атомарность TPM и диска; без qualified hardware anchor anti-rollback assurance деградирует.
 
 Для air-gapped устройств предусмотрен Trust Catch-Up Bundle на переносном носителе. Носитель недоверенный; bundle проходит ту же проверку Root chain, delegation/revocation, epoch, checkpoint и freshness. Наличие bundle не доказывает его текущую свежесть и не разрешает автоматически устанавливать payload. См. DEC-054 в ARCHITECTURE_CONTEXT.md.
+
+
+## Потеря или замена TPM — DEC-055
+TPM является optional hardware anti-rollback/unlock anchor, но не единственным способом доступа к зашифрованным данным. При TPM reset/clear/replacement, EK mismatch или потере qualified NV state boot flow должен явно установить ANCHOR_DEGRADED, запретить TPM-assisted auto-unlock и сохранить парольный/Recovery Key путь, если keyslot metadata целы.
+
+Нельзя считать новый TPM продолжением старого или переносить его монотонный счётчик простым копированием локального значения. Re-binding требует owner ceremony, проверенной актуальной Root/Recovery chain (или допустимого DEC-054 bundle), platform/TPM qualification и Offline Root authorization. Signed re-anchor record связывает old/new anchor identity, Security Epoch, rollback floors, checkpoints и owner authorization. Если текущий rollback floor не подтверждён независимыми evidence, re-binding не выполняется.
+
+Bootloader/Recovery не понижает committed rollback floor при потере TPM. При повреждённой локальной trust history используется изолированный Read-Only Data Rescue по DEC-046; исходный том не изменяется. Подробности и открытые engineering decisions — DEC-055 в ARCHITECTURE_CONTEXT.md.
