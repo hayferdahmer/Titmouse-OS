@@ -118,7 +118,9 @@ fn verify_kernel_elf() -> ExitCode {
     };
 
     let sections = match Command::new("readelf").args(["-SW", ELF_PATH]).output() {
-        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
         Ok(output) => {
             eprintln!(
                 "readelf -SW failed: {}",
