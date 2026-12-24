@@ -121,3 +121,12 @@ CI status is not release authorization. No automatic production publication sole
 
 Build/release security is evaluated against [THREAT_MODEL.md](THREAT_MODEL.md). CI compromise, malicious dependencies, builder compromise, artifact substitution, missing/forged provenance and unauthorized signing are explicit threat scenarios. SBOM/provenance and reproducibility are evidence inputs, not proofs of source/compiler correctness. Release approval, artifact digest verification, offline TUF signing and recovery/rollback readiness remain separate mandatory controls.
 
+
+
+
+## Recovery image как отдельный воспроизводимый артефакт
+В дополнение к общим build/release gates, Recovery image и его manifest должны входить в reproducible/hermetic build scope. Требуются зафиксированные исходники и зависимости, pinned toolchain/build environment, provenance и SBOM, независимые builders и сравнение итоговых digest. Нельзя заявлять побайтовую воспроизводимость до успешного независимого повторения сборки для конкретной версии и документирования всех non-deterministic inputs.
+
+Reproducibility — evidence того, что проверенный артефакт соответствует заявленным исходникам и build recipe в границах проверенной цепочки; она не доказывает безопасность исходного кода, компилятора или самого build recipe. Recovery Root signing и build provenance остаются разными полномочиями. Fingerprint для owner out-of-band ceremony должен публиковаться/передаваться независимо от канала загрузки образа.
+
+Для Recovery release добавляются отдельные gates: Recovery Root threshold signature, platform/product compatibility, component/module digests, security version/anti-rollback policy, revocation/freshness, compatibility with current Security Epoch and at least one verified fallback Recovery. Failure любого gate запрещает выпуск как trusted Recovery.
