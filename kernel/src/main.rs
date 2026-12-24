@@ -78,7 +78,7 @@ fn validate_memory_map(hhdm: Hhdm) -> bool {
     let response_revision =
         unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).revision)) };
     if response_revision != 0 {
-        serial::write_str("TITMOUSE_ERROR:MEMMAP_REVISION\\n");
+        serial::write_str("TITMOUSE_ERROR:MEMMAP_REVISION\n");
         return false;
     }
     let entry_count = unsafe { read_u64_field(ptr::addr_of!((*response.as_ptr()).entry_count)) };
@@ -217,7 +217,7 @@ fn validate_boot_responses() -> bool {
     let hhdm_offset =
         unsafe { read_u64_field(ptr::addr_of!((*hhdm_response.as_ptr()).offset)) };
     if hhdm_revision != 0 {
-        serial::write_str("TITMOUSE_ERROR:HHDM_REVISION\\n");
+        serial::write_str("TITMOUSE_ERROR:HHDM_REVISION\n");
         return false;
     }
     let hhdm = match Hhdm::new(VirtAddr::new(hhdm_offset)) {
@@ -241,7 +241,7 @@ fn validate_boot_responses() -> bool {
     let paging_mode =
         unsafe { read_u64_field(ptr::addr_of!((*paging_mode_response.as_ptr()).mode)) };
     if paging_revision != 0 {
-        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_REVISION\\n");
+        serial::write_str("TITMOUSE_ERROR:PAGING_MODE_REVISION\n");
         return false;
     }
     if paging_mode != 0 {
