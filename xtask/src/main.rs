@@ -107,10 +107,10 @@ fn verify_kernel_elf() -> ExitCode {
         .find(|line| line.trim_start().starts_with("Entry point address:"))
         .and_then(|line| line.split_whitespace().last());
 
-    if !entry.is_some_and(|address| address.starts_with("0xffffffff8")) {
+    let Some(entry) = entry.filter(|address| address.starts_with("0xffffffff8")) else {
         eprintln!("kernel ELF entry is not in the expected higher-half window: {entry:?}");
         return ExitCode::FAILURE;
-    }
+    };
 
     let sections = match Command::new("readelf").args(["-SW", ELF_PATH]).output() {
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -153,9 +153,12 @@ fn verify_kernel_elf() -> ExitCode {
     let has_read_only_segment = load_segments.iter().any(|line| {
         line.split_whitespace().any(|field| field == "R") && !line.contains("R E")
     });
-    let has_writable_executable_segment = load_segments
-        .iter()
-        .any(|line| line.contains("W E") || line.split_whitespace().any(|field| field == "WE"));
+    let has_writable_executable_segment = load_segments.iter().any(|line| {
+        line.contains("W E")
+            || line
+                .split_whitespace()
+                .any(|field| field.contains('W') && field.contains('E'))
+    });
 
     if load_segments.len() < 3
         || !first_segment_is_rw
