@@ -593,3 +593,16 @@ THREAT_MODEL.md является нормативным cross-cutting baseline. 
 - [ ] Связать Recovery rollback index с DEC-038…DEC-041, отделив его от Security Epoch; определить pending/commit/reconciliation и degraded behavior без qualified monotonic anchor.
 - [ ] Реализовать owner OOB re-anchoring по DEC-044 с fingerprint образа и нового Recovery Root, локальной аутентификацией, явным подтверждением и безопасной отменой.
 - [ ] Fault injection: compromised Recovery Root, Offline/Emergency Root trusted/disputed/compromised, scoped revoke, cross-domain isolation, stale/replayed signed image, local Recovery quarantine, OOB mismatch/cancel, power loss, TPM absent/clear/lockout/NV exhaustion и anchor failure.
+
+
+
+### Этап 2O — Zero Prior Trust Anchor и Read-Only Data Rescue (DEC-046)
+- [ ] Определить threat model и критерии независимости каналов: ключи, custodians, CI, source/build, DNS/hosting, accounts, networks и control plane; не задавать quorum count без анализа общих отказов.
+- [ ] Спроектировать подписанные project statements и transparency workflow (SCITT/Rekor candidates), persisted checkpoints, consistency proofs, independent witnesses/gossip и split-view detection; CT применять только в его TLS certificate scope.
+- [ ] Определить digest/encoding profile с algorithm agility, canonical representation и domain separation; SHA-256/BLAKE3 остаются кандидатами до crypto review.
+- [ ] Разработать platform qualification для UEFI Secure Boot/TPM measured boot; не трактовать firmware/TPM availability как подтверждение нового project Root.
+- [ ] Исследовать hermetic/reproducible Recovery build, независимые builders и DDC feasibility для toolchain bootstrap; документировать assumptions и limits.
+- [ ] Спроектировать отдельный минимальный Read-Only Data Rescue image с независимым trust/provenance, explicit owner authorization, cryptod read capability только после verification, block/FS read-only enforcement, no journal replay/repair и explicit export destination.
+- [ ] Проверить, что Data Rescue не меняет исходный том, boot partitions, Root, Security Epoch или rollback floors; fault injection на write attempts, malicious image, target confusion, cancellation и power loss.
+- [ ] Реализовать TRUST_UNESTABLISHED/RECOVERY_LOCKED: никаких автоматических Root install, key release, TPM-assisted unlock, plaintext mount, format или wipe при неразрешимом конфликте.
+- [ ] Fault injection: common-mode channel compromise, split view, stale checkpoint, witness disagreement, missing log, malicious reproducible source, compromised compiler, TPM/firmware reset, read-only bypass и pre-trust key access.
