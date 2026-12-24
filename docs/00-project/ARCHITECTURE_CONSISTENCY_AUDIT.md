@@ -88,3 +88,57 @@
 - **Итог:** архитектурный baseline внутренне согласован на уровне документации; готовность к реализации требует закрытия открытых engineering decisions и превращения invariants в проверяемые acceptance tests.
 
 Этот аудит не является code audit, penetration test, formal verification, reproducible-build run, hardware validation или независимой security certification.
+
+
+## 7. Итоговый дополнительный аудит после вопросов 1–30 (DEC-032…DEC-055)
+
+**Область:** все 30 дополнительных архитектурных вопросов, ответы на которые оформлены в 24 нумерованных записях DEC-032…DEC-055 (часть связанных ответов объединена в один DEC). Проверены архитектурный контекст, memory/OOM, boot, storage encryption, update trust, threat model, build/release, observability, roadmap и reference catalog. Это документальный cross-review, не проверка реализации.
+
+### 7.1 Результат
+**Взаимных противоречий, требующих отмены DEC-032…DEC-055, не обнаружено.** В DEC-055 включены критические уточнения: новый TPM не наследует произвольное значение старого monotonic counter; EK certificate не доказывает безопасность всей платформы; password/recovery access зависит от сохранности metadata; ANCHOR_DEGRADED не должен превращаться в полный запрет локальной работы или ложное обещание hardware assurance.
+
+### 7.2 Проверка 30 дополнительных вопросов по тематическим блокам
+1. **Memory pressure и OOM:** уровни давления, динамический выбор жертвы, защита critical services, Admission Freeze, emergency reserve, bounded recovery и DMA quiescence согласованы с allocator, scheduler, supervisor и driver lifecycle. «0 bytes» означает отсутствие новых heap allocations, а не нулевые физические затраты.
+2. **OOM handoff и boot recovery capsule:** In-Place Quiesce & Record отделён от Cold Recovery; capsule ограничена, не содержит секретов, generation/commit защищают от частичной записи; Limine не предполагается читать произвольные разделы.
+3. **Hardware rollback anchor:** TPM NV counter — предпочтительный, но квалифицируемый anchor; отсутствие/отказ даёт degraded assurance, не блокирует QEMU и не разрешает программному файлу выдавать себя за hardware anti-rollback.
+4. **Security Epoch и component rollback indices:** глобальная epoch отделена от Boot-Attempt State и per-component floors; pending/commit/probation и crash reconciliation согласованы с A/B и Recovery.
+5. **Release/Boot/Recovery authorities:** Release Authority подписывает release metadata; Boot/Recovery Authority выполняет hardware rollback commit; Offline Root сохраняет верховное назначение делегированных ролей; Emergency Root ограничен freeze/revoke.
+6. **Компрометация Release Authority:** UPDATE_FROZEN, scoped revoke, evidence preservation, сохранение committed floor и контекстная приостановка TPM unlock согласованы с update trust и recovery.
+7. **Offline Root compromise:** normal threshold rotation, ограниченный Emergency Root и owner OOB ceremony при утрате доверенного Root не образуют рекурсивную цепочку аварийных ключей.
+8. **Recovery trust bootstrap и compromise:** Pre-Trust Isolation, независимый Recovery Root, отдельный rollback index и DISPUTED_RECOVERY не позволяют Recovery самостоятельно назначить новый Root.
+9. **Zero prior trust anchor / Data Rescue:** отсутствие независимой reference identity ведёт к TRUST_UNESTABLISHED/RECOVERY_LOCKED; Read-Only Data Rescue отделён от установки Root, TPM unlock, plaintext mount и изменения исходного тома.
+10. **Категориальный quorum и Witness equivocation:** Authorization identity обязательна; platform/build/transparency evidence подтверждают разные свойства; common-mode dependencies учитываются; доказанный конфликт изолирует конкретный trust domain, а не автоматически всю ОС.
+11. **Freshness и trusted time:** пять freshness states, uncertainty intervals, monotonic runtime vs wall time vs Security Epoch разделены; локальная проверенная работа может продолжаться при stale time, а expiry/root/recovery operations требуют policy-compliant evidence.
+12. **Trusted time conflict resolution:** NTS/Roughtime/Marzullo применяются только в своих границах; независимость провайдеров не выводится из IP/Tor circuits; malfeasance evidence не равняется автоматической глобальной виновности.
+13. **Time Authority registry governance:** Offline Root делегирует ограниченный Time Authority; critical registry changes требуют независимого corroboration; generation registry отделена от Security Epoch.
+14. **Emergency freeze Time Authority:** локальная quarantine ограничена доказуемыми условиями; Emergency Root не может назначить новый Time Authority или сам снять собственный freeze; expiry не опирается на ненадёжные часы.
+15. **Emergency Root compromise:** local quarantine, scoped orders, sequence/equivocation checks, rate limits и сохранение ранее действующих freezes согласованы с Offline Root final rotation.
+16. **Offline device catch-up:** ограниченная локальная работа, stale-state break-glass lock, последовательная Root metadata rotation, transparency consistency и Trust Catch-Up Bundle согласованы с DEC-039/040 и DEC-047…053.
+17. **TPM loss/replacement:** DEC-055 разделяет data unlock и platform trust, сохраняет парольный/Recovery slots, запрещает silent rollback-floor reset и требует Offline Root + owner re-binding.
+18. **Междоменная согласованность:** Release, Boot, Recovery, Time Authority, Witness, User-Owned Root и hardware anchor остаются отдельными trust domains с явно ограниченными полномочиями; один домен не получает неявное право управлять другим.
+
+### 7.3 Межрешенческие инварианты
+- Ни stale/unknown/unavailable state не становится согласием на понижение trust или rollback floor.
+- Ни один Emergency Root не назначает новый верховный Root и не снимает собственный freeze.
+- Transparency inclusion/consistency и reproducible build не доказывают истинность issuer или безопасность source/toolchain.
+- TPM reset/replacement не уничтожает независимые keyslots; локальный файл не заменяет потерянный hardware monotonic anchor.
+- Recovery и Data Rescue не получают право незаметно менять пользовательские данные, Root, epoch или rollback floors.
+- Hardware-backed claims выдаются только после qualification; software-degraded state явно обозначается.
+- Документальные требования не маркируются как реализованные без code, tests и evidence.
+
+### 7.4 Открытые инженерные решения перед реализацией
+1. TPM NV layout, monotonic counter semantics, anchor qualification, EK/Platform credential trust store и firmware qualification.
+2. Signed re-anchor record schema, owner ceremony, Offline Root threshold, recovery при неизвестном максимальном rollback floor.
+3. Boot Control capsule format/reader/writer, TPM/disk crash-consistency и hardware-specific reset behavior.
+4. Trust Catch-Up Bundle schema, Root/Revocation metadata, checkpoint/Witness policy и offline freshness.
+5. Числовые quotas/thresholds/TTL/freshness windows, memory reserves, retry budgets и rate limits.
+6. Форматы storage integrity/keyslot metadata, AEAD/Merkle/anti-replay, filesystem и package formats.
+7. Rust toolchain/dependencies, cryptographic implementations, ABI, hardware support matrix и measurable acceptance tests.
+
+### 7.5 План перехода к реализации
+- **M0 — Engineering Baseline:** заморозить architecture baseline; закрыть лицензии/репозиторий policy; выбрать pinned toolchain/bootloader; определить QEMU CI, coding standards, threat-to-test traceability, dependency and provenance policy. Не начинать security-sensitive cryptography до выбора и review протоколов.
+- **M1 — Bootable Rust Skeleton:** минимальная UEFI x86-64 загрузка через Limine в QEMU; serial/framebuffer diagnostics; валидированный boot handoff; memory map parser и базовая физическая память; panic path; reproducible CI artifacts и отрицательные тесты malformed boot responses. Без дискового шифрования, сети, TPM re-binding или Windows compatibility на первом milestone.
+- **M1 exit gate:** повторяемая сборка по pinned inputs; успешный QEMU boot; тесты invalid boot structures/overflow/alignment/reserved ranges; документированный ownership/lifetime boot memory; независимая проверка архитектурных и security claims. Только после этого переходить к VM isolation и IPC foundations.
+
+### 7.6 Ограничения аудита
+Этот аудит проверяет документальную совместимость решений DEC-001…DEC-055. Он не подтверждает наличие исходного кода, работающих механизмов, успешного CI, криптографической корректности реализации, формальной верификации, penetration testing, реальной TPM qualification, reproducible build execution или независимой сертификации. Все соответствующие свойства остаются NOT IMPLEMENTED / NOT VERIFIED до появления проверяемых artefacts и evidence.
