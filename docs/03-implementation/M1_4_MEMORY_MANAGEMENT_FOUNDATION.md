@@ -1,6 +1,6 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **план утверждён для реализации; код M1.4 ещё не входит в main.** Code-integration baseline after PR #1–#7: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; subsequent main commits synchronize documentation.
+Статус: **M1.4a implementation PASS в Draft PR #11 на exact HEAD `eb97551`; PR не объединён. M1.4b остаётся проектным этапом.** Code-integration baseline after PR #1–#7: `e9f9961c02e6a256ae1449b7ea9ded7301fdbfa0`; subsequent main commits synchronize documentation.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
 
@@ -8,7 +8,7 @@
 
 M1.4 разделён на два изолированных vertical slices. M1.4a создаёт безопасный источник физических фреймов, не меняя активные page tables. M1.4b использует этот allocator для построения собственного 4-level paging root и контролируемого CR3 handoff.
 
-- **M1.4a — PHYS-01/02/03 initial slice:** reservation/ownership map, bitmap frame allocator, typed ownership, zero-on-allocation через validated HHDM.
+- **M1.4a — PHYS-01/02/03 initial slice:** compact bitmap frame allocator, typed ownership, lower-1-MiB exclusion, metadata reservation and zero-on-allocation через validated HHDM. Implementation PASS in PR #11; not merged.
 - **M1.4b — VM bootstrap:** CPUID NX check, IA32_EFER.NXE, CR0.WP, собственные 4-level page tables, W^X, Supervisor-only kernel mappings, permission-aware HHDM aliases и CR3 handoff.
 
 M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC, DMA pool, KPTI или bootloader/ACPI reclaim. Эти функции остаются отдельными этапами.
@@ -35,10 +35,10 @@ M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC,
 
 1. Повторно использовать только уже validated M1.2 Memory Map; allocator не принимает сырой Limine pointer.
 2. Для каждого USABLE range вычислить inward-aligned полные 4-KiB frames через checked half-open intervals. Нарушение исходного Limine alignment contract — fatal init error, не silent repair.
-3. Исключить `[0, 0x100000)` и все пересечения с explicit reservation set. В reservation set входят kernel image/static kernel storage, все boot response structures и pointer arrays, которые ещё используются, modules, framebuffer/MMIO, firmware reservations, early structures и allocator metadata. Не-USABLE ranges остаются недоступны независимо от reservation list.
+3. Исключить `[0, 0x100000)`. По Limine contract kernel image/static kernel storage, boot response structures, modules, framebuffer/MMIO, firmware reservations и прочие reserved objects должны находиться вне USABLE; M1.2 validator проверяет отсутствие overlap между USABLE и другими типами. M1.4a дополнительно резервирует собственный bitmap metadata prefix. Если будущая платформа/boot object может находиться внутри USABLE, его точный physical range должен быть добавлен в reservation pass до allocator init; guessed addresses запрещены.
 4. Суммировать число managed frames с overflow checks и вычислить bitmap bytes с checked ceil division.
 5. Найти один полностью USABLE interval, в котором можно разместить page-aligned bitmap storage. Проверить HHDM conversion и range arithmetic до записи. Если ни один interval не вмещает metadata, allocator initialization fails; нельзя размещать bitmap в RESERVED или BOOTLOADER_RECLAIMABLE памяти.
-6. Инициализировать все bits как occupied; затем пометить свободными только frames, целиком принадлежащие разрешённым USABLE subranges. Frames с bitmap metadata и explicit reservations остаются occupied.
+6. Bitmap индексирует только managed USABLE frames после lower-1-MiB и metadata exclusion; поэтому все валидные bits изначально свободны. Padding bits за пределом total frame count выставляются в occupied. Non-USABLE ranges и holes вообще не представлены в bitmap; metadata prefix удалён из managed region descriptors.
 7. Перед первой выдачей проверить invariants: каждый free bit соответствует целому frame в одном USABLE range и не пересекается с reservation; свободные/занятые счётчики согласованы.
 
 USABLE по Limine уже исключает данные ядра и bootloader. Явная reservation set является дополнительной защитой и нужна для runtime objects/metadata, но не разрешает расширять пул за пределы USABLE.
