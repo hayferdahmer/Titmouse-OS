@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - main
-      - work/m0-bootstrap
+      - work/**
   pull_request:
     branches:
       - main
+      - work/**
   workflow_dispatch:
 
 permissions:
