@@ -8,11 +8,11 @@
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
 
 ### M0 — Engineering Baseline
-- [ ] Создать Cargo workspace и минимальные kernel/xtask crates.
-- [ ] Проверить Stable Rust и официальный target x86_64-unknown-none; закрепить точную версию toolchain.
+- [x] Создать Cargo workspace и минимальные kernel/xtask crates.
+- [x] Проверить Stable Rust и официальный target x86_64-unknown-none; закрепить точную версию toolchain (Rust 1.100.1).
 - [ ] Проверить и закрепить Limine release, protocol revision и Rust bindings с учётом лицензий и unsafe surface.
 - [ ] Закрепить host tools, QEMU/UEFI firmware, checksum/signature и build instructions.
-- [ ] Добавить Cargo.lock, форматирование, базовые host tests и CI build checks.
+- [x] Добавить Cargo.lock, форматирование, базовые host tests и CI build checks (M0 CI PASS).
 - [ ] Обеспечить воспроизводимый локальный/CI build path.
 
 ### M1 — Bootable Rust Skeleton
