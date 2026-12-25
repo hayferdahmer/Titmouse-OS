@@ -26,8 +26,11 @@ titmouse_entry:
     cld
     call kmain
 
-    /* kmain is noreturn. A return is always fatal. */
-    jmp .Lbad_stack
+    /* kmain is noreturn. A return is fatal but is not a stack-alignment error. */
+.Lunexpected_return:
+    cli
+    hlt
+    jmp .Lunexpected_return
 .size titmouse_entry, .-titmouse_entry
 
 .global titmouse_bad_stack
