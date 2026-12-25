@@ -439,3 +439,62 @@ These references inform DEC-049/050 only. No time protocol, server list, cryptog
 
 - [TCG TPM 2.0 Library Part 1: Architecture, Version 185 (March 2026)](https://cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_1_Architecture_Version_185_pub_2a3392dc49.pdf) — раздел 34.2.6.3 описывает NV Counter Index: счётчик изменяется через TPM2_NV_Increment; при первом increment значение инициализируется с учётом наибольшего значения счётчика с тем же Name за время жизни TPM. Новый TPM поэтому не получает автоматически прежнее значение и не должен предполагаться равным нулю.
 - [TCG TPM 2.0 Library Part 3: Commands, Version 185 (March 2026)](https://cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_3_Commands_Version_185_pub_87a5c10230.pdf) — раздел 24.6 описывает TPM2_Clear и затрагиваемые объекты/NV indices; раздел 31.8 определяет TPM2_NV_Increment. Использовать точную актуальную версию и применимые errata при реализации.
+
+## Rust toolchain, bare-metal development и документация ядра
+
+Эти официальные материалы Rust — нормативные справочники по языку, compiler/Cargo/tooling и библиотечным API. Они дополняют x86-64/OS-specific источники выше, но не заменяют Intel SDM, AMD APM, Limine Protocol, System V AMD64 ABI и собственные контракты Titmouse OS.
+
+### Bare-metal Rust и `no_std`
+
+- [The Embedded Rust Book](https://doc.rust-lang.org/stable/embedded-book/) — практические принципы bare-metal Rust: `no_std`, cross-compilation, memory-mapped peripherals, interrupts, HAL-подход, безопасные обёртки над аппаратным доступом и разделение платформенно-зависимого кода. **Ограничение применимости:** примеры книги в основном используют ARM Cortex-M/STM32F3DISCOVERY и Rust 2018; это не руководство по x86-64 long mode, UEFI/Limine, GDT/IDT, paging или PC chipset. Переносить идеи безопасной организации кода, но не копировать ARM-регистры, ABI, startup/runtime или interrupt model в Titmouse.
+- [The Embedonomicon](https://docs.rust-embedded.org/embedonomicon/) — дополнительный углублённый reference по созданию `no_std` bare-metal application, linker scripts, layout и ABI boundary. Его примеры и runtime ориентированы на Cortex-M; применять как материал по общим механизмам Rust/linker, не как архитектурную спецификацию Синицы.
+
+### Компилятор и target
+
+- [The rustc Book](https://doc.rust-lang.org/rustc/index.html) — официальный справочник по использованию `rustc`, его аргументам, targets и codegen options. **Это руководство по интерфейсу компилятора, а не исчерпывающий учебник по внутреннему устройству/архитектуре rustc.**
+- [rustc — Platform Support](https://doc.rust-lang.org/rustc/platform-support.html) — список target triples и гарантий Tier 1/2/3. В текущей upstream-таблице `x86_64-unknown-none` указан как **Tier 2 without host tools**, с поддержкой только `no_std`; статус target может изменяться. Это не гарантия корректности ядра Titmouse: каждый релиз проверяется закреплённым toolchain, реальной сборкой, ELF inspection и QEMU/железными тестами.
+- [rustc — Codegen Options](https://doc.rust-lang.org/rustc/codegen-options/index.html) — справочник `-C` options, в том числе `code-model=kernel`, `relocation-model`, `linker`, `linker-flavor`, `no-redzone`, `panic`, оптимизации и debug info. Не добавлять флаги по одному факту их существования: сверять допустимость и поведение с target и закреплённым компилятором.
+- [rustc — Command-line Arguments](https://doc.rust-lang.org/rustc/command-line-arguments.html) — `--target`, `--cfg`, `--check-cfg`, linker-related и другие CLI параметры.
+- [rustc — Custom Targets](https://doc.rust-lang.org/rustc/targets/custom.html) — custom target JSON и его нестабильность. В Titmouse сейчас используется встроенный `x86_64-unknown-none`; custom target не вводить без отдельной необходимости и version pinning.
+
+### Cargo, workspace и воспроизводимая сборка
+
+- [The Cargo Book](https://doc.rust-lang.org/cargo/index.html) — официальный источник по Cargo package/workspace model, dependency resolution, manifests, profiles, configuration и командам.
+- [Cargo — Workspaces](https://doc.rust-lang.org/cargo/reference/workspaces.html) — общие команды workspace, root manifest, единый `Cargo.lock`, общий target directory и правила размещения workspace-level settings.
+- [Cargo — Profiles](https://doc.rust-lang.org/cargo/reference/profiles.html) — `dev`/`release` и custom profiles, оптимизация, debug info, overflow checks и panic strategy. `panic = "abort"` в профилях Titmouse уже задан; изменения проверять на совместимость с тестами и отдельными host tools.
+- [Cargo — Dependency Resolution and Lock File](https://doc.rust-lang.org/cargo/reference/resolver.html) — как resolver выбирает версии и использует `Cargo.lock`; `--locked`/ `--frozen` предотвращают неявное обновление lockfile во время проверок.
+- [Cargo — Configuration](https://doc.rust-lang.org/cargo/reference/config.html) — `.cargo/config.toml`, target-specific linker/runner/rustflags, rustdoc flags и конфигурация сборки.
+- `cargo xtask` уже внесён выше в раздел «Сборка и supply-chain security — DEC-030»: это проектный паттерн orchestration, **не встроенная функция Cargo**. Не дублировать его как отдельную Cargo feature.
+
+### Rust Editions и unsafe boundaries
+
+- [The Rust Edition Guide](https://doc.rust-lang.org/edition-guide/index.html) — официальное описание edition changes и migration. Для Titmouse особенно важна редакция 2024, уже закреплённая в корневом `Cargo.toml`.
+- [Rust 2024 — Unsafe attributes](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-attributes.html) — `no_mangle`, `export_name` и `link_section` в Edition 2024 записываются как `#[unsafe(...)]`; unsafe здесь означает обязанность автора обеспечить уникальность символов и корректность linker/section assumptions.
+- [Rust 2024 — Unsafe extern blocks](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html) — `extern` blocks должны быть объявлены как `unsafe extern`; корректность signatures, ABI и safety contract остаётся ответственностью автора.
+- [Rust 2024 — unsafe_op_in_unsafe_fn](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html) — explicit unsafe blocks внутри unsafe functions; ссылка уже присутствует выше в разделе DEC-030, повторно не добавляется.
+
+### `core`, `alloc`, `std` и низкоуровневые API
+
+- [Rust Standard Library — `std`](https://doc.rust-lang.org/std/index.html) — полный каталог стандартной библиотеки и платформенных abstractions. `std` не является библиотекой ядра: filesystem, networking, threads, process и другие возможности требуют реализации OS/platform support. Для будущего user-space это справочник по Rust API, а не готовый системный ABI Titmouse.
+- [Rust Core Library — `core`](https://doc.rust-lang.org/core/) — фундаментальные типы и language/runtime primitives без зависимости от ОС, libc или heap allocator. Это базовая библиотека для kernel `#![no_std]`; сама по себе она не предоставляет heap allocation, I/O или полноценную OS concurrency abstraction.
+- [Rust Allocation and Collections Library — `alloc`](https://doc.rust-lang.org/alloc/) — heap-backed коллекции и smart pointers для `no_std` crates. Фактическое выделение памяти требует корректно подключённого global allocator и определённой политики OOM; наличие `alloc` не создаёт heap и не решает вопросы page allocation, locking, SMP или memory isolation.
+- [`core::ptr::read_volatile`](https://doc.rust-lang.org/core/ptr/fn.read_volatile.html) — контракт volatile MMIO/read operations. Volatile предотвращает определённые compiler elisions/reorderings для externally observable accesses, но **не является atomic operation, memory barrier или механизмом межъядерной синхронизации**. Safety и аппаратная семантика адреса/регистра должны быть доказаны отдельно.
+- [`core::mem::offset_of!`](https://doc.rust-lang.org/core/mem/macro.offset_of.html) — вычисление byte offset поля. Для ABI/boot protocol structures явно задавать подходящий `repr(C)`/другой гарантированный layout и проверять size/alignment/offset; обычный Rust type layout не следует считать стабильным между компиляциями.
+- [`core::sync::atomic`](https://doc.rust-lang.org/core/sync/atomic/index.html) — атомарные типы и memory ordering. Проверять доступность нужной ширины атомиков для target/CPU и выбирать ordering по доказанному протоколу; атомики не заменяют scheduler, interrupt masking или SMP locking policy.
+- [`core::alloc::GlobalAlloc`](https://doc.rust-lang.org/core/alloc/trait.GlobalAlloc.html) — контракт глобального allocator. Ссылка уже есть в разделе «Heap allocators и динамическая память ядра»; здесь не дублируется. Trait не определяет физическое управление страницами, ownership, OOM policy, zeroing, quotas или синхронизацию ядра.
+
+### Генерация документации API
+
+- [The rustdoc Book](https://doc.rust-lang.org/rustdoc/index.html) — генерация API documentation из Rust crate и Markdown, настройка rustdoc и doctests.
+- [rustdoc — Documentation Comments and `#[doc]`](https://doc.rust-lang.org/rustdoc/write-documentation/the-doc-attribute.html) — различие outer `///` и inner `//!` comments, crate-level docs и управление выводом документации.
+- [rustdoc — Documentation Tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html) — выполнение Rust-примеров из документационных комментариев как тестов. Для kernel/no_std API явно отделять host-testable примеры от примеров, требующих target-specific окружения, hardware или собственного test harness.
+- `cargo doc` — штатная интеграция Cargo/rustdoc для генерации документации workspace; применять к публичным и внутренним API по мере стабилизации контрактов, не считать сгенерированный HTML заменой архитектурным документам.
+
+### Правила применения этих источников в Titmouse
+
+1. **Toolchain pin имеет приоритет над плавающей документацией.** В текущем репозитории `rust-toolchain.toml` закрепляет Rust **1.100.1**, target `x86_64-unknown-none`, компоненты `rustfmt` и `clippy`. Проверять CLI и поведение именно этим компилятором; текущие страницы `stable` могут описывать более новую версию.
+2. **Проверять доступность API по MSRV/toolchain.** Наличие API в текущей документации `core/std/alloc` не доказывает, что оно доступно в Rust 1.100.1 или для выбранного target. Использовать `rustc --version`, `rustc -C help`, `rustc --print target-list`, target-specific `cfg`, build/tests и rustdoc закреплённого toolchain.
+3. **Разделять compiler contract и hardware contract.** Rust docs описывают язык, memory model, compiler options и библиотечные API; x86-64 instructions, paging, interrupt delivery, cache attributes, DMA и device registers проверять по первичным hardware specifications.
+4. **Не считать `volatile` синхронизацией, `unsafe` доказательством корректности или `GlobalAlloc` полноценным memory manager.** Каждый unsafe boundary документировать с предусловиями, инвариантами, ownership и тестами.
+5. **Никакой зависимости не одобряется автоматически.** Упоминание crate/API в каталоге не является решением о включении в kernel. Для каждой зависимости отдельно проверить версию, MSRV, target/no_std support, unsafe surface, лицензию, maintenance, transitive dependencies и security posture.
+
