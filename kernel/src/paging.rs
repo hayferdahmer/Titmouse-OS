@@ -133,6 +133,14 @@ impl PagePermissions {
         }
     }
 
+    pub const fn is_readable(self) -> bool {
+        self.readable
+    }
+
+    pub const fn is_supervisor(self) -> bool {
+        self.supervisor
+    }
+
     const fn leaf_flags(self) -> EntryFlags {
         let mut bits = PRESENT;
         if self.writable {
