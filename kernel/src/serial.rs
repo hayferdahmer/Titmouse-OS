@@ -8,7 +8,8 @@ const FIFO_CONTROL: u16 = COM1 + 2;
 const LINE_CONTROL: u16 = COM1 + 3;
 const MODEM_CONTROL: u16 = COM1 + 4;
 const LINE_STATUS: u16 = COM1 + 5;
-// Keep synchronized with the stackless polling loop in entry.S and xtask's disassembly check.\nconst UART_TIMEOUT_ITERATIONS: usize = 1_000_000;
+// Keep synchronized with the stackless polling loop in entry.S and xtask's disassembly check.
+const UART_TIMEOUT_ITERATIONS: usize = 1_000_000;
 
 #[inline]
 unsafe fn outb(port: u16, value: u8) {
