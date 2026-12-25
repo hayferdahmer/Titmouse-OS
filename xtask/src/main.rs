@@ -258,9 +258,14 @@ fn verify_kernel_entry() -> ExitCode {
         .and_then(|(header, _)| header.split_whitespace().last())
         .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok());
     let elf_header = match Command::new("readelf").args(["-hW", KERNEL_ELF]).output() {
-        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        },
         Ok(output) => {
-            eprintln!("readelf failed while verifying the entry symbol: {}", String::from_utf8_lossy(&output.stderr));
+            eprintln!(
+                "readelf failed while verifying the entry symbol: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             return ExitCode::FAILURE;
         }
         Err(error) => {
@@ -354,7 +359,9 @@ fn verify_kernel_entry() -> ExitCode {
         || bad_stack.contains("pop")
         || bad_stack.contains("call")
     {
-        eprintln!("bad-stack diagnostic must be stackless, bounded, and use the DLAB-safe COM1 sequence");
+        eprintln!(
+            "bad-stack diagnostic must be stackless, bounded, and use the DLAB-safe COM1 sequence"
+        );
         eprintln!("{bad_stack}");
         return ExitCode::FAILURE;
     }
@@ -380,7 +387,9 @@ fn verify_kernel_entry() -> ExitCode {
         || !serial_source.contains("const UART_TIMEOUT_ITERATIONS: usize = 1_000_000;")
         || !serial_source.contains("0..UART_TIMEOUT_ITERATIONS")
     {
-        eprintln!("serial.rs must remain synchronized with the DLAB-safe assembly UART path and timeout contract");
+        eprintln!(
+            "serial.rs must remain synchronized with the DLAB-safe assembly UART path and timeout contract"
+        );
         return ExitCode::FAILURE;
     }
 
@@ -842,12 +851,16 @@ fn wait_for_boot_markers(
         if expected_fault == "entry-bad-stack" {
             if log.contains("TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT") {
                 if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
-                    return Err("bad-stack profile unexpectedly reached the Rust kernel entry".to_owned());
+                    return Err(
+                        "bad-stack profile unexpectedly reached the Rust kernel entry".to_owned(),
+                    );
                 }
                 return Ok(());
             }
             if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
-                return Err("bad-stack profile unexpectedly reached the Rust kernel entry".to_owned());
+                return Err(
+                    "bad-stack profile unexpectedly reached the Rust kernel entry".to_owned(),
+                );
             }
         } else {
             if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
