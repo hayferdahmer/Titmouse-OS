@@ -1,15 +1,20 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **M1.4a initial bitmap frame allocator объединён в main через PR #12.** Final exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`: M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 UEFI/QEMU #51615281805 PASS (default, #BP, #PF, genuine #DF profiles). M1.4b остаётся следующим проектным этапом и ещё не реализован.
+Статус: **M1.4a allocator объединён через PR #12; M1.4b.1 entry ABI и paging primitives объединены через PR #16.** M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS. M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS; M0 на базовом main перед PR #19: #51839000841 PASS. Собственный PageTableBuilder и CR3 handoff ещё не реализованы.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md). Проектный план M1.4b: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
 
 ## 1. Цель и декомпозиция
 
-M1.4 разделён на два изолированных vertical slices. M1.4a создаёт безопасный источник физических фреймов, не меняя активные page tables. M1.4b использует этот allocator для построения собственного 4-level paging root и контролируемого CR3 handoff.
+M1.4 разделён на последовательные вертикальные срезы. M1.4a создаёт начальный источник физических фреймов, не меняя активные page tables. M1.4b.1 добавил entry ABI и типизированные paging primitives, но не строит таблицы. M1.4b.2 строит и независимо проверяет неактивное дерево; M1.4b.3 отдельно выполняет CR3 handoff; M1.4b.4 добавляет permission fault matrix.
 
 - **M1.4a — PHYS-01/02/03 initial slice:** compact bitmap frame allocator, typed PhysFrame handles, lower-1-MiB exclusion, metadata-prefix reservation and zero-on-allocation через validated HHDM. Merged in PR #12. The one-bit state is not an owner/generation token.
-- **M1.4b — VM bootstrap:** CPUID NX check, IA32_EFER.NXE, CR0.WP, собственные 4-level page tables, W^X, Supervisor-only kernel mappings, permission-aware HHDM aliases и CR3 handoff.
+- **M1.4b.1 — ABI и primitives:** Limine Executable Address и Stack Size ABI, assembly `titmouse_entry`, BootState, CPU feature/control-register helpers и typed page-table entries; объединено в main через PR #16. Не строит таблицы страниц и не меняет CR3.
+- **M1.4b.2 — inactive builder:** mapping plan, построение 4-KiB page tables, HHDM/kernel mappings, software walker/audit и rollback. Работает на Limine CR3; переключение CR3 запрещено.
+- **M1.4b.3 — controlled handoff:** сохранённый Limine stack, assembly entry/CR3 trampoline, NXE/WP/PGE checks, активация нового CR3 и baseline QEMU profile.
+- **M1.4b.4 — permission fault matrix:** RO/NX/null profiles, xtask CPU flags, точные error-code и CR2 assertions, итоговая M0+M1 exact-head verification.
+
+Текущий статус: M1.4b.1 — **в main**; M1.4b.2–M1.4b.4 — **не начаты**. Каноническое разбиение и подробные границы каждого среза: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
 
 M1.4 не создаёт heap, user address spaces, Ring 3, scheduler, SMP, IPC, DMA pool, KPTI или bootloader/ACPI reclaim. Эти функции остаются отдельными этапами.
 
@@ -136,8 +141,9 @@ QEMU/OVMF:
 
 1. [x] Интегрировать runtime exception foundation PR #8–#10 и проверить #BP/#PF/#DF в M1 UEFI/QEMU.
 2. [x] Реализовать и объединить M1.4a через PR #12; M0/M1 exact-head acceptance пройдены.
-3. Следующий этап — M1.4b отдельным PR: CPU NX feature check, NXE/WP, own 4-level tables, audited HHDM aliases, page-table permission tests и controlled CR3 handoff.
-4. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
+3. [x] Объединить M1.4b.1 — ABI и primitives — через PR #16; собственные page tables и CR3 handoff не входят в этот срез.
+4. Следующий этап — M1.4b.2 — inactive builder — отдельным PR; M1.4b.3 и M1.4b.4 выполняются отдельными последующими PR.
+5. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
 
 ## 7. Источники
 

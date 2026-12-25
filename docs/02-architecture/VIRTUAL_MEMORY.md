@@ -1,6 +1,6 @@
 # Виртуальная память и адресные пространства
 
-Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI. M1.3 runtime exception foundation (PR #8–#10) и M1.4a FrameAllocator (PR #12) уже объединены в main. M1.4b — следующий, ещё не реализованный этап собственного 4-level page-table root и CR3 handoff.
+Статус: архитектурная спецификация; полноценная VM ещё не реализована. M1.3 runtime exception foundation (PR #8–#10), M1.4a FrameAllocator (PR #12) и M1.4b.1 entry ABI/paging primitives (PR #16) объединены в main. M1.4b.1 не строит page tables и не меняет CR3; собственный 4-level root и handoff остаются будущими срезами.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine, x86-64), DEC-006 (bitmap physical frame allocator), DEC-007 (отдельное адресное пространство каждого процесса).
 
@@ -84,6 +84,14 @@ Page-table manager получает физические фреймы через
 ## 7.1. M1.4b bootstrap boundary
 
 M1.4b не создаёт полноценные per-process address spaces. Первая задача — построить собственные 4-level tables и контролируемо переключить CR3, сохранив непрерывную работу текущего Ring 0 kernel.
+
+M1.4b разбит на четыре самостоятельных среза по каноническому плану [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](../03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md):
+- **M1.4b.1 — ABI и primitives:** объединено в main через PR #16; таблицы не строит и CR3 не меняет.
+- **M1.4b.2 — inactive builder:** строит и независимо проверяет неактивное дерево; работает на Limine CR3.
+- **M1.4b.3 — controlled handoff:** отдельно активирует новый CR3 с сохранением текущего стека.
+- **M1.4b.4 — permission fault matrix:** проверяет RO/NX/non-present fault paths и точные диагностические значения.
+
+На момент этой спецификации в main находится только M1.4b.1; M1.4b.2–M1.4b.4 не начаты.
 
 До переключения CR3 реализация обязана инвентаризировать все активные виртуальные диапазоны, необходимые сразу после handoff: kernel text/rodata/data/bss, текущий stack, GDT, TSS/IST, IDT и exception entry code, UART/diagnostic state, Limine boot responses/arrays, HHDM metadata и все physical pages, к которым обращается текущий код. Нельзя считать, что отображение только kernel image и HHDM автоматически сохраняет все используемые адреса.
 

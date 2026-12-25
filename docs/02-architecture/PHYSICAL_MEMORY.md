@@ -1,6 +1,6 @@
 # Физическая память: учёт и выделение фреймов
 
-Статус: M1.2 Memory Map/HHDM validation и M1.4a initial bitmap frame allocator объединены в main (PR #5 и PR #12). PR #12 exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`: M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 UEFI/QEMU #51615281805 PASS (default, #BP, #PF, genuine #DF profiles). Это начальный single-core allocator slice, а не завершённая reservation/ownership map, SMP allocator, DMA pool или reclaim implementation.
+Статус: M1.2 Memory Map/HHDM validation (PR #5), M1.4a bitmap allocator (PR #12) и M1.4b.1 paging primitives (PR #16) объединены в main. M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS; M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS. Наличие typed paging primitives не означает наличие PageTableBuilder, собственного активного root, CR3 handoff, полной reservation/ownership map, SMP allocator, DMA pool или reclaim implementation.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine), DEC-006 (Bitmap Allocator).
 

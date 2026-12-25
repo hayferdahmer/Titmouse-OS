@@ -1,6 +1,6 @@
 # M1.4b — PageTableBuilder и контролируемый CR3 handoff
 
-Статус: **M1.4b.1 реализован в PR #16 и ожидает review/merge; M1.4b.2–M1.4b.4 не начаты.** План синхронизирован с main HEAD `38c05d41d5382fb70488026f34a86c52c89cd199` после слияния документационных PR #15 и #17.
+Статус: **M1.4b.1 реализован и объединён в main через PR #16. M1.4b.2–M1.4b.4 не начаты.** План синхронизирован с main на базе PR #19 — ed3abd5d8c5f3650acf34d1477c2d3425e49e8ec (включает PR #15–#18).
 
 Связанные документы: [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [BOOT_PROTOCOL.md](../02-architecture/BOOT_PROTOCOL.md), [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 
