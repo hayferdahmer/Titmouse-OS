@@ -229,8 +229,7 @@ fn disassemble_symbol(symbol: &str) -> Result<String, String> {
         ));
     }
 
-    let output = String::from_utf8_lossy(&output.stdout).to_ascii_lowercase();
-    Ok(output.split_whitespace().collect::<Vec<_>>().join(" "))
+    Ok(String::from_utf8_lossy(&output.stdout).to_ascii_lowercase())
 }
 
 fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
@@ -284,10 +283,10 @@ fn verify_kernel_entry() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let first_instruction = entry
+    let first_instruction_line = entry
         .split_once("<titmouse_entry>:")
-        .map(|(_, body)| body.trim_start());
-    if !first_instruction.is_some_and(|body| body.starts_with("mov rdi,rsp")) {
+        .and_then(|(_, body)| body.lines().find(|line| !line.trim().is_empty()));
+    if !first_instruction_line.is_some_and(|line| line.contains("mov rdi,rsp")) {
         eprintln!("titmouse_entry must capture the original RSP in RDI as its first instruction");
         eprintln!("{entry}");
         return ExitCode::FAILURE;
