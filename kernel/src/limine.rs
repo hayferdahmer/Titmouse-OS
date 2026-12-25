@@ -159,7 +159,6 @@ pub struct StackSizeRequest {
     pub stack_size: u64,
 }
 
-
 const fn request_id(feature: u64, tail: u64) -> [u64; 4] {
     [COMMON_MAGIC[0], COMMON_MAGIC[1], feature, tail]
 }
