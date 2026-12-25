@@ -742,9 +742,10 @@ fn qemu_smoke() -> ExitCode {
     print!("{log}");
     println!("----- end serial log -----");
 
+    let expected_fault = std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").unwrap_or_default();
     match result {
         Ok(()) => {
-            if std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").as_deref() == Ok("entry-bad-stack") {
+            if expected_fault == "entry-bad-stack" {
                 println!("M1_QEMU_ENTRY_BAD_STACK_OK");
             } else {
                 println!("M1_QEMU_BOOT_OK");
