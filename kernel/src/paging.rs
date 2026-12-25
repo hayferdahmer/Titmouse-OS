@@ -33,6 +33,7 @@ pub enum PagingPrimitiveError {
     PhysicalAddressOutOfRange,
     ReservedBitsSet,
     WritableExecutable,
+    ReadDisableUnsupported,
     NotPresent,
 }
 
@@ -78,48 +79,57 @@ impl core::ops::BitOr for EntryFlags {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PagePermissions {
+    readable: bool,
     writable: bool,
     executable: bool,
-    user: bool,
+    supervisor: bool,
 }
 
 impl PagePermissions {
     pub const fn new(
+        readable: bool,
         writable: bool,
         executable: bool,
-        user: bool,
+        supervisor: bool,
     ) -> Result<Self, PagingPrimitiveError> {
+        if !readable {
+            return Err(PagingPrimitiveError::ReadDisableUnsupported);
+        }
         if writable && executable {
             return Err(PagingPrimitiveError::WritableExecutable);
         }
         Ok(Self {
+            readable,
             writable,
             executable,
-            user,
+            supervisor,
         })
     }
 
     pub const fn read_only_nx() -> Self {
         Self {
+            readable: true,
             writable: false,
             executable: false,
-            user: false,
+            supervisor: true,
         }
     }
 
     pub const fn read_execute() -> Self {
         Self {
+            readable: true,
             writable: false,
             executable: true,
-            user: false,
+            supervisor: true,
         }
     }
 
     pub const fn read_write_nx() -> Self {
         Self {
+            readable: true,
             writable: true,
             executable: false,
-            user: false,
+            supervisor: true,
         }
     }
 
@@ -128,7 +138,7 @@ impl PagePermissions {
         if self.writable {
             bits |= WRITABLE;
         }
-        if self.user {
+        if !self.supervisor {
             bits |= USER;
         }
         if !self.executable {
@@ -188,12 +198,21 @@ impl PageTableEntry {
         self.0 & PRESENT != 0
     }
 
+    /// Present x86-64 mappings are readable; ordinary PTEs have no read-disable bit.
+    pub const fn is_readable(self) -> bool {
+        self.is_present()
+    }
+
     pub const fn is_writable(self) -> bool {
         self.0 & WRITABLE != 0
     }
 
     pub const fn is_user(self) -> bool {
         self.0 & USER != 0
+    }
+
+    pub const fn is_supervisor(self) -> bool {
+        self.is_present() && !self.is_user()
     }
 
     pub const fn is_executable(self) -> bool {
@@ -254,6 +273,8 @@ mod tests {
             .expect("RX leaf");
         assert_eq!(rx.physical_address(48), Ok(physical));
         assert!(rx.is_present());
+        assert!(rx.is_readable());
+        assert!(rx.is_supervisor());
         assert!(rx.is_executable());
         assert!(!rx.is_writable());
         assert!(!rx.is_user());
@@ -277,8 +298,16 @@ mod tests {
     #[test]
     fn rejects_writable_executable_permissions() {
         assert_eq!(
-            PagePermissions::new(true, true, false),
+            PagePermissions::new(true, true, true, true),
             Err(PagingPrimitiveError::WritableExecutable)
+        );
+    }
+
+    #[test]
+    fn x86_page_entries_cannot_disable_read_access() {
+        assert_eq!(
+            PagePermissions::new(false, false, false, true),
+            Err(PagingPrimitiveError::ReadDisableUnsupported)
         );
     }
 
