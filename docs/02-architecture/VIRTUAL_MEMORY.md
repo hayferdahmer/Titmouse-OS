@@ -85,6 +85,14 @@ Page-table manager получает физические фреймы через
 
 M1.4b не создаёт полноценные per-process address spaces. Первая задача — построить собственные 4-level tables и контролируемо переключить CR3, сохранив непрерывную работу текущего Ring 0 kernel.
 
+M1.4b разбит на четыре самостоятельных среза по каноническому плану [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](../03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md):
+- **M1.4b.1 — ABI и primitives:** объединено в main через PR #16; таблицы не строит и CR3 не меняет.
+- **M1.4b.2 — inactive builder:** строит и независимо проверяет неактивное дерево; работает на Limine CR3.
+- **M1.4b.3 — controlled handoff:** отдельно активирует новый CR3 с сохранением текущего стека.
+- **M1.4b.4 — permission fault matrix:** проверяет RO/NX/non-present fault paths и точные диагностические значения.
+
+На момент этой спецификации в main находится только M1.4b.1; M1.4b.2–M1.4b.4 не начаты.
+
 До переключения CR3 реализация обязана инвентаризировать все активные виртуальные диапазоны, необходимые сразу после handoff: kernel text/rodata/data/bss, текущий stack, GDT, TSS/IST, IDT и exception entry code, UART/diagnostic state, Limine boot responses/arrays, HHDM metadata и все physical pages, к которым обращается текущий код. Нельзя считать, что отображение только kernel image и HHDM автоматически сохраняет все используемые адреса.
 
 - Paging mode остаётся 4-level; 5-level mode отвергается.
