@@ -139,12 +139,9 @@ mod tests {
     #[test]
     fn accepts_supported_nx_and_physical_widths() {
         for width in [36, 40, 48, 52] {
-            let features = decode_features(
-                CPUID_MAX_PHYSICAL_ADDRESS_LEAF,
-                CPUID_NX_BIT,
-                width as u32,
-            )
-            .expect("supported CPU feature tuple");
+            let features =
+                decode_features(CPUID_MAX_PHYSICAL_ADDRESS_LEAF, CPUID_NX_BIT, width as u32)
+                    .expect("supported CPU feature tuple");
             assert!(features.nx_supported);
             assert_eq!(features.max_physical_address_bits, width);
         }
@@ -178,11 +175,7 @@ mod tests {
     fn rejects_invalid_physical_address_width() {
         for width in [0, 31, 32, 35, 53, 64, 255] {
             assert_eq!(
-                decode_features(
-                    CPUID_MAX_PHYSICAL_ADDRESS_LEAF,
-                    CPUID_NX_BIT,
-                    width
-                ),
+                decode_features(CPUID_MAX_PHYSICAL_ADDRESS_LEAF, CPUID_NX_BIT, width),
                 Err(CpuFeatureError::InvalidPhysicalAddressWidth)
             );
         }
