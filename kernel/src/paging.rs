@@ -4,7 +4,7 @@
 
 use crate::memory::{PhysAddr, PAGE_SIZE};
 
-pub const MIN_PHYSICAL_ADDRESS_BITS: u8 = 32;
+pub const MIN_PHYSICAL_ADDRESS_BITS: u8 = 36;
 pub const MAX_PHYSICAL_ADDRESS_BITS: u8 = 52;
 
 const PRESENT: u64 = 1 << 0;
@@ -158,10 +158,13 @@ impl PageTableEntry {
     pub fn new_table(
         physical: PhysAddr,
         writable: bool,
+        no_execute: bool,
         max_physical_address_bits: u8,
     ) -> Result<Self, PagingPrimitiveError> {
         validate_physical_address(physical, max_physical_address_bits)?;
-        let flags = PRESENT | if writable { WRITABLE } else { 0 };
+        let flags = PRESENT
+            | if writable { WRITABLE } else { 0 }
+            | if no_execute { NO_EXECUTE } else { 0 };
         Ok(Self(physical.get() | flags))
     }
 
@@ -288,7 +291,7 @@ mod tests {
 
     #[test]
     fn intermediate_entries_are_supervisor_and_non_huge() {
-        let entry = PageTableEntry::new_table(PhysAddr::new(0x4000), true, 48)
+        let entry = PageTableEntry::new_table(PhysAddr::new(0x4000), true, false, 48)
             .expect("intermediate entry");
         assert!(entry.is_present());
         assert!(entry.is_writable());
@@ -297,13 +300,22 @@ mod tests {
     }
 
     #[test]
+    fn intermediate_entries_can_restrict_entire_subtrees_to_nx() {
+        let entry = PageTableEntry::new_table(PhysAddr::new(0x8000), true, true, 48)
+            .expect("NX intermediate entry");
+        assert!(entry.is_writable());
+        assert!(!entry.is_executable());
+        assert!(entry.flags().contains(EntryFlags::NO_EXECUTE));
+    }
+
+    #[test]
     fn rejects_unaligned_and_out_of_range_physical_addresses() {
         assert_eq!(
-            PageTableEntry::new_table(PhysAddr::new(0x1234), true, 48),
+            PageTableEntry::new_table(PhysAddr::new(0x1234), true, false, 48),
             Err(PagingPrimitiveError::UnalignedPhysicalAddress)
         );
         assert_eq!(
-            PageTableEntry::new_table(PhysAddr::new(1u64 << 48), true, 48),
+            PageTableEntry::new_table(PhysAddr::new(1u64 << 48), true, false, 48),
             Err(PagingPrimitiveError::PhysicalAddressOutOfRange)
         );
     }
@@ -311,7 +323,7 @@ mod tests {
     #[test]
     fn rejects_invalid_width_and_reserved_bits() {
         assert_eq!(
-            PageTableEntry::new_table(PhysAddr::new(0x1000), true, 53),
+            PageTableEntry::new_table(PhysAddr::new(0x1000), true, false, 53),
             Err(PagingPrimitiveError::InvalidPhysicalAddressWidth)
         );
         assert_eq!(
