@@ -19,7 +19,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 
 | Подсистема / этап | Статус | Доказательство |
 |---|---|---|
-| M0 — инженерная основа | [x] В main | M0 CI PASS на текущем main ed3abd5, [run #51839000841](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51839000841) |
+| M0 — инженерная основа | [x] В main | M0 CI PASS на базовом main перед PR #19 (ed3abd5), [run #51839000841](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51839000841) |
 | M1.1a–M1.1c — Limine ABI, entry, UEFI boot | [x] В main | PR #2–#4; QEMU/OVMF boot evidence |
 | M1.2 — HHDM и Memory Map validation | [x] В main | PR #5; exact-head M1/QEMU |
 | M1.3a–M1.3c — GDT/TSS/IST, IDT и exceptions | [x] В main | PR #6–#10; exact-head M1/QEMU, включая #BP/#PF/#DF |
@@ -30,7 +30,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 | M1.4b.4 — permission fault matrix | [ ] Не реализовано | Запланировано после handoff |
 | TIPS, Eagle Vision, Windows Compatibility Subsystem | [ ] Только проектирование | Архитектурные документы есть; реализация не начата |
 
-**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на текущем main нет. Код M1.4b.1 в текущем main — код проверенного PR #16. M0 CI отдельно прошёл на текущем main. QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
+**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на текущем main нет. Код M1.4b.1 в текущем main — код проверенного PR #16. M0 CI отдельно прошёл на базовом main перед PR #19 (ed3abd5). QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
 
 ## Архитектура
 
