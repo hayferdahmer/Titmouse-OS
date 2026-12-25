@@ -25,6 +25,7 @@ fn executable_address_response_and_request_match_limine_abi() {
 
 #[test]
 fn stack_size_response_and_request_match_limine_abi() {
+    assert_eq!(REQUESTED_BOOT_STACK_SIZE, 128 * 1024);
     assert_eq!((size_of::<StackSizeResponse>(), align_of::<StackSizeResponse>()), (8, 8));
     assert_eq!(offset_of!(StackSizeResponse, revision), 0);
 
