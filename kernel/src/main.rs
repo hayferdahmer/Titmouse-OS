@@ -13,6 +13,11 @@ core::arch::global_asm!(
     all(feature = "fault-test-pf", feature = "fault-test-df")
 ))]
 compile_error!("fault-test-bp, fault-test-pf and fault-test-df must be built as separate images");
+#[cfg(all(
+    feature = "test-entry-bad-stack",
+    any(feature = "fault-test-bp", feature = "fault-test-pf", feature = "fault-test-df")
+))]
+compile_error!("test-entry-bad-stack must be built as an isolated image");
 
 use core::mem::align_of;
 use core::panic::PanicInfo;
