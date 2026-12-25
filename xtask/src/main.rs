@@ -398,7 +398,100 @@ fn verify_kernel_entry() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let linker_result = verify_linker_section_symbols();
+    if linker_result != ExitCode::SUCCESS {
+        return linker_result;
+    }
+
     println!("M1_ENTRY_TRAMPOLINE_DISASSEMBLY_OK");
+    ExitCode::SUCCESS
+}
+
+fn verify_linker_section_symbols() -> ExitCode {
+    let output = match Command::new("nm").args(["-n", KERNEL_ELF]).output() {
+        Ok(output) if output.status.success() => output,
+        Ok(output) => {
+            eprintln!(
+                "nm failed while verifying linker symbols: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return ExitCode::FAILURE;
+        }
+        Err(error) => {
+            eprintln!("failed to execute nm while verifying linker symbols: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut symbols = std::collections::BTreeMap::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(address), Some(_kind), Some(name)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if let Ok(address) = u64::from_str_radix(address, 16) {
+            symbols.insert(name.to_owned(), address);
+        }
+    }
+
+    let required = [
+        "__kernel_image_start",
+        "__limine_requests_start",
+        "__limine_requests_end",
+        "__kernel_text_start",
+        "__kernel_text_end",
+        "__kernel_rodata_start",
+        "__kernel_rodata_end",
+        "__kernel_data_start",
+        "__kernel_data_end",
+        "__kernel_bss_start",
+        "__kernel_bss_end",
+        "__kernel_image_end",
+    ];
+    if let Some(missing) = required.iter().find(|name| !symbols.contains_key(**name)) {
+        eprintln!("missing linker boundary symbol: {missing}");
+        return ExitCode::FAILURE;
+    }
+
+    let address = |name: &str| symbols[name];
+    let ordered = [
+        address("__kernel_image_start"),
+        address("__limine_requests_start"),
+        address("__limine_requests_end"),
+        address("__kernel_text_start"),
+        address("__kernel_text_end"),
+        address("__kernel_rodata_start"),
+        address("__kernel_rodata_end"),
+        address("__kernel_data_start"),
+        address("__kernel_data_end"),
+        address("__kernel_bss_start"),
+        address("__kernel_bss_end"),
+        address("__kernel_image_end"),
+    ];
+    if !ordered.windows(2).all(|pair| pair[0] <= pair[1]) {
+        eprintln!("linker section boundary symbols are not monotonically ordered");
+        return ExitCode::FAILURE;
+    }
+
+    let page_aligned = [
+        "__kernel_image_start",
+        "__limine_requests_start",
+        "__kernel_text_start",
+        "__kernel_rodata_start",
+        "__kernel_data_start",
+        "__kernel_bss_start",
+    ];
+    if let Some(name) = page_aligned
+        .iter()
+        .find(|name| address(name) & 0xfff != 0)
+    {
+        eprintln!("linker section start is not 4-KiB aligned: {name}");
+        return ExitCode::FAILURE;
+    }
+
+    println!("M1_LINKER_SECTION_SYMBOLS_OK");
     ExitCode::SUCCESS
 }
 
