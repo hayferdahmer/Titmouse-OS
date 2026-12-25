@@ -941,15 +941,15 @@ mod tests {
     #[test]
     fn qemu_bad_entry_stack_profile_requires_only_the_early_error_marker() {
         assert!(boot_log_has_markers_for_fault(
-            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\\r\\n",
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\r\n",
             "entry-bad-stack"
         ));
         assert!(!boot_log_has_markers_for_fault(
-            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\\r\\nTITMOUSE_ENTRY\\n",
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\r\nTITMOUSE_ENTRY\n",
             "entry-bad-stack"
         ));
         assert!(!boot_log_has_markers_for_fault(
-            "TITMOUSE_ENTRY\\nTITMOUSE_BOOT_OK\\n",
+            "TITMOUSE_ENTRY\nTITMOUSE_BOOT_OK\n",
             "entry-bad-stack"
         ));
     }
