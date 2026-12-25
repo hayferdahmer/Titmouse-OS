@@ -1,6 +1,6 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **M1.4a allocator объединён через PR #12; M1.4b.1 entry ABI и paging primitives объединены через PR #16.** M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS. M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS; текущий main M0: #51839000841 PASS. Собственный PageTableBuilder и CR3 handoff ещё не реализованы.
+Статус: **M1.4a allocator объединён через PR #12; M1.4b.1 entry ABI и paging primitives объединены через PR #16.** M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS. M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS; M0 на базовом main перед PR #19: #51839000841 PASS. Собственный PageTableBuilder и CR3 handoff ещё не реализованы.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md). Проектный план M1.4b: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
 
@@ -143,7 +143,7 @@ QEMU/OVMF:
 2. [x] Реализовать и объединить M1.4a через PR #12; M0/M1 exact-head acceptance пройдены.
 3. [x] Объединить M1.4b.1 — ABI и primitives — через PR #16; собственные page tables и CR3 handoff не входят в этот срез.
 4. Следующий этап — M1.4b.2 — inactive builder — отдельным PR; M1.4b.3 и M1.4b.4 выполняются отдельными последующими PR.
-4. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
+5. Не сливать PR и не менять release/tag без отдельного подтверждения владельца.
 
 ## 7. Источники
 
