@@ -58,7 +58,8 @@ SECTIONS
     __kernel_data_start = ADDR(.data);
     __kernel_data_end = ADDR(.data) + SIZEOF(.data);
 
-    /* Keep BSS last in the writable segment. */
+    /* Give BSS a page-aligned start for explicit section mapping. */
+    . = ALIGN(CONSTANT(MAXPAGESIZE));
     .bss (NOLOAD) :
     {
         *(.bss .bss.*)
