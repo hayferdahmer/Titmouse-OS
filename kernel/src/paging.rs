@@ -2,7 +2,7 @@
 //! Page-table construction and CR3 activation are deliberately implemented
 //! in later M1.4b slices.
 
-use crate::memory::{PhysAddr, PAGE_SIZE};
+use crate::memory::{PAGE_SIZE, PhysAddr};
 
 pub const MIN_PHYSICAL_ADDRESS_BITS: u8 = 36;
 pub const MAX_PHYSICAL_ADDRESS_BITS: u8 = 52;
@@ -162,16 +162,12 @@ impl PageTableEntry {
         max_physical_address_bits: u8,
     ) -> Result<Self, PagingPrimitiveError> {
         validate_physical_address(physical, max_physical_address_bits)?;
-        let flags = PRESENT
-            | if writable { WRITABLE } else { 0 }
-            | if no_execute { NO_EXECUTE } else { 0 };
+        let flags =
+            PRESENT | if writable { WRITABLE } else { 0 } | if no_execute { NO_EXECUTE } else { 0 };
         Ok(Self(physical.get() | flags))
     }
 
-    pub fn from_raw(
-        raw: u64,
-        max_physical_address_bits: u8,
-    ) -> Result<Self, PagingPrimitiveError> {
+    pub fn from_raw(raw: u64, max_physical_address_bits: u8) -> Result<Self, PagingPrimitiveError> {
         validate_physical_address_width(max_physical_address_bits)?;
         let address_mask = physical_address_mask(max_physical_address_bits);
         let allowed = address_mask | SUPPORTED_FLAG_MASK;
@@ -271,12 +267,9 @@ mod tests {
 
     #[test]
     fn writable_leaf_is_non_executable() {
-        let entry = PageTableEntry::new_leaf(
-            PhysAddr::new(0x2000),
-            PagePermissions::read_write_nx(),
-            48,
-        )
-        .expect("RW+NX leaf");
+        let entry =
+            PageTableEntry::new_leaf(PhysAddr::new(0x2000), PagePermissions::read_write_nx(), 48)
+                .expect("RW+NX leaf");
         assert!(entry.is_writable());
         assert!(!entry.is_executable());
     }
