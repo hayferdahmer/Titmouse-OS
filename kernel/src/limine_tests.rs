@@ -1,8 +1,8 @@
 use crate::limine::{
     EXECUTABLE_ADDRESS_REQUEST_ID, ExecutableAddressRequest, ExecutableAddressResponse,
-    STACK_SIZE_REQUEST_ID, StackSizeRequest, StackSizeResponse,
+    REQUESTED_BOOT_STACK_SIZE, STACK_SIZE_REQUEST_ID, StackSizeRequest, StackSizeResponse,
 };
-use core::mem::{align_of, offset_of, size_of};
+use core::mem::{align_of, size_of};
 
 #[test]
 fn executable_address_response_and_request_match_limine_abi() {
