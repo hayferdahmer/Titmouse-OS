@@ -28,6 +28,7 @@ use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 use core::slice;
 
+use kernel::boot_state::BOOT_STATE;
 use kernel::frame::{FrameAllocator, FrameRegion, PhysFrame};
 use kernel::limine;
 use kernel::memory::{
@@ -572,6 +573,8 @@ fn halt() -> ! {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kmain(initial_rsp: u64) -> ! {
+    BOOT_STATE.record_entry(initial_rsp);
+
     // Limine Base Revision 6 guarantees IF=0 and DF=0. Establish both explicitly
     // before entering Rust code and serial diagnostics.
     // SAFETY: This is the first kernel entry on the bootstrap processor.
