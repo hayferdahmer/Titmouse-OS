@@ -1,8 +1,14 @@
 # M1.4b — PageTableBuilder и контролируемый CR3 handoff
 
-Статус: **проектный план для ревью; код M1.4b не начат.** План подготовлен на основе main HEAD `baf8e804426640dc316e7e8db45721f7dbe3a43c`.
+Статус: **M1.4b.1 реализован в PR #16 и ожидает review/merge; M1.4b.2–M1.4b.4 не начаты.** План подготовлен на основе main HEAD `b5a073f725094215a5334443d63a4e470bcd42ea`.
 
 Связанные документы: [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [BOOT_PROTOCOL.md](../02-architecture/BOOT_PROTOCOL.md), [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
+
+## Текущее состояние реализации
+
+M1.4b.1 реализован в PR #16: добавлены Limine Executable Address/Stack Size ABI requests и layout tests, assembly entry trampoline, kernel-owned boot state с исходным RSP и запрошенным размером стека, DLAB-safe early COM1 error path, linker section symbols, CPU feature/control-register primitives и typed 4-KiB page-table entries с W^X permissions.
+
+M1.4b.1 не строит таблицы страниц и не меняет CR3. PageTableBuilder, HHDM/kernel mappings, software audit, stack mapping validation и CR3 handoff остаются следующими отдельными срезами.
 
 ## 1. Цель и границы
 
@@ -71,7 +77,7 @@ NXE никогда не устанавливается до успешной CPU
 
 ### 2.3. Физическая база ядра: обязательный Limine request
 
-Текущий `kernel/src/limine.rs` запрашивает Paging Mode, HHDM, Memory Map и Framebuffer, но не Executable Address и Stack Size. Поэтому M1.4b должен добавить in-tree ABI определения:
+M1.4b.1 добавляет к существующим Paging Mode, HHDM, Memory Map и Framebuffer requests in-tree ABI определения и retained requests для:
 - `ExecutableAddressRequest`;
 - `ExecutableAddressResponse { revision, physical_base, virtual_base }`;
 - request ID `{ COMMON_MAGIC, 0x71ba76863cc55f63, 0xb2644a48c516a487 }`;
