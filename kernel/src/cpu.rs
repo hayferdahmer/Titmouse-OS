@@ -14,7 +14,7 @@ pub const EFER_NXE: u64 = 1 << 11;
 pub const CPUID_EXTENDED_FEATURES_LEAF: u32 = 0x8000_0001;
 pub const CPUID_MAX_PHYSICAL_ADDRESS_LEAF: u32 = 0x8000_0008;
 pub const CPUID_NX_BIT: u32 = 1 << 20;
-pub const MIN_PHYSICAL_ADDRESS_BITS: u8 = 32;
+pub const MIN_PHYSICAL_ADDRESS_BITS: u8 = 36;
 pub const MAX_PHYSICAL_ADDRESS_BITS: u8 = 52;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn accepts_supported_nx_and_physical_widths() {
-        for width in [32, 36, 48, 52] {
+        for width in [36, 40, 48, 52] {
             let features = decode_features(
                 CPUID_MAX_PHYSICAL_ADDRESS_LEAF,
                 CPUID_NX_BIT,
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_physical_address_width() {
-        for width in [0, 31, 53, 64, 255] {
+        for width in [0, 31, 32, 35, 53, 64, 255] {
             assert_eq!(
                 decode_features(
                     CPUID_MAX_PHYSICAL_ADDRESS_LEAF,
