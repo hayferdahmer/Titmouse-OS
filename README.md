@@ -2,7 +2,7 @@
 
 Самостоятельная операционная система для персональных компьютеров, разрабатываемая с нуля на Rust. Первый целевой ISA — x86-64; архитектурное направление ядра — микроядро. Проект не является дистрибутивом Linux или Windows.
 
-> Архитектурный цикл DEC-001…DEC-055 завершён. В main объединены M0, M1.1a–M1.1c, M1.2, M1.3a–M1.3c и M1.4a. Runtime IDT/exception foundation объединён через PR #8–#10; bitmap physical frame allocator — через PR #12. M1.4b (собственные 4-level page tables, NXE/WP, W^X и CR3 handoff) остаётся следующим отдельным этапом; он ещё не реализован.
+> Архитектурный цикл DEC-001…DEC-055 завершён; продуктово-графическая модель сезонов и подсистем дополнена DEC-056. В main объединены M0, M1.1a–M1.1c, M1.2, M1.3a–M1.3c и M1.4a. Runtime IDT/exception foundation объединён через PR #8–#10; bitmap physical frame allocator — через PR #12. M1.4b (собственные 4-level page tables, NXE/WP, W^X и CR3 handoff) остаётся следующим отдельным этапом; он ещё не реализован.
 
 ## Принципы
 - Собственное ядро и системная основа; Rust — основной язык реализации.
@@ -15,7 +15,14 @@
 - Репозиторий остаётся публичным по решению владельца.
 
 ## Документация
-- [Архитектурный контекст и решения](docs/00-project/ARCHITECTURE_CONTEXT.md)
+- [Архитектурный контекст и решения DEC-001…DEC-056](docs/00-project/ARCHITECTURE_CONTEXT.md)
+- [Сезоны и продуктовые профили](docs/03-product/SEASONS_AND_EDITIONS.md)
+- [Лицензирование](docs/03-product/LICENSING.md)
+- [TIPS — целостность и защита](docs/02-architecture/TIPS_ARCHITECTURE.md)
+- [Windows Compatibility Subsystem](docs/02-architecture/WINDOWS_COMPATIBILITY.md)
+- [Eagle Vision — графическая платформа](docs/02-architecture/EAGLE_VISION_ARCHITECTURE.md)
+- [Модель доверия GPU-драйверов](docs/02-architecture/GPU_DRIVER_TRUST_MODEL.md)
+- [Восстановление графической подсистемы](docs/02-architecture/GRAPHICS_RECOVERY.md)
 - [Каталог референсов](docs/01-research/REFERENCE_CATALOG.md)
 - [Микроядро и IPC](docs/02-architecture/MICROKERNEL_AND_IPC.md)
 - [Дорожная карта](docs/06-roadmap/ROADMAP.md)
