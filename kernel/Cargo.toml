@@ -9,6 +9,7 @@ default = []
 fault-test-bp = []
 fault-test-pf = []
 fault-test-df = []
+test-entry-bad-stack = []
 
 [lib]
 path = "src/lib.rs"
