@@ -450,7 +450,10 @@ fn verify_linker_section_symbols() -> ExitCode {
         "__kernel_bss_end",
         "__kernel_image_end",
     ];
-    if let Some(missing) = required.iter().find(|name| !symbols.contains_key::<str>(*name)) {
+    if let Some(missing) = required
+        .iter()
+        .find(|name| !symbols.contains_key::<str>(*name))
+    {
         eprintln!("missing linker boundary symbol: {missing}");
         return ExitCode::FAILURE;
     }
@@ -483,10 +486,7 @@ fn verify_linker_section_symbols() -> ExitCode {
         "__kernel_data_start",
         "__kernel_bss_start",
     ];
-    if let Some(name) = page_aligned
-        .iter()
-        .find(|name| address(name) & 0xfff != 0)
-    {
+    if let Some(name) = page_aligned.iter().find(|name| address(name) & 0xfff != 0) {
         eprintln!("linker section start is not 4-KiB aligned: {name}");
         return ExitCode::FAILURE;
     }
