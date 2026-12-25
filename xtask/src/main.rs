@@ -229,7 +229,13 @@ fn disassemble_symbol(symbol: &str) -> Result<String, String> {
         ));
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout).to_ascii_lowercase())
+    let output = String::from_utf8_lossy(&output.stdout).to_ascii_lowercase();
+    let normalized = output
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(normalized)
 }
 
 fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
