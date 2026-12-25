@@ -1,6 +1,12 @@
 #![no_std]
 #![no_main]
 
+#[cfg(target_os = "none")]
+core::arch::global_asm!(
+    include_str!("entry.S"),
+    force_bad_stack = const cfg!(feature = "test-entry-bad-stack") as usize
+);
+
 #[cfg(any(
     all(feature = "fault-test-bp", feature = "fault-test-pf"),
     all(feature = "fault-test-bp", feature = "fault-test-df"),
@@ -556,7 +562,7 @@ fn halt() -> ! {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn kmain() -> ! {
+pub extern "C" fn kmain(initial_rsp: u64) -> ! {
     // Limine Base Revision 6 guarantees IF=0 and DF=0. Establish both explicitly
     // before entering Rust code and serial diagnostics.
     // SAFETY: This is the first kernel entry on the bootstrap processor.
@@ -566,6 +572,9 @@ pub extern "C" fn kmain() -> ! {
 
     serial::init();
     serial::write_str("TITMOUSE_ENTRY\n");
+    serial::write_str("TITMOUSE_ENTRY_STACK_RSP=");
+    serial::write_u64(initial_rsp);
+    serial::write_str("\n");
 
     if !validate_base_revision() {
         serial::write_str("TITMOUSE_ERROR:BASE_REVISION_UNSUPPORTED\n");
