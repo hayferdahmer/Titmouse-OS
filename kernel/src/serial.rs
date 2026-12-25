@@ -8,6 +8,7 @@ const FIFO_CONTROL: u16 = COM1 + 2;
 const LINE_CONTROL: u16 = COM1 + 3;
 const MODEM_CONTROL: u16 = COM1 + 4;
 const LINE_STATUS: u16 = COM1 + 5;
+const UART_TIMEOUT_ITERATIONS: usize = 1_000_000;
 
 #[inline]
 unsafe fn outb(port: u16, value: u8) {
@@ -42,6 +43,9 @@ pub fn init() {
     // SAFETY: COM1 is the conventional PC serial port; this runs during early
     // single-core boot before the kernel enables interrupts or concurrency.
     unsafe {
+        // Limine does not define the incoming DLAB state. Force DLAB=0 before
+        // writing offset 1 so the first zero disables IER rather than changing DLM.
+        outb(LINE_CONTROL, 0x03);
         outb(INTERRUPT_ENABLE, 0x00);
         outb(LINE_CONTROL, 0x80); // Enable divisor latch.
         outb(DATA, 0x01); // Divisor low: 115200 baud at 1.8432 MHz.
@@ -54,7 +58,7 @@ pub fn init() {
 
 pub fn write_byte(byte: u8) {
     // Bound the poll so a missing or misconfigured UART cannot hang boot.
-    for _ in 0..1_000_000 {
+    for _ in 0..UART_TIMEOUT_ITERATIONS {
         // SAFETY: Reading COM1 line status is a privileged port-I/O operation.
         if unsafe { inb(LINE_STATUS) } & 0x20 != 0 {
             // SAFETY: COM1 transmit register is selected.
