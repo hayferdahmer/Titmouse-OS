@@ -23,69 +23,6 @@
 
 DEC-056 заменяет это распределение назначений, уточняет сезонную модель и фиксирует общие инварианты. Исторический текст DEC-004 не следует использовать как актуальную feature matrix.
 
-### DEC-056 — сезонные профили, лицензирование и продуктово-графическая архитектура (серия Q1–Q30)
-Статус: продуктовые и архитектурные направления приняты; конкретные entitlement-матрицы, криптографические форматы и реализации остаются предметом отдельных спецификаций.
-
-**Сезоны**
-- Весна (Free) — повседневная сбалансированная среда.
-- Осень (Free) — игры, производительность и низкие задержки.
-- Лето (Paid) — профессиональная среда разработки, 3D/творческих workflows, профилирования, расширенных графических инструментов и рабочих пространств.
-- Зима (Paid) — усиленная конфиденциальность, сетевая изоляция и контроль рабочих сессий.
-- Это четыре профиля одной ОС. Бесплатные профили полноценны; базовая безопасность, privacy invariants, критические обновления и базовая Windows-совместимость не являются платными преимуществами.
-- Основная сезонная политика выбирается пользователем. Временные app-requested overrides допускаются только в пределах App Manifest, capability ceiling и TTL; автоматическое ослабление security posture запрещено.
-
-**Лицензирование**
-- Однократное пожертвование даёт постоянный доступ к обоим платным сезонам.
-- Один лицензионный ключ предназначен для одного устройства; для другого устройства нужен отдельный ключ. Предыдущая идея аккаунта с тремя устройствами из Q4–Q6 отменена более поздним Q8.
-- TPM 2.0 обязателен для активации платных сезонов. Первая версия не требует аккаунта, online activation, licensing server, платного hosting или телеметрии.
-- Весна и Осень остаются доступны при отсутствии/сбое лицензии или TPM.
-- License Key vs Recovery Key, TPM hierarchy/device-key provisioning, поведение после TPM2_Clear и ручная re-binding процедура остаются открытыми. DEC-055 относится к системному hardware trust anchor и не является автоматически готовым licensing protocol.
-
-**TIPS**
-- TIPS — обязательная многоуровневая система integrity/defense, встроенная в доверенную цепочку запуска и дальнейшую работу ОС.
-- Целевые слои: Boot Integrity, load-time appraisal, event-driven integrity, periodic re-measurement и runtime policy monitoring.
-- Реакция зависит от критичности компонента; безопасная стратегия — блокировка/изоляция и восстановление из проверенного источника, а не безусловное уничтожение единственной копии.
-- Целевые состояния: Normal → Local Isolation → Restricted Mode → Defense Mode → Recovery.
-- Пользовательские темы/расширения не могут подделать или перекрыть доверенный TIPS/Recovery UI.
-- TIPS не считается реализованной в M1. Она не обещает защиту от владельца, контролирующего firmware/UEFI и физическую платформу.
-
-**Windows Compatibility Subsystem**
-- Собственная user-space WCS — основной путь запуска Windows-приложений; VM — резервный/альтернативный путь; Auto рекомендует, но не переключает незаметно.
-- 32-bit и 64-bit приложения — целевые требования. Поддержка конкретных API, игр и anti-cheat подтверждается тестами; универсальная совместимость не обещается.
-- Базовая Windows app/game compatibility не должна искусственно ограничиваться платными сезонами.
-
-**Eagle Vision**
-- Eagle Vision — модульная графическая платформа: Core, GPU, Compositor, Display, API и Tools.
-- Vulkan — основной low-level API target; предусмотрены собственные High-Level и Low-Level API, direct Vulkan path, OpenGL legacy и DirectX 9–12 compatibility через WCS. WebGPU — возможное будущее дополнение.
-- GPU resources и hardware access защищаются capabilities; compositor, driver manager и shader/compiler workers разделяются по privilege boundaries.
-- Планирование GPU, power/thermal и multi-GPU — адаптивные, аппаратно-зависимые механизмы с fallback и измеримыми критериями.
-- AMD, NVIDIA и Intel — цели поддержки; конкретные vendor paths и порядок внедрения не утверждены.
-
-**GPU driver trust**
-- Подпись не доказывает безопасность драйвера. Проверка provenance, ABI, anti-rollback и capability scoping обязательна до предоставления hardware access.
-- Четыре trust tiers (Titmouse Official, Verified Vendor, Community, User-Built) — рабочая модель, но точная capability matrix и статус User-Built требуют отдельного утверждения.
-- IOMMU policy для разных tiers и NVIDIA implementation strategy остаются открытыми. Недоверенный unrestricted DMA без проверяемой изоляции не допускается.
-
-**Открытые вопросы**
-- Точная платная feature matrix Лета и Зимы.
-- License Key/Recovery Key relationship, TPM hierarchy, TPM2_Clear recovery и offline re-binding.
-- Формат лицензии, подпись, provisioning и защита one-key/one-device.
-- TIPS policy format, trust roots, quarantine/retention, severity rules и implementation sequence.
-- WCS API coverage, compatibility matrix, anti-cheat acceptance и VM integration.
-- Eagle Vision ABI/process boundaries, vendor qualification, IOMMU requirement, NVIDIA paths, driver trust tiers/capabilities и device-specific recovery.
-- Метрики производительности и release scope для всех сезонов.
-
-Подробные спецификации:
-- [Сезоны и профили](../03-product/SEASONS_AND_EDITIONS.md)
-- [Лицензирование](../03-product/LICENSING.md)
-- [TIPS](../02-architecture/TIPS_ARCHITECTURE.md)
-- [Windows Compatibility Subsystem](../02-architecture/WINDOWS_COMPATIBILITY.md)
-- [Eagle Vision](../02-architecture/EAGLE_VISION_ARCHITECTURE.md)
-- [GPU driver trust](../02-architecture/GPU_DRIVER_TRUST_MODEL.md)
-- [Graphics recovery](../02-architecture/GRAPHICS_RECOVERY.md)
-
-DEC-056 фиксирует направление и принятые продуктовые границы, но не означает, что перечисленные подсистемы уже реализованы или готовы к выпуску.
-
 ### DEC-005 — загрузчик и boot protocol (вопрос 04/30)
 Выбран **Limine** для первой платформы x86-64. Собственный UEFI-загрузчик и GRUB/Multiboot2 не входят в стартовый объём работ.
 
@@ -1299,3 +1236,66 @@ DEC-054 — архитектурное решение. Не выбраны bundl
 - Fault tests: TPM2_Clear, missing/changed/revoked EK, NV index deletion, counter loss, disk snapshot rollback, local metadata corruption, stale catch-up bundle, no qualified witness, owner credential failure, power loss на каждом этапе, corrupted header, recovery slot failure, PCR change и audit exhaustion.
 
 DEC-055 — архитектурное решение. Не выбраны NV index layout, counter encoding, EK trust anchors, PCR policy, manufacturer qualification set, exact ceremony UX, re-anchor record schema, cryptographic algorithms или implementation. Документальная фиксация не означает TPM driver, cryptod, secure boot или recovery implementation.
+
+### DEC-056 — сезонные профили, лицензирование и продуктово-графическая архитектура (серия Q1–Q30)
+Статус: продуктовые и архитектурные направления приняты; конкретные entitlement-матрицы, криптографические форматы и реализации остаются предметом отдельных спецификаций.
+
+**Сезоны**
+- Весна (Free) — повседневная сбалансированная среда.
+- Осень (Free) — игры, производительность и низкие задержки.
+- Лето (Paid) — профессиональная среда разработки, 3D/творческих workflows, профилирования, расширенных графических инструментов и рабочих пространств.
+- Зима (Paid) — усиленная конфиденциальность, сетевая изоляция и контроль рабочих сессий.
+- Это четыре профиля одной ОС. Бесплатные профили полноценны; базовая безопасность, privacy invariants, критические обновления и базовая Windows-совместимость не являются платными преимуществами.
+- Основная сезонная политика выбирается пользователем. Временные app-requested overrides допускаются только в пределах App Manifest, capability ceiling и TTL; автоматическое ослабление security posture запрещено.
+
+**Лицензирование**
+- Однократное пожертвование даёт постоянный доступ к обоим платным сезонам.
+- Один лицензионный ключ предназначен для одного устройства; для другого устройства нужен отдельный ключ. Предыдущая идея аккаунта с тремя устройствами из Q4–Q6 отменена более поздним Q8.
+- TPM 2.0 обязателен для активации платных сезонов. Первая версия не требует аккаунта, online activation, licensing server, платного hosting или телеметрии.
+- Весна и Осень остаются доступны при отсутствии/сбое лицензии или TPM.
+- License Key vs Recovery Key, TPM hierarchy/device-key provisioning, поведение после TPM2_Clear и ручная re-binding процедура остаются открытыми. DEC-055 относится к системному hardware trust anchor и не является автоматически готовым licensing protocol.
+
+**TIPS**
+- TIPS — обязательная многоуровневая система integrity/defense, встроенная в доверенную цепочку запуска и дальнейшую работу ОС.
+- Целевые слои: Boot Integrity, load-time appraisal, event-driven integrity, periodic re-measurement и runtime policy monitoring.
+- Реакция зависит от критичности компонента; безопасная стратегия — блокировка/изоляция и восстановление из проверенного источника, а не безусловное уничтожение единственной копии.
+- Целевые состояния: Normal → Local Isolation → Restricted Mode → Defense Mode → Recovery.
+- Пользовательские темы/расширения не могут подделать или перекрыть доверенный TIPS/Recovery UI.
+- TIPS не считается реализованной в M1. Она не обещает защиту от владельца, контролирующего firmware/UEFI и физическую платформу.
+
+**Windows Compatibility Subsystem**
+- Собственная user-space WCS — основной путь запуска Windows-приложений; VM — резервный/альтернативный путь; Auto рекомендует, но не переключает незаметно.
+- 32-bit и 64-bit приложения — целевые требования. Поддержка конкретных API, игр и anti-cheat подтверждается тестами; универсальная совместимость не обещается.
+- Базовая Windows app/game compatibility не должна искусственно ограничиваться платными сезонами.
+
+**Eagle Vision**
+- Eagle Vision — модульная графическая платформа: Core, GPU, Compositor, Display, API и Tools.
+- Vulkan — основной low-level API target; предусмотрены собственные High-Level и Low-Level API, direct Vulkan path, OpenGL legacy и DirectX 9–12 compatibility через WCS. WebGPU — возможное будущее дополнение.
+- GPU resources и hardware access защищаются capabilities; compositor, driver manager и shader/compiler workers разделяются по privilege boundaries.
+- Планирование GPU, power/thermal и multi-GPU — адаптивные, аппаратно-зависимые механизмы с fallback и измеримыми критериями.
+- AMD, NVIDIA и Intel — цели поддержки; конкретные vendor paths и порядок внедрения не утверждены.
+
+**GPU driver trust**
+- Подпись не доказывает безопасность драйвера. Проверка provenance, ABI, anti-rollback и capability scoping обязательна до предоставления hardware access.
+- Четыре trust tiers (Titmouse Official, Verified Vendor, Community, User-Built) — рабочая модель, но точная capability matrix и статус User-Built требуют отдельного утверждения.
+- IOMMU policy для разных tiers и NVIDIA implementation strategy остаются открытыми. Недоверенный unrestricted DMA без проверяемой изоляции не допускается.
+
+**Открытые вопросы**
+- Точная платная feature matrix Лета и Зимы.
+- License Key/Recovery Key relationship, TPM hierarchy, TPM2_Clear recovery и offline re-binding.
+- Формат лицензии, подпись, provisioning и защита one-key/one-device.
+- TIPS policy format, trust roots, quarantine/retention, severity rules и implementation sequence.
+- WCS API coverage, compatibility matrix, anti-cheat acceptance и VM integration.
+- Eagle Vision ABI/process boundaries, vendor qualification, IOMMU requirement, NVIDIA paths, driver trust tiers/capabilities и device-specific recovery.
+- Метрики производительности и release scope для всех сезонов.
+
+Подробные спецификации:
+- [Сезоны и профили](../03-product/SEASONS_AND_EDITIONS.md)
+- [Лицензирование](../03-product/LICENSING.md)
+- [TIPS](../02-architecture/TIPS_ARCHITECTURE.md)
+- [Windows Compatibility Subsystem](../02-architecture/WINDOWS_COMPATIBILITY.md)
+- [Eagle Vision](../02-architecture/EAGLE_VISION_ARCHITECTURE.md)
+- [GPU driver trust](../02-architecture/GPU_DRIVER_TRUST_MODEL.md)
+- [Graphics recovery](../02-architecture/GRAPHICS_RECOVERY.md)
+
+DEC-056 фиксирует направление и принятые продуктовые границы, но не означает, что перечисленные подсистемы уже реализованы или готовы к выпуску.
