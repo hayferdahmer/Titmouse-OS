@@ -260,7 +260,7 @@ fn verify_kernel_entry() -> ExitCode {
     let elf_header = match Command::new("readelf").args(["-hW", KERNEL_ELF]).output() {
         Ok(output) if output.status.success() => {
             String::from_utf8_lossy(&output.stdout).into_owned()
-        },
+        }
         Ok(output) => {
             eprintln!(
                 "readelf failed while verifying the entry symbol: {}",
