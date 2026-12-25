@@ -86,11 +86,15 @@ Limine сам по себе не утверждает полную цепочк�
 3. Проверить memory map и HHDM до дальнейшего использования.
 4. Установить собственные GDT/TSS/IST/IDT и exception handlers (M1.3); runtime IDT, stubs, #BP/#PF handlers, CR2 capture и genuine #DF/IST1 уже объединены в main (PR #6–#10).
 5. Использовать M1.4a bitmap frame allocator из main (PR #12) для validated USABLE frames; полный reclaim, DMA/contiguous pools и SMP ownership/synchronization остаются отдельными этапами.
-6. Построить собственные 4-level page tables, применить NX/W^X и выполнить контролируемый CR3 handoff в M1.4b.
-6. После появления собственных page tables определить framebuffer mapping и вывести диагностический экран с проверкой формата.
-7. Загрузить тестовый модуль, проверить его metadata и целостность.
-8. Создать первый изолированный user-space процесс init и передать ему минимальные capabilities.
-9. Добавить негативные тесты на некорректные responses и модули.
+6. Выполнить M1.4b по отдельным вертикальным срезам, каждый в самостоятельном PR:
+   - **M1.4b.1 — ABI и primitives:** entry ABI, BootState, CPU/control-register helpers и typed paging entries; объединено в main (PR #16), без построения таблиц и переключения CR3.
+   - **M1.4b.2 — inactive builder:** построение 4-KiB page tables, kernel/HHDM mappings, software walker/audit и rollback; без переключения CR3.
+   - **M1.4b.3 — controlled handoff:** сохранение текущего Limine stack, проверка register state и контролируемая активация нового CR3.
+   - **M1.4b.4 — permission fault matrix:** RO/NX/non-present profiles, точные CR2/error-code assertions и итоговая M0/M1 проверка.
+7. После появления собственных page tables определить framebuffer mapping и вывести диагностический экран с проверкой формата.
+8. Загрузить тестовый модуль, проверить его metadata и целостность.
+9. Создать первый изолированный user-space процесс init и передать ему минимальные capabilities.
+10. Добавить негативные тесты на некорректные responses и модули.
 
 Критерий готовности этапа — повторяемая загрузка в QEMU, проверяемый boot handoff, отсутствие использования непроверенных диапазонов/указателей и запуск первого user-space процесса без переноса драйверов в ядро.
 
