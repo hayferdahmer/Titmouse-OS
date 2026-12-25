@@ -2,7 +2,7 @@
 
 Статус: **M1.4a initial bitmap frame allocator объединён в main через PR #12.** Final exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`: M0 #51615281765 PASS (50 kernel + 6 xtask tests), M1 UEFI/QEMU #51615281805 PASS (default, #BP, #PF, genuine #DF profiles). M1.4b остаётся следующим проектным этапом и ещё не реализован.
 
-Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md).
+Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md). Проектный план M1.4b: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
 
 ## 1. Цель и декомпозиция
 

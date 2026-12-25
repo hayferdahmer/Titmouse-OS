@@ -5,7 +5,11 @@
 ## Этап 0 — проектная основа
 
 **Текущий статус main: PR #1–#10 и PR #12 объединены. M1.3 runtime exception foundation и M1.4a bitmap frame allocator прошли exact-head M0/M1 UEFI/QEMU. Их интеграция завершена; следующий не реализованный этап — M1.4b: собственные 4-level page tables, NXE/WP, permission-aware HHDM aliases и CR3 handoff.**
-Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md).
+
+**Границы подтверждённого boot evidence:** проверены UEFI boot image в QEMU/OVMF и kernel COM1 serial output. Это не подтверждает Secure Boot, TPM measured boot/attestation или hardware-backed trust chain. Framebuffer response пока не валидируется и framebuffer output не реализован; module-list request/response и ACPI discovery/validation также не реализованы. Эти пункты остаются открытыми и не должны отмечаться завершёнными из-за успешного UEFI/QEMU boot.
+Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md). Проектный план следующего среза: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](../03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
+
+Историческая трассируемость: PR #8–#10 вошли в main консолидированными коммитами, поэтому промежуточные состояния этих PR не восстанавливаются через `git bisect` по main. Исходные SHA, обсуждения и CI evidence сохранены в [PR #8](https://github.com/hayferdahmer/Titmouse-OS/pull/8), [PR #9](https://github.com/hayferdahmer/Titmouse-OS/pull/9) и [PR #10](https://github.com/hayferdahmer/Titmouse-OS/pull/10).
 
 ### M0 — Engineering Baseline
 - [x] Создать Cargo workspace и минимальные kernel/xtask crates.
@@ -38,9 +42,10 @@
 - [x] Выбрать Limine как загрузчик и boot protocol (DEC-005).
 - [x] Закрепить конкретные версии Limine, protocol и Rust bindings по commit/tag; проверить лицензии и notices (M0/M1.1a, PR #1–#2).
 - [ ] Зафиксировать UEFI x86-64, CPU features и требования к QEMU.
-- [ ] Реализовать минимальные protocol requests: base revision, memory map, HHDM, framebuffer и module list; запрашивать дополнительные возможности только по мере необходимости.
-- [x] Проверить Paging Mode, HHDM и Memory Map responses, HHDM pointer ranges, размеры, переполнения, выравнивание и Limine Base Revision 6 guarantees (M1.2 CI/QEMU PASS, merged PR #5).
-- [ ] Проверить дополнительные framebuffer/module/ACPI responses по мере внедрения соответствующих boot features.
+- [x] Реализовать и проверить базовые M1.2 requests/responses: Base Revision, Paging Mode, HHDM и Memory Map; проверить pointer ranges, размеры, переполнения, выравнивание и Limine Base Revision 6 guarantees (M1.2 CI/QEMU PASS, merged PR #5).
+- [ ] Framebuffer: request присутствует в in-tree Limine ABI, но response validation и framebuffer output ещё не реализованы; отдельная необязательная задача после UART.
+- [ ] Module list: request/response и проверка модулей ещё не реализованы.
+- [ ] ACPI: discovery/response validation ещё не реализованы; добавить при появлении соответствующего boot milestone.
 - [ ] Описать boot handoff и безопасное освобождение bootloader-reclaimable memory после перехода на собственные page tables.
 - [ ] Определить формат, манифест и политику проверки загружаемых модулей; модуль не считается запущенным процессом до проверки и создания изолированного address space.
 - [ ] Вывести раннюю диагностику через framebuffer/serial без небезопасного доступа из user-space.
@@ -50,7 +55,7 @@
 Архитектура физической памяти: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md).
 - [ ] Определить границы ядра и syscall ABI.
 - [ ] Разобрать и нормализовать Limine memory map, зарезервировать занятые диапазоны.
-- [x] Реализовать initial bitmap physical frame allocator с cursor-based поиском по validated USABLE ranges (M1.4a, PR #12); full ownership/generation tracking и SMP synchronization остаются будущими задачами.
+- [x] Реализовать initial bitmap physical frame allocator с cursor-based поиском по validated USABLE ranges (M1.4a, PR #12). Bitmap отражает только текущее состояние free/allocated; invalid/double-free detection — best-effort. Owner attribution, generation counters, stale-handle detection и SMP synchronization не реализованы и остаются будущими задачами.
 - [x] Обеспечить zero-on-allocation до возврата фрейма вызывающему коду (M1.4a, PR #12; QEMU zero-on-reuse PASS).
 - [ ] Определить интерфейс FrameAllocator, независимый от конкретного алгоритма.
 - [ ] Определить требования SMP-синхронизации, затем реализовать конкурентный доступ.
@@ -86,7 +91,7 @@
 
 ## Этап 5 — безопасность и приватность
 - [ ] Capability audit и sandboxing.
-- [ ] Secure boot/update design, подпись и rollback.
+- [ ] Secure Boot/update chain, подпись и rollback; Secure Boot validation и TPM measured boot/attestation не реализованы и не следуют из факта UEFI/QEMU загрузки.
 - [ ] Firewall, DNS и защита от утечек.
 - [ ] Tor service на базе Arti с fail-closed политикой и тестами.
 - [ ] Шифрование хранилищ и управление ключами.
@@ -130,7 +135,7 @@
 
 ### M1.4 — Memory Management Foundation
 Спецификация и acceptance matrix: [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](../03-implementation/M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
-- [x] **M1.4a — PHYS-02:** merged in PR #12, exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`. Compact bitmap over validated USABLE ranges, `FrameRegion` descriptors with prefix bit offsets, page-aligned metadata-prefix reservation, lower-1-MiB exclusion, best-effort free-state checks and zero-on-allocation через checked HHDM.
+- [x] **M1.4a — PHYS-02:** merged in PR #12, exact HEAD `457c05ca92b41ee9c95d24b13f109c4e0c88c460`. Compact bitmap over validated USABLE ranges, `FrameRegion` descriptors with prefix bit offsets, page-aligned metadata-prefix reservation, lower-1-MiB exclusion, best-effort free-state checks and zero-on-allocation через checked HHDM. Это не ownership allocator: нет owner IDs, generation tracking или доказательства, что освобождает именно владелец; bitmap умеет различать только текущие free/allocated states.
 - [x] **M1.4a acceptance/integration:** M0 #51615281765 PASS (50 kernel + 6 xtask tests); M1 UEFI/QEMU #51615281805 PASS. Default, #BP, #PF and #DF profiles emitted `TITMOUSE_FRAME_ALLOCATOR_OK`; QEMU verified allocation, managed membership and zero-on-reuse for all 4096 bytes. Metadata base is 1 MiB; observed frame counts vary by profile and are not hardware constants.
 - [ ] **M1.4b — VM bootstrap:** проверить CPU NX support, включить IA32_EFER.NXE только после feature check; построить собственные 4-level tables, сохранить все необходимые текущие kernel/boot mappings, применить W^X и Supervisor-only policy, проверить mapping и CR3 handoff.
 - [ ] **M1.4b acceptance:** controlled #PF for supervisor RO write (`0x3`), present NX fetch (`0x11`) and non-present accesses (`0x0`/`0x2`/`0x10`); verify CR2, exact error codes, page-table walk, HHDM alias policy, TLB invalidation and rollback. See VIRTUAL_MEMORY.md §§7.1.1–7.1.2.

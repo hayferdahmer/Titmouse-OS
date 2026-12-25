@@ -134,6 +134,15 @@ All initial M1.4b permission tests execute at CPL0. In the table, P is the prese
 
 The tests must check CR2 against the exact faulting virtual address and compare the complete expected error code, not merely assert that some #PF occurred. `0x15` includes the U/S bit and represents a user-mode instruction-fetch protection violation; it is not an expected code before Ring 3 exists.
 
+### Reserved-bit diagnostic values
+
+For page-table reserved-bit violations (diagnostic/negative tests, not normal mapping permissions), the error-code bit definitions give:
+- `0x9` = P=1, RSVD=1, W=0, I=0: reserved-bit violation on a read access;
+- `0xB` = P=1, W=1, RSVD=1, I=0: reserved-bit violation on a write access;
+- `0x19` = P=1, RSVD=1, I=1, W=0: reserved-bit violation on an instruction fetch.
+
+The prior interpretation of `0x9` as a write fault is incorrect; the W bit is clear. M1.4b must never create such reserved-bit entries in its production builder. These values document fault decoding and may be used only in a dedicated negative/diagnostic test with CPU conditions explicitly controlled.
+
 ## 8. План реализации и критерии приёмки
 
 - VM-01 — определить x86-64 paging mode, canonical layout и CPU feature baseline; проверить совместимость с Limine.
