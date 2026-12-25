@@ -101,6 +101,11 @@ fn build_kernel() -> ExitCode {
         return elf_result;
     }
 
+    let entry_result = verify_kernel_entry();
+    if entry_result != ExitCode::SUCCESS {
+        return entry_result;
+    }
+
     verify_trap_entry()
 }
 
@@ -237,6 +242,99 @@ fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
         cursor += relative + instruction.len();
     }
     true
+}
+
+fn verify_kernel_entry() -> ExitCode {
+    let entry = match disassemble_symbol("titmouse_entry") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let first_instruction = entry
+        .split_once("<titmouse_entry>:")
+        .map(|(_, body)| body.trim_start());
+    if !first_instruction.is_some_and(|body| body.starts_with("mov rdi,rsp")) {
+        eprintln!("titmouse_entry must capture the original RSP in RDI as its first instruction");
+        eprintln!("{entry}");
+        return ExitCode::FAILURE;
+    }
+
+    let expected_entry = [
+        "mov rdi,rsp",
+        "cli",
+        "mov rax,rsp",
+        "and rax,0xf",
+        "cmp rax,0x8",
+        "jne",
+        "sub rsp,0x8",
+        "cld",
+        "call",
+    ];
+    if !contains_in_order(&entry, &expected_entry) {
+        eprintln!("titmouse_entry violates the original-RSP capture or SysV alignment contract");
+        eprintln!("{entry}");
+        return ExitCode::FAILURE;
+    }
+
+    let bad_stack = match disassemble_symbol("titmouse_bad_stack") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let uart_contract = [
+        "cli",
+        "cld",
+        "mov dx,0x3fb",
+        "mov al,0x3",
+        "out dx,al",
+        "mov dx,0x3f9",
+        "xor al,al",
+        "out dx,al",
+        "mov dx,0x3fb",
+        "mov al,0x80",
+        "out dx,al",
+        "mov dx,0x3f8",
+        "mov al,0x1",
+        "out dx,al",
+        "mov dx,0x3f9",
+        "xor al,al",
+        "out dx,al",
+        "mov dx,0x3fb",
+        "mov al,0x3",
+        "out dx,al",
+        "mov dx,0x3fa",
+        "mov al,0xc7",
+        "out dx,al",
+        "mov dx,0x3fc",
+        "mov al,0xb",
+        "out dx,al",
+        "mov ecx,0xf4240",
+        "mov dx,0x3fd",
+        "in al,dx",
+        "test al,0x20",
+        "mov dx,0x3f8",
+        "out dx,al",
+        "hlt",
+        "jmp",
+    ];
+    if !contains_in_order(&bad_stack, &uart_contract)
+        || bad_stack.contains("rsp")
+        || bad_stack.contains("push")
+        || bad_stack.contains("pop")
+        || bad_stack.contains("call")
+    {
+        eprintln!("bad-stack diagnostic must be stackless, bounded, and use the DLAB-safe COM1 sequence");
+        eprintln!("{bad_stack}");
+        return ExitCode::FAILURE;
+    }
+
+    println!("M1_ENTRY_TRAMPOLINE_DISASSEMBLY_OK");
+    ExitCode::SUCCESS
 }
 
 fn verify_trap_entry() -> ExitCode {
@@ -620,6 +718,12 @@ const REQUIRED_BOOT_MARKERS: [&str; 9] = [
 ];
 
 fn boot_log_has_markers_for_fault(log: &str, fault: &str) -> bool {
+    if fault == "entry-bad-stack" {
+        return log.contains("TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT")
+            && !log.contains("TITMOUSE_ENTRY")
+            && !log.contains("TITMOUSE_BOOT_OK");
+    }
+
     let base_markers_present = PRE_EXCEPTION_MARKERS
         .iter()
         .all(|marker| log.contains(marker));
@@ -676,14 +780,28 @@ fn wait_for_boot_markers(
     timeout: Duration,
 ) -> Result<(), String> {
     let started = Instant::now();
+    let expected_fault = std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").unwrap_or_default();
     loop {
         let log = fs::read_to_string(serial).unwrap_or_default();
-        if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
-            return Err("kernel emitted an error or panic marker".to_owned());
-        }
 
-        if boot_log_has_all_markers(&log) {
-            return Ok(());
+        if expected_fault == "entry-bad-stack" {
+            if log.contains("TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT") {
+                if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
+                    return Err("bad-stack profile unexpectedly reached the Rust kernel entry".to_owned());
+                }
+                return Ok(());
+            }
+            if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
+                return Err("bad-stack profile unexpectedly reached the Rust kernel entry".to_owned());
+            }
+        } else {
+            if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
+                return Err("kernel emitted an error or panic marker".to_owned());
+            }
+
+            if boot_log_has_all_markers(&log) {
+                return Ok(());
+            }
         }
 
         if let Some(status) = child
@@ -817,6 +935,22 @@ mod tests {
         assert!(!boot_log_has_markers_for_fault(
             "TITMOUSE_FAULT_TEST_PF_BEGIN\nTITMOUSE_EXCEPTION_PF\nTITMOUSE_FAULT_TEST_PF_NO_FAULT\n",
             "pf"
+        ));
+    }
+
+    #[test]
+    fn qemu_bad_entry_stack_profile_requires_only_the_early_error_marker() {
+        assert!(boot_log_has_markers_for_fault(
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\\r\\n",
+            "entry-bad-stack"
+        ));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\\r\\nTITMOUSE_ENTRY\\n",
+            "entry-bad-stack"
+        ));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_ENTRY\\nTITMOUSE_BOOT_OK\\n",
+            "entry-bad-stack"
         ));
     }
 
