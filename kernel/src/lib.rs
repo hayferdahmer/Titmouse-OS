@@ -5,6 +5,7 @@
 //! M1 introduces the pinned Limine ABI surface. Boot entry, linker layout,
 //! response validation, and UART handoff remain separate implementation steps.
 
+pub mod boot_state;
 pub mod cpu;
 pub mod frame;
 pub mod gdt;
