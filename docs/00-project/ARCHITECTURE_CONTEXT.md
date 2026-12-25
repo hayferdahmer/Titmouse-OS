@@ -1253,7 +1253,9 @@ DEC-055 — архитектурное решение. Не выбраны NV in
 - Один лицензионный ключ предназначен для одного устройства; для другого устройства нужен отдельный ключ. Предыдущая идея аккаунта с тремя устройствами из Q4–Q6 отменена более поздним Q8.
 - TPM 2.0 обязателен для активации платных сезонов. Первая версия не требует аккаунта, online activation, licensing server, платного hosting или телеметрии.
 - Весна и Осень остаются доступны при отсутствии/сбое лицензии или TPM.
-- License Key vs Recovery Key, TPM hierarchy/device-key provisioning, поведение после TPM2_Clear и ручная re-binding процедура остаются открытыми. DEC-055 относится к системному hardware trust anchor и не является автоматически готовым licensing protocol.
+- По Q7 Recovery Key — отдельный recovery credential, отличный от License Key; пользователь сохраняет его офлайн при первоначальной привязке устройства. Он предназначен для восстановления entitlement на том же устройстве, но не переносит лицензию на другое.
+- Точная подпись/формат Recovery Key, TPM hierarchy/device-key provisioning и доказуемое поведение после TPM2_Clear остаются открытыми. Целевое локальное восстановление после сброса того же TPM допускается только если hardware identity можно надёжно подтвердить; замена TPM/платы требует ручного обращения к разработчику.
+- DEC-055 относится к системному hardware trust anchor и не является автоматически готовым licensing protocol.
 
 **TIPS**
 - TIPS — обязательная многоуровневая система integrity/defense, встроенная в доверенную цепочку запуска и дальнейшую работу ОС.
@@ -1282,7 +1284,7 @@ DEC-055 — архитектурное решение. Не выбраны NV in
 
 **Открытые вопросы**
 - Точная платная feature matrix Лета и Зимы.
-- License Key/Recovery Key relationship, TPM hierarchy, TPM2_Clear recovery и offline re-binding.
+- Recovery Key format/semantics, TPM hierarchy, TPM2_Clear recovery и offline re-binding.
 - Формат лицензии, подпись, provisioning и защита one-key/one-device.
 - TIPS policy format, trust roots, quarantine/retention, severity rules и implementation sequence.
 - WCS API coverage, compatibility matrix, anti-cheat acceptance и VM integration.
