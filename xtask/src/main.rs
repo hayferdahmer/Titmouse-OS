@@ -253,6 +253,32 @@ fn verify_kernel_entry() -> ExitCode {
         }
     };
 
+    let symbol_address = entry
+        .split_once("<titmouse_entry>:")
+        .and_then(|(header, _)| header.split_whitespace().last())
+        .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok());
+    let elf_header = match Command::new("readelf").args(["-hW", KERNEL_ELF]).output() {
+        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Ok(output) => {
+            eprintln!("readelf failed while verifying the entry symbol: {}", String::from_utf8_lossy(&output.stderr));
+            return ExitCode::FAILURE;
+        }
+        Err(error) => {
+            eprintln!("failed to execute readelf while verifying entry symbol: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let elf_entry_address = elf_header
+        .lines()
+        .find(|line| line.trim_start().starts_with("Entry point address:"))
+        .and_then(|line| line.split_whitespace().last())
+        .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok());
+    if symbol_address.is_none() || symbol_address != elf_entry_address {
+        eprintln!("ELF entry address does not resolve to titmouse_entry");
+        eprintln!("symbol={symbol_address:?}, ELF={elf_entry_address:?}");
+        return ExitCode::FAILURE;
+    }
+
     let first_instruction = entry
         .split_once("<titmouse_entry>:")
         .map(|(_, body)| body.trim_start());
@@ -330,6 +356,31 @@ fn verify_kernel_entry() -> ExitCode {
     {
         eprintln!("bad-stack diagnostic must be stackless, bounded, and use the DLAB-safe COM1 sequence");
         eprintln!("{bad_stack}");
+        return ExitCode::FAILURE;
+    }
+
+    let serial_source = match fs::read_to_string("kernel/src/serial.rs") {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("cannot read kernel/src/serial.rs for UART contract verification: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let serial_init_contract = [
+        "outb(LINE_CONTROL, 0x03);",
+        "outb(INTERRUPT_ENABLE, 0x00);",
+        "outb(LINE_CONTROL, 0x80);",
+        "outb(DATA, 0x01);",
+        "outb(INTERRUPT_ENABLE, 0x00);",
+        "outb(LINE_CONTROL, 0x03);",
+        "outb(FIFO_CONTROL, 0xc7);",
+        "outb(MODEM_CONTROL, 0x0b);",
+    ];
+    if !contains_in_order(&serial_source, &serial_init_contract)
+        || !serial_source.contains("const UART_TIMEOUT_ITERATIONS: usize = 1_000_000;")
+        || !serial_source.contains("0..UART_TIMEOUT_ITERATIONS")
+    {
+        eprintln!("serial.rs must remain synchronized with the DLAB-safe assembly UART path and timeout contract");
         return ExitCode::FAILURE;
     }
 
