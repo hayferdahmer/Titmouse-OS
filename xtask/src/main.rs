@@ -735,7 +735,11 @@ fn qemu_smoke() -> ExitCode {
 
     match result {
         Ok(()) => {
-            println!("M1_QEMU_BOOT_OK");
+            if std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").as_deref() == Ok("entry-bad-stack") {
+                println!("M1_QEMU_ENTRY_BAD_STACK_OK");
+            } else {
+                println!("M1_QEMU_BOOT_OK");
+            }
             ExitCode::SUCCESS
         }
         Err(reason) => {
