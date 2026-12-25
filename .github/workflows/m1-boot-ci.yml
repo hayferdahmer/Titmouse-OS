@@ -119,6 +119,16 @@ jobs:
           TITMOUSE_QEMU_EXPECT_FAULT: df
         run: cargo +1.100.1 xtask qemu-smoke
 
+      - name: "Build isolated bad-entry-stack diagnostic image"
+        env:
+          TITMOUSE_KERNEL_FEATURES: test-entry-bad-stack
+        run: cargo +1.100.1 xtask build-image
+
+      - name: "Verify early bad-stack diagnostic path in QEMU"
+        env:
+          TITMOUSE_QEMU_EXPECT_FAULT: entry-bad-stack
+        run: cargo +1.100.1 xtask qemu-smoke
+
       - name: Upload boot evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -130,6 +130,35 @@ pub struct FramebufferRequest {
     pub response: *mut FramebufferResponse,
 }
 
+#[repr(C)]
+#[derive(Debug)]
+pub struct ExecutableAddressResponse {
+    pub revision: u64,
+    pub physical_base: u64,
+    pub virtual_base: u64,
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct ExecutableAddressRequest {
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut ExecutableAddressResponse,
+}
+
+#[repr(C)]
+#[derive(Debug)]
+pub struct StackSizeResponse {
+    pub revision: u64,
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct StackSizeRequest {
+    pub id: [u64; 4],
+    pub revision: u64,
+    pub response: *mut StackSizeResponse,
+    pub stack_size: u64,
+}
+
 const fn request_id(feature: u64, tail: u64) -> [u64; 4] {
     [COMMON_MAGIC[0], COMMON_MAGIC[1], feature, tail]
 }
@@ -140,6 +169,11 @@ pub const MEMORY_MAP_REQUEST_ID: [u64; 4] =
     request_id(0x67cf_3d9d_378a_806f, 0xe304_acdf_c50c_3c62);
 pub const FRAMEBUFFER_REQUEST_ID: [u64; 4] =
     request_id(0x9d58_27dc_d881_dd75, 0xa314_8604_f6fa_b11b);
+pub const EXECUTABLE_ADDRESS_REQUEST_ID: [u64; 4] =
+    request_id(0x71ba_7686_3cc5_5f63, 0xb264_4a48_c516_a487);
+pub const STACK_SIZE_REQUEST_ID: [u64; 4] =
+    request_id(0x224e_f046_0a8e_8926, 0xe1cb_0fc2_5f46_ea3d);
+pub const REQUESTED_BOOT_STACK_SIZE: u64 = 128 * 1024;
 
 // Limine writes response pointers before transferring control to the kernel.
 // The linker script must KEEP the .limine_requests input section.
@@ -179,6 +213,21 @@ pub static mut FRAMEBUFFER_REQUEST: FramebufferRequest = FramebufferRequest {
     id: FRAMEBUFFER_REQUEST_ID,
     revision: 0,
     response: core::ptr::null_mut(),
+};
+#[used]
+#[unsafe(link_section = ".limine_requests")]
+pub static mut EXECUTABLE_ADDRESS_REQUEST: ExecutableAddressRequest = ExecutableAddressRequest {
+    id: EXECUTABLE_ADDRESS_REQUEST_ID,
+    revision: 0,
+    response: core::ptr::null_mut(),
+};
+#[used]
+#[unsafe(link_section = ".limine_requests")]
+pub static mut STACK_SIZE_REQUEST: StackSizeRequest = StackSizeRequest {
+    id: STACK_SIZE_REQUEST_ID,
+    revision: 0,
+    response: core::ptr::null_mut(),
+    stack_size: REQUESTED_BOOT_STACK_SIZE,
 };
 #[used]
 #[unsafe(link_section = ".limine_requests_end")]

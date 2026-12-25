@@ -101,6 +101,11 @@ fn build_kernel() -> ExitCode {
         return elf_result;
     }
 
+    let entry_result = verify_kernel_entry();
+    if entry_result != ExitCode::SUCCESS {
+        return entry_result;
+    }
+
     verify_trap_entry()
 }
 
@@ -225,7 +230,12 @@ fn disassemble_symbol(symbol: &str) -> Result<String, String> {
     }
 
     let output = String::from_utf8_lossy(&output.stdout).to_ascii_lowercase();
-    Ok(output.split_whitespace().collect::<Vec<_>>().join(" "))
+    let normalized = output
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(normalized)
 }
 
 fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
@@ -237,6 +247,252 @@ fn contains_in_order(disassembly: &str, instructions: &[&str]) -> bool {
         cursor += relative + instruction.len();
     }
     true
+}
+
+fn verify_kernel_entry() -> ExitCode {
+    let entry = match disassemble_symbol("titmouse_entry") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let symbol_address = entry
+        .split_once("<titmouse_entry>:")
+        .and_then(|(header, _)| header.split_whitespace().last())
+        .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok());
+    let elf_header = match Command::new("readelf").args(["-hW", KERNEL_ELF]).output() {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
+        Ok(output) => {
+            eprintln!(
+                "readelf failed while verifying the entry symbol: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return ExitCode::FAILURE;
+        }
+        Err(error) => {
+            eprintln!("failed to execute readelf while verifying entry symbol: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let elf_entry_address = elf_header
+        .lines()
+        .find(|line| line.trim_start().starts_with("Entry point address:"))
+        .and_then(|line| line.split_whitespace().last())
+        .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok());
+    if symbol_address.is_none() || symbol_address != elf_entry_address {
+        eprintln!("ELF entry address does not resolve to titmouse_entry");
+        eprintln!("symbol={symbol_address:?}, ELF={elf_entry_address:?}");
+        return ExitCode::FAILURE;
+    }
+
+    let first_instruction_line = entry
+        .split_once("<titmouse_entry>:")
+        .and_then(|(_, body)| body.lines().find(|line| !line.trim().is_empty()));
+    if !first_instruction_line.is_some_and(|line| line.contains("mov rdi,rsp")) {
+        eprintln!("titmouse_entry must capture the original RSP in RDI as its first instruction");
+        eprintln!("{entry}");
+        return ExitCode::FAILURE;
+    }
+
+    let expected_entry = [
+        "mov rdi,rsp",
+        "cli",
+        "mov rax,rsp",
+        "and rax,0xf",
+        "cmp rax,0x8",
+        "jne",
+        "sub rsp,0x8",
+        "cld",
+        "call",
+    ];
+    if !contains_in_order(&entry, &expected_entry) {
+        eprintln!("titmouse_entry violates the original-RSP capture or SysV alignment contract");
+        eprintln!("{entry}");
+        return ExitCode::FAILURE;
+    }
+
+    let bad_stack = match disassemble_symbol("titmouse_bad_stack") {
+        Ok(disassembly) => disassembly,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let uart_contract = [
+        "cli",
+        "cld",
+        "mov dx,0x3fb",
+        "mov al,0x3",
+        "out dx,al",
+        "mov dx,0x3f9",
+        "xor al,al",
+        "out dx,al",
+        "mov dx,0x3fb",
+        "mov al,0x80",
+        "out dx,al",
+        "mov dx,0x3f8",
+        "mov al,0x1",
+        "out dx,al",
+        "mov dx,0x3f9",
+        "xor al,al",
+        "out dx,al",
+        "mov dx,0x3fb",
+        "mov al,0x3",
+        "out dx,al",
+        "mov dx,0x3fa",
+        "mov al,0xc7",
+        "out dx,al",
+        "mov dx,0x3fc",
+        "mov al,0xb",
+        "out dx,al",
+        "mov ecx,0xf4240",
+        "mov dx,0x3fd",
+        "in al,dx",
+        "test al,0x20",
+        "mov dx,0x3f8",
+        "out dx,al",
+        "hlt",
+        "jmp",
+    ];
+    if !contains_in_order(&bad_stack, &uart_contract)
+        || bad_stack.contains("rsp")
+        || bad_stack.contains("push")
+        || bad_stack.contains("pop")
+        || bad_stack.contains("call")
+    {
+        eprintln!(
+            "bad-stack diagnostic must be stackless, bounded, and use the DLAB-safe COM1 sequence"
+        );
+        eprintln!("{bad_stack}");
+        return ExitCode::FAILURE;
+    }
+
+    let serial_source = match fs::read_to_string("kernel/src/serial.rs") {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("cannot read kernel/src/serial.rs for UART contract verification: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let serial_init_contract = [
+        "outb(LINE_CONTROL, 0x03);",
+        "outb(INTERRUPT_ENABLE, 0x00);",
+        "outb(LINE_CONTROL, 0x80);",
+        "outb(DATA, 0x01);",
+        "outb(INTERRUPT_ENABLE, 0x00);",
+        "outb(LINE_CONTROL, 0x03);",
+        "outb(FIFO_CONTROL, 0xc7);",
+        "outb(MODEM_CONTROL, 0x0b);",
+    ];
+    if !contains_in_order(&serial_source, &serial_init_contract)
+        || !serial_source.contains("const UART_TIMEOUT_ITERATIONS: usize = 1_000_000;")
+        || !serial_source.contains("0..UART_TIMEOUT_ITERATIONS")
+    {
+        eprintln!(
+            "serial.rs must remain synchronized with the DLAB-safe assembly UART path and timeout contract"
+        );
+        return ExitCode::FAILURE;
+    }
+
+    let linker_result = verify_linker_section_symbols();
+    if linker_result != ExitCode::SUCCESS {
+        return linker_result;
+    }
+
+    println!("M1_ENTRY_TRAMPOLINE_DISASSEMBLY_OK");
+    ExitCode::SUCCESS
+}
+
+fn verify_linker_section_symbols() -> ExitCode {
+    let output = match Command::new("nm").args(["-n", KERNEL_ELF]).output() {
+        Ok(output) if output.status.success() => output,
+        Ok(output) => {
+            eprintln!(
+                "nm failed while verifying linker symbols: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return ExitCode::FAILURE;
+        }
+        Err(error) => {
+            eprintln!("failed to execute nm while verifying linker symbols: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut symbols = std::collections::BTreeMap::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(address), Some(_kind), Some(name)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if let Ok(address) = u64::from_str_radix(address, 16) {
+            symbols.insert(name.to_owned(), address);
+        }
+    }
+
+    let required = [
+        "__kernel_image_start",
+        "__limine_requests_start",
+        "__limine_requests_end",
+        "__kernel_text_start",
+        "__kernel_text_end",
+        "__kernel_rodata_start",
+        "__kernel_rodata_end",
+        "__kernel_data_start",
+        "__kernel_data_end",
+        "__kernel_bss_start",
+        "__kernel_bss_end",
+        "__kernel_image_end",
+    ];
+    if let Some(missing) = required
+        .iter()
+        .find(|name| !symbols.contains_key::<str>(*name))
+    {
+        eprintln!("missing linker boundary symbol: {missing}");
+        return ExitCode::FAILURE;
+    }
+
+    let address = |name: &str| symbols[name];
+    let ordered = [
+        address("__kernel_image_start"),
+        address("__limine_requests_start"),
+        address("__limine_requests_end"),
+        address("__kernel_text_start"),
+        address("__kernel_text_end"),
+        address("__kernel_rodata_start"),
+        address("__kernel_rodata_end"),
+        address("__kernel_data_start"),
+        address("__kernel_data_end"),
+        address("__kernel_bss_start"),
+        address("__kernel_bss_end"),
+        address("__kernel_image_end"),
+    ];
+    if !ordered.windows(2).all(|pair| pair[0] <= pair[1]) {
+        eprintln!("linker section boundary symbols are not monotonically ordered");
+        return ExitCode::FAILURE;
+    }
+
+    let page_aligned = [
+        "__kernel_image_start",
+        "__limine_requests_start",
+        "__kernel_text_start",
+        "__kernel_rodata_start",
+        "__kernel_data_start",
+        "__kernel_bss_start",
+    ];
+    if let Some(name) = page_aligned.iter().find(|name| address(name) & 0xfff != 0) {
+        eprintln!("linker section start is not 4-KiB aligned: {name}");
+        return ExitCode::FAILURE;
+    }
+
+    println!("M1_LINKER_SECTION_SYMBOLS_OK");
+    ExitCode::SUCCESS
 }
 
 fn verify_trap_entry() -> ExitCode {
@@ -584,9 +840,14 @@ fn qemu_smoke() -> ExitCode {
     print!("{log}");
     println!("----- end serial log -----");
 
+    let expected_fault = std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").unwrap_or_default();
     match result {
         Ok(()) => {
-            println!("M1_QEMU_BOOT_OK");
+            if expected_fault == "entry-bad-stack" {
+                println!("M1_QEMU_ENTRY_BAD_STACK_OK");
+            } else {
+                println!("M1_QEMU_BOOT_OK");
+            }
             ExitCode::SUCCESS
         }
         Err(reason) => {
@@ -620,6 +881,12 @@ const REQUIRED_BOOT_MARKERS: [&str; 9] = [
 ];
 
 fn boot_log_has_markers_for_fault(log: &str, fault: &str) -> bool {
+    if fault == "entry-bad-stack" {
+        return log.contains("TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT")
+            && !log.contains("TITMOUSE_ENTRY")
+            && !log.contains("TITMOUSE_BOOT_OK");
+    }
+
     let base_markers_present = PRE_EXCEPTION_MARKERS
         .iter()
         .all(|marker| log.contains(marker));
@@ -676,14 +943,32 @@ fn wait_for_boot_markers(
     timeout: Duration,
 ) -> Result<(), String> {
     let started = Instant::now();
+    let expected_fault = std::env::var("TITMOUSE_QEMU_EXPECT_FAULT").unwrap_or_default();
     loop {
         let log = fs::read_to_string(serial).unwrap_or_default();
-        if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
-            return Err("kernel emitted an error or panic marker".to_owned());
-        }
 
-        if boot_log_has_all_markers(&log) {
-            return Ok(());
+        if expected_fault == "entry-bad-stack" {
+            if log.contains("TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT") {
+                if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
+                    return Err(
+                        "bad-stack profile unexpectedly reached the Rust kernel entry".to_owned(),
+                    );
+                }
+                return Ok(());
+            }
+            if log.contains("TITMOUSE_ENTRY") || log.contains("TITMOUSE_BOOT_OK") {
+                return Err(
+                    "bad-stack profile unexpectedly reached the Rust kernel entry".to_owned(),
+                );
+            }
+        } else {
+            if log.contains("TITMOUSE_ERROR:") || log.contains("TITMOUSE_PANIC:") {
+                return Err("kernel emitted an error or panic marker".to_owned());
+            }
+
+            if boot_log_has_all_markers(&log) {
+                return Ok(());
+            }
         }
 
         if let Some(status) = child
@@ -817,6 +1102,22 @@ mod tests {
         assert!(!boot_log_has_markers_for_fault(
             "TITMOUSE_FAULT_TEST_PF_BEGIN\nTITMOUSE_EXCEPTION_PF\nTITMOUSE_FAULT_TEST_PF_NO_FAULT\n",
             "pf"
+        ));
+    }
+
+    #[test]
+    fn qemu_bad_entry_stack_profile_requires_only_the_early_error_marker() {
+        assert!(boot_log_has_markers_for_fault(
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\r\n",
+            "entry-bad-stack"
+        ));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_ERROR:ENTRY_STACK_ALIGNMENT\r\nTITMOUSE_ENTRY\n",
+            "entry-bad-stack"
+        ));
+        assert!(!boot_log_has_markers_for_fault(
+            "TITMOUSE_ENTRY\nTITMOUSE_BOOT_OK\n",
+            "entry-bad-stack"
         ));
     }
 

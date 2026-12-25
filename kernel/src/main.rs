@@ -1,18 +1,34 @@
 #![no_std]
 #![no_main]
 
+#[cfg(target_os = "none")]
+core::arch::global_asm!(
+    include_str!("entry.S"),
+    force_bad_stack = const cfg!(feature = "test-entry-bad-stack") as usize
+);
+
 #[cfg(any(
     all(feature = "fault-test-bp", feature = "fault-test-pf"),
     all(feature = "fault-test-bp", feature = "fault-test-df"),
     all(feature = "fault-test-pf", feature = "fault-test-df")
 ))]
 compile_error!("fault-test-bp, fault-test-pf and fault-test-df must be built as separate images");
+#[cfg(all(
+    feature = "test-entry-bad-stack",
+    any(
+        feature = "fault-test-bp",
+        feature = "fault-test-pf",
+        feature = "fault-test-df"
+    )
+))]
+compile_error!("test-entry-bad-stack must be built as an isolated image");
 
 use core::mem::align_of;
 use core::panic::PanicInfo;
 use core::ptr::{self, NonNull};
 use core::slice;
 
+use kernel::boot_state::BOOT_STATE;
 use kernel::frame::{FrameAllocator, FrameRegion, PhysFrame};
 use kernel::limine;
 use kernel::memory::{
@@ -556,7 +572,9 @@ fn halt() -> ! {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn kmain() -> ! {
+pub extern "C" fn kmain(initial_rsp: u64) -> ! {
+    BOOT_STATE.record_entry(initial_rsp);
+
     // Limine Base Revision 6 guarantees IF=0 and DF=0. Establish both explicitly
     // before entering Rust code and serial diagnostics.
     // SAFETY: This is the first kernel entry on the bootstrap processor.
@@ -566,6 +584,9 @@ pub extern "C" fn kmain() -> ! {
 
     serial::init();
     serial::write_str("TITMOUSE_ENTRY\n");
+    serial::write_str("TITMOUSE_ENTRY_STACK_RSP=");
+    serial::write_u64(initial_rsp);
+    serial::write_str("\n");
 
     if !validate_base_revision() {
         serial::write_str("TITMOUSE_ERROR:BASE_REVISION_UNSUPPORTED\n");
