@@ -4,7 +4,7 @@
 
 ## Этап 0 — проектная основа
 
-**Текущий статус main на ed3abd5: PR #1–#10, #12, #14–#18 объединены; PR #11 и #13 закрыты без merge. M1.4b.1 (PR #16) реализован: entry ABI, BootState, CPU/control-register helpers и typed paging primitives. Он прошёл M1 UEFI/QEMU на exact PR HEAD #51837142948; post-merge M0 на текущем main — #51839000841 PASS. Следующий срез — M1.4b.2: inactive PageTableBuilder и независимый аудит дерева; CR3 handoff отделён в M1.4b.3.**
+**Состояние main на базе PR #19 (ed3abd5): PR #1–#10, #12, #14–#18 объединены; PR #11 и #13 закрыты без merge. M1.4b.1 (PR #16) реализован: entry ABI, BootState, CPU/control-register helpers и typed paging primitives. Он прошёл M1 UEFI/QEMU на exact PR HEAD #51837142948; post-merge M0 на текущем main — #51839000841 PASS. Следующий срез — M1.4b.2: inactive PageTableBuilder и независимый аудит дерева; CR3 handoff отделён в M1.4b.3.**
 
 **Границы подтверждённого boot evidence:** проверены UEFI boot image в QEMU/OVMF и kernel COM1 serial output. Это не подтверждает Secure Boot, TPM measured boot/attestation или hardware-backed trust chain. Framebuffer response пока не валидируется и framebuffer output не реализован; module-list request/response и ACPI discovery/validation также не реализованы. Эти пункты остаются открытыми и не должны отмечаться завершёнными из-за успешного UEFI/QEMU boot.
 Подробный исполняемый план: [M0_BOOTSTRAP_PLAN.md](../03-implementation/M0_BOOTSTRAP_PLAN.md). Проектный план следующего среза: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](../03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
