@@ -1,6 +1,6 @@
 # Загрузочная архитектура: Limine и x86-64
 
-Статус: архитектурное решение принято. M1.1a–M1.1c, M1.2, M1.3a–M1.3c и M1.4a объединены в main через PR #2–#10 и #12. Runtime IDT/exception foundation подтверждён exact-head M0/M1/QEMU; M1.4a bitmap frame allocator также прошёл M0/M1/QEMU. Собственные page tables, CR0.WP/NXE и CR3 handoff относятся к следующему этапу M1.4b и ещё не реализованы. Связанные решения: DEC-001 (x86-64), DEC-003 (микроядро), DEC-005 (Limine).
+Статус: архитектурное решение принято. M1.1a–M1.1c, M1.2, M1.3a–M1.3c, M1.4a и M1.4b.1 объединены в main (PR #2–#10, #12 и #16). M1.4b.1 добавил Limine entry ABI, сохранение исходного RSP и paging primitives; собственный PageTableBuilder, новые page-table mappings и CR3 handoff ещё не реализованы. M1.4b.1 прошёл M1 UEFI/QEMU на exact PR HEAD #51837142948.
 
 ## 1. Назначение
 

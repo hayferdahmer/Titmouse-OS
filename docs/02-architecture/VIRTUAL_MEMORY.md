@@ -1,6 +1,6 @@
 # Виртуальная память и адресные пространства
 
-Статус: архитектурное решение и проектные требования; не готовая реализация и не окончательный paging ABI. M1.3 runtime exception foundation (PR #8–#10) и M1.4a FrameAllocator (PR #12) уже объединены в main. M1.4b — следующий, ещё не реализованный этап собственного 4-level page-table root и CR3 handoff.
+Статус: архитектурная спецификация; полноценная VM ещё не реализована. M1.3 runtime exception foundation (PR #8–#10), M1.4a FrameAllocator (PR #12) и M1.4b.1 entry ABI/paging primitives (PR #16) объединены в main. M1.4b.1 не строит page tables и не меняет CR3; собственный 4-level root и handoff остаются будущими срезами.
 
 Связанные решения: DEC-003 (микроядро), DEC-005 (Limine, x86-64), DEC-006 (bitmap physical frame allocator), DEC-007 (отдельное адресное пространство каждого процесса).
 
