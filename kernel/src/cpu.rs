@@ -65,8 +65,8 @@ pub const fn decode_features(
 /// Query the CPU's extended paging features. Missing leaves fail closed.
 #[cfg(target_arch = "x86_64")]
 pub fn detect_features() -> Result<CpuFeatures, CpuFeatureError> {
-    // SAFETY: CPUID is available on the x86-64 architectural baseline.
-    let maximum = unsafe { core::arch::x86_64::__cpuid(0x8000_0000) }.eax;
+    // CPUID is available on the x86-64 architectural baseline.
+    let maximum = core::arch::x86_64::__cpuid(0x8000_0000).eax;
     if maximum < CPUID_EXTENDED_FEATURES_LEAF {
         return Err(CpuFeatureError::MissingExtendedLeaf);
     }
@@ -74,10 +74,10 @@ pub fn detect_features() -> Result<CpuFeatures, CpuFeatureError> {
         return Err(CpuFeatureError::MissingMaxPhysicalAddressLeaf);
     }
 
+    // The maximum extended leaf was checked above.
+    let features = core::arch::x86_64::__cpuid(CPUID_EXTENDED_FEATURES_LEAF);
     // SAFETY: The maximum extended leaf was checked above.
-    let features = unsafe { core::arch::x86_64::__cpuid(CPUID_EXTENDED_FEATURES_LEAF) };
-    // SAFETY: The maximum extended leaf was checked above.
-    let address = unsafe { core::arch::x86_64::__cpuid(CPUID_MAX_PHYSICAL_ADDRESS_LEAF) };
+    let address = core::arch::x86_64::__cpuid(CPUID_MAX_PHYSICAL_ADDRESS_LEAF);
     decode_features(maximum, features.edx, address.eax)
 }
 
