@@ -218,7 +218,7 @@
 
 Критерии приёмки: файловые системы не исполняются в ядре; root и removable volumes работают через user-space services; namespace/capability checks нельзя обойти; malformed images и parser crashes изолированы; IPC и shared memory ограничены и проверяют ownership; I/O cancellation и crash recovery не повторяют неоднозначные записи; format selection, encryption, durability и compatibility claims подкреплены тестами и отдельным аудитом.
 
-Подробности: [FILESYSTEM_ARCHITECTURE.md](../02-architecture/FILESYSTEM_ARCHITECTURE.md).
+Подробности: [FILESYSTEM_ARCHITECTURE.md](../02-architecture/FILESYSTEM_ARCHITECTURE.md) (DEC-014); [FILESYSTEM_AND_EXPLORER_SPEC.md](../02-architecture/FILESYSTEM_AND_EXPLORER_SPEC.md) (детализация требований Q1–Q30; NOT IMPLEMENTED). Спецификация уточняет архитектурные контракты, но не закрывает FS-01…FS-06 и не означает реализации файловых служб или Проводника.
 
 ## Storage encryption and data protection (DEC-015)
 - **ENC-01 — Threat model и storage crypto requirements:** определить физического противника, потерю/кражу устройства, работающую ОС, RAM/DMA/firmware риски и границы гарантий.

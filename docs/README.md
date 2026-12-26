@@ -33,6 +33,7 @@
 
 ### Данные, сеть и приложения
 - [Filesystem architecture](02-architecture/FILESYSTEM_ARCHITECTURE.md)
+- [Filesystem & Explorer specification](02-architecture/FILESYSTEM_AND_EXPLORER_SPEC.md)
 - [Storage encryption](02-architecture/STORAGE_ENCRYPTION.md)
 - [Network architecture](02-architecture/NETWORK_ARCHITECTURE.md)
 - [Application security](02-architecture/APPLICATION_SECURITY.md)
