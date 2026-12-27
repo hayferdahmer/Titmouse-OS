@@ -1,6 +1,6 @@
 # M1.4 — Memory Management Foundation
 
-Статус: **M1.4a allocator объединён через PR #12; M1.4b.1 entry ABI и paging primitives объединены через PR #16.** M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS. M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS; M0 на базовом main перед PR #19: #51839000841 PASS. Собственный PageTableBuilder и CR3 handoff ещё не реализованы.
+Статус: **M1.4a allocator объединён через PR #12; M1.4b.1 entry ABI и paging primitives объединены через PR #16.** M1.4a exact-head M0/M1: #51615281765 / #51615281805 PASS. M1.4b.1 exact PR-head M1 UEFI/QEMU: #51837142948 PASS; последний подтверждённый M0 CI на baseline main SHA `9e413684143178569a26c338f03ba0c6f630b638`: run #529 PASS. M0 на PR HEAD и итоговом merge commit документационного PR фиксируется отдельно. Собственный PageTableBuilder и CR3 handoff ещё не реализованы.
 
 Связанные нормативные документы: [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [M1_2_MEMORY_MAP_VALIDATION.md](M1_2_MEMORY_MAP_VALIDATION.md), [M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md](M1_3_GDT_IDT_EXCEPTION_FOUNDATION.md). Проектный план M1.4b: [M1_4B_PAGE_TABLE_BUILDER_PLAN.md](M1_4B_PAGE_TABLE_BUILDER_PLAN.md).
 

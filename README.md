@@ -19,18 +19,18 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 
 | Подсистема / этап | Статус | Доказательство |
 |---|---|---|
-| M0 — инженерная основа | [x] В main | M0 CI PASS на базовом main перед PR #19 (ed3abd5), [run #51839000841](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51839000841) |
+| M0 — инженерная основа | [x] В main | Последний подтверждённый baseline main CI PASS: SHA `9e413684143178569a26c338f03ba0c6f630b638`, [run #529](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52001791497) |
 | M1.1a–M1.1c — Limine ABI, entry, UEFI boot | [x] В main | PR #2–#4; QEMU/OVMF boot evidence |
 | M1.2 — HHDM и Memory Map validation | [x] В main | PR #5; exact-head M1/QEMU |
 | M1.3a–M1.3c — GDT/TSS/IST, IDT и exceptions | [x] В main | PR #6–#10; exact-head M1/QEMU, включая #BP/#PF/#DF |
 | M1.4a — bitmap FrameAllocator | [x] В main | PR #12; M1/QEMU run [#51615281805](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51615281805) |
-| M1.4b.1 — entry ABI и paging primitives | [x] В main | PR #16; M1/QEMU exact PR-head run [#51837142948](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51837142948); post-merge M0 run #51839000841 |
+| M1.4b.1 — entry ABI и paging primitives | [x] В baseline main | PR #16; M1/QEMU exact PR-head run [#51837142948](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51837142948); M0 baseline main evidence — run [#529](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52001791497) |
 | M1.4b.2 — inactive PageTableBuilder | [ ] Не реализовано | Архитектурный план есть; реализация не начата |
 | M1.4b.3 — контролируемый CR3 handoff | [ ] Не реализовано | Запланировано после builder и независимого аудита |
 | M1.4b.4 — permission fault matrix | [ ] Не реализовано | Запланировано после handoff |
 | TIPS, Eagle Vision, Windows Compatibility Subsystem | [ ] Только проектирование | Архитектурные документы есть; реализация не начата |
 
-**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на текущем main нет. Код M1.4b.1 в текущем main — код проверенного PR #16. M0 CI отдельно прошёл на базовом main перед PR #19 (ed3abd5). QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
+**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD `51837142948`. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на baseline main нет. Код M1.4b.1 в baseline main — код проверенного PR #16. M0 CI отдельно прошёл на baseline main SHA `9e413684143178569a26c338f03ba0c6f630b638` (run #529). M0 для PR HEAD этого документационного изменения и post-merge M0 на итоговом merge commit фиксируются отдельно. QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
 
 ## Архитектура
 
