@@ -1,6 +1,6 @@
 # M1.4b — PageTableBuilder и контролируемый CR3 handoff
 
-Статус: **M1.4b.1 реализован и объединён в main через PR #16. M1.4b.2–M1.4b.4 не начаты.** План синхронизирован с main на базе PR #19 — ed3abd5d8c5f3650acf34d1477c2d3425e49e8ec (включает PR #15–#18).
+Статус: **M1.4b.1 реализован и объединён в main через PR #16. M1.4b.2–M1.4b.4 не начаты.** План синхронизирован с baseline main перед документационным PR (PR #1–#10, #12, #14–#19 объединены). Последний подтверждённый M0 CI на baseline SHA `9e413684143178569a26c338f03ba0c6f630b638` — run #529 PASS; M1 evidence остаётся exact PR HEAD #51837142948. Проверки PR HEAD и итогового merge commit документационного PR фиксируются отдельно.
 
 Связанные документы: [VIRTUAL_MEMORY.md](../02-architecture/VIRTUAL_MEMORY.md), [PHYSICAL_MEMORY.md](../02-architecture/PHYSICAL_MEMORY.md), [BOOT_PROTOCOL.md](../02-architecture/BOOT_PROTOCOL.md), [M1_4_MEMORY_MANAGEMENT_FOUNDATION.md](M1_4_MEMORY_MANAGEMENT_FOUNDATION.md).
 
