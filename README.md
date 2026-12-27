@@ -24,7 +24,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 | M1.2 — HHDM и Memory Map validation | [x] В main | PR #5; exact-head M1/QEMU |
 | M1.3a–M1.3c — GDT/TSS/IST, IDT и exceptions | [x] В main | PR #6–#10; exact-head M1/QEMU, включая #BP/#PF/#DF |
 | M1.4a — bitmap FrameAllocator | [x] В main | PR #12; M1/QEMU run [#51615281805](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51615281805) |
-| M1.4b.1 — entry ABI и paging primitives | [x] В main | PR #16; M1/QEMU exact PR-head run [#51837142948](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51837142948); post-merge M0 run #51839000841 |
+| M1.4b.1 — entry ABI и paging primitives | [x] В baseline main | PR #16; M1/QEMU exact PR-head run [#51837142948](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/51837142948); M0 baseline main evidence — run [#529](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52001791497) |
 | M1.4b.2 — inactive PageTableBuilder | [ ] Не реализовано | Архитектурный план есть; реализация не начата |
 | M1.4b.3 — контролируемый CR3 handoff | [ ] Не реализовано | Запланировано после builder и независимого аудита |
 | M1.4b.4 — permission fault matrix | [ ] Не реализовано | Запланировано после handoff |
