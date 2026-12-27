@@ -217,3 +217,33 @@
 
 Cross-review DEC-056 не является реализационным, криптографическим, UX, performance или hardware audit. Он не подтверждает наличие TIPS, лицензирования, WCS, Eagle Vision, GPU driver stack или Recovery implementation. Все эти свойства остаются NOT IMPLEMENTED / NOT VERIFIED до появления кода, тестов и evidence.
 
+
+
+## 9. Закрытие Documentation Audit Exit Gate
+
+**Статус: CLOSED. Дата закрытия: 2026-12-27.**
+
+Документационный PR #20 (`docs: reconcile architecture audit and filesystem spec v1.1`) объединён в `main`.
+
+- PR: https://github.com/hayferdahmer/Titmouse-OS/pull/20
+- Проверенный PR HEAD: `dc58d27e850c22caa9527fe9cf2f33512d079f31`
+- Итоговый merge commit / текущий `main`: `1f8c921e628e83bd5dc576142d8671215a9b4839`
+- Pre-merge M0: run [#531](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123561), PASS на точном PR HEAD.
+- Дополнительный M1 regression evidence: run [#167](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123540), PASS на точном PR HEAD.
+- Post-merge M0: run [#532](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727), PASS на точном merge commit.
+
+### 9.1. Итог по критериям
+
+1. **Документальный inventory и структурные проверки:** PASS — 46 Markdown-файлов; 0 битых относительных ссылок; 0 повторяющихся заголовков.
+2. **DEC coverage:** PASS — DEC-001…031, DEC-032…055 и DEC-056 имеют раздельную трассировку в разделах 1–8.
+3. **Cross-document consistency:** PASS в пределах заявленного документального аудита; FDE policy и ортогональность Season / Security Profile / TIPS state согласованы.
+4. **Filesystem specification:** PASS — опубликованная спецификация v1.1 и расширенная adversarial/recovery test matrix.
+5. **Scope and governance:** PASS — PR #20 затронул 10 Markdown-файлов; код, конфигурация, workflows и lockfiles не менялись.
+6. **External URL availability:** SOFT FOLLOW-UP / UNVERIFIED — 320 вхождений, 269 уникальных URL; live availability sweep не выполнялся и не являлся блокирующим критерием.
+7. **Pre-merge CI:** PASS — M0 #531 на точном PR HEAD.
+8. **Post-merge CI:** PASS — M0 #532 на точном merge commit.
+
+**Решение:** Documentation Audit Exit Gate закрыт. Внешние URL остаются явно незавершённой мягкой проверкой. Закрытие gate не означает реализацию файловой системы, TIPS, WCS, Eagle Vision, лицензирования или иных архитектурных подсистем и не является security certification.
+
+Следующий крупный этап — Performance & Responsiveness Architecture — требует отдельного согласования объёма и запуска; закрытие этого gate само по себе не начинает новую серию.
+

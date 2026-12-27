@@ -19,7 +19,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 
 | Подсистема / этап | Статус | Доказательство |
 |---|---|---|
-| M0 — инженерная основа | [x] В main | Последний подтверждённый baseline main CI PASS: SHA `9e413684143178569a26c338f03ba0c6f630b638`, [run #529](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52001791497) |
+| M0 — инженерная основа | [x] В main | Последний подтверждённый main M0 CI PASS: merge SHA `1f8c921e628e83bd5dc576142d8671215a9b4839`, [post-merge run #532](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727) |
 | M1.1a–M1.1c — Limine ABI, entry, UEFI boot | [x] В main | PR #2–#4; QEMU/OVMF boot evidence |
 | M1.2 — HHDM и Memory Map validation | [x] В main | PR #5; exact-head M1/QEMU |
 | M1.3a–M1.3c — GDT/TSS/IST, IDT и exceptions | [x] В main | PR #6–#10; exact-head M1/QEMU, включая #BP/#PF/#DF |
@@ -30,7 +30,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 | M1.4b.4 — permission fault matrix | [ ] Не реализовано | Запланировано после handoff |
 | TIPS, Eagle Vision, Windows Compatibility Subsystem | [ ] Только проектирование | Архитектурные документы есть; реализация не начата |
 
-**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD `51837142948`. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на baseline main нет. Код M1.4b.1 в baseline main — код проверенного PR #16. M0 CI отдельно прошёл на baseline main SHA `9e413684143178569a26c338f03ba0c6f630b638` (run #529). M0 для PR HEAD этого документационного изменения и post-merge M0 на итоговом merge commit фиксируются отдельно. QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
+**Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD `51837142948`. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на baseline main нет. Код M1.4b.1 в baseline main — код проверенного PR #16. Документационный PR #20 прошёл M0 на точном PR HEAD `dc58d27e850c22caa9527fe9cf2f33512d079f31` (run [#531](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123561)) и post-merge M0 на итоговом main merge commit `1f8c921e628e83bd5dc576142d8671215a9b4839` (run [#532](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727)); оба PASS. QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
 
 ## Архитектура
 
