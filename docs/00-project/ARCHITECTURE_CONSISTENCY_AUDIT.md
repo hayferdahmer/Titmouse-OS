@@ -229,7 +229,7 @@ Cross-review DEC-056 не является реализационным, кри�
 - Проверенный PR HEAD: `dc58d27e850c22caa9527fe9cf2f33512d079f31`
 - Итоговый merge commit / текущий `main`: `1f8c921e628e83bd5dc576142d8671215a9b4839`
 - Pre-merge M0: run [#531](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123561), PASS на точном PR HEAD.
-- Дополнительный M1 regression evidence: run [#167](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727), PASS на точном PR HEAD.
+- Дополнительный M1 regression evidence: run [#167](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123540), PASS на точном PR HEAD.
 - Post-merge M0: run [#532](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727), PASS на точном merge commit.
 
 ### 9.1. Итог по критериям
