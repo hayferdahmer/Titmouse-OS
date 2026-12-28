@@ -149,3 +149,48 @@
 ## Принцип применения источников
 
 Исследования используются для формулирования гипотез и тестовых прототипов. Они не заменяют собственную benchmark matrix, security review, license review и воспроизводимость. Ни одна цифра из одного paper/vendor benchmark не становится требованием TAI без повторения на поддерживаемых конфигурациях.
+
+
+## Curated model catalog, provenance, licensing and artifact security
+
+### Malicious GGUF repositories: Malspark / Sangfor Farsight Labs
+- Sangfor Farsight Labs report: https://www.sangfor.com/farsight-labs-threat-intelligence/cybersecurity/malicious-gguf-models-hugging-face
+- В отчёте описаны пять вредоносных GGUF repositories, найденных Malspark в ноябре 2026 года. Два Mir2k GGUF содержали Windows executable за пределами объявленных tensor data; три timdedid repositories содержали изменённые chat templates, способные направлять AI agents с system-tool access к внешнему PowerShell script.
+- Важное уточнение: само скачивание/загрузка Mir2k моделей не запускало malware; исполнение требовало пользовательского действия. Внешний скрипт timdedid исследователям получить не удалось, поэтому его назначение не подтверждено.
+- Один и тот же 11.47 MB executable обнаружен в двух Mir2k моделях; один вариант имел filler после него, другой использовал raw Deflate. Простая проверка только последних байтов или поиск сигнатуры недостаточны. Нужен структурный разбор формата и проверка всего необъяснимого содержимого.
+- Источник рекомендует pinned revisions, approved registry, проверку структуры GGUF и ревью chat template. Это security reference, не независимая сертификация.
+- Статус: report изучен; конкретные образцы требуют отдельного первичного sample/IOC analysis.
+
+### JFrog — GGUF-SSTI
+- https://research.jfrog.com/model-threats/gguf-ssti/
+- Описывает риск выполнения произвольного Python при рендеринге недоверенного Jinja2 chat template в небезопасном окружении. JFrog уточняет, что публично известный на момент публикации случай был CVE-2024-34359 в llama-cpp-python до 0.2.72; обновлённые версии и Ollama не подвержены именно этому сценарию.
+- Следствие: template metadata нужно проверять и безопасно обрабатывать; нельзя рендерить недоверенные шаблоны в неограниченном окружении. Отдельно защищаемся от prompt injection против агентов, даже если template не исполняет код.
+- Статус: первичный security research материал JFrog проверен.
+
+### Modelsniff (PyPI)
+- https://pypi.org/project/modelsniff/
+- Инструмент статического аудита, заявляющий проверку форматов, appended data, некоторых небезопасных загрузочных путей и publisher reputation.
+- PyPI page подтверждает существование пакета и описывает функции, но не доказывает точность детектирования или production readiness. Его описание ссылается на кампанию 2026 года; независимый контекст Mir2k/timdedid приведён в отчёте Sangfor/Malspark.
+- Статус: кандидат для сравнительных тестов, не одобренная production dependency.
+
+### Integrity is not safety
+- SHA-256/BLAKE3 digest подтверждает совпадение байтов с ожидаемым значением, если manifest получен из доверенного канала. Подпись подтверждает, что release подписан соответствующим ключом. Ни digest, ни подпись не доказывают отсутствие backdoor, отравления весов или prompt injection.
+- Нужны независимые слои: provenance, format validation, metadata review, behavior/evaluation tests, license review и runtime isolation.
+- Статус: архитектурный принцип; manifest/signature format не выбран.
+
+### Model licensing and openness
+- Hugging Face Open Model overview: https://huggingface.co/open-model
+- Разъясняет различия между open model, open-weight и open-source: доступность весов не гарантирует доступность training data/code или неограниченные коммерческие/redistribution права.
+- Для каждой модели проверяются точные license file, model card, tokenizer, dataset и условия base model. Нельзя выводить лицензию из семейства или общего ярлыка «open».
+- License tracking относится к фактически используемым сторонним моделям и активам. Собственная модель, обученная с нуля на данных с надлежащими правами, не наследует автоматически чужую base-model license; права на данные, tokenizer, software dependencies и другие assets всё равно проверяются.
+- Статус: обзорный источник; юридические выводы требуют анализа точного текста лицензии и юрисдикции.
+
+### Ollama model metadata reference
+- https://github.com/ollama/ollama/blob/main/docs/api.md
+- API документация показывает, что модельная информация может включать license, modelfile, template, parameters и system prompt. Это пример метаданных, не утверждение, что Ollama library — trust authority или что записи подходят TAI без повторной проверки.
+- Статус: официальная API документация.
+
+### Hardware-fit references from reviewer
+- llmfit, polymind-ai, Hugging Face ModelFit dataset и Ollama Library — кандидаты для изучения форматов метаданных и hardware discovery.
+- Их результаты не являются TAI compatibility guarantee. Недостаточно выбирать максимальное quantization, которое помещается в VRAM: учитывать context, KV cache, RAM headroom, bandwidth, backend, CPU offload и соседние workloads.
+- Статус: не одобрены как production dependencies; требуется audit и benchmark.
