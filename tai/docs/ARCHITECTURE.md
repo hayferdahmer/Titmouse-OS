@@ -250,3 +250,39 @@ TAI сохраняет долгосрочную цель создавать со
 ### 13.5 First-party model provenance
 
 Для каждой собственной версии TAI нужен release record: модель/родительская база (если есть), commit и training recipe, data provenance and rights, tokenizer, evaluation/safety results, artifact digest, runtime compatibility, release signature и rollback/revocation metadata. Для модели, обученной с нуля на собственных/разрешённых данных, лицензия сторонней base model не требуется, но права на остальные использованные assets и software dependencies всё равно проверяются.
+
+
+## 14. Создание собственных моделей TAI
+
+### 14.1 Стратегия гибридного перехода
+
+TAI начинает с локального inference и ограниченного использования проверенных внешних моделей. Параллельно развивает собственные training assets и постепенно переносит ключевые возможности на модели с собственными весами и контролируемым происхождением. Foundation training с нуля — долгосрочная возможность, а не обязательная функция MVP.
+
+Стратегическая цель — собственное семейство моделей TAI. `TAI-deep-0001` является рабочим именем будущей first-party foundation model; название не фиксирует размер, архитектуру, дату выпуска или обещание превосходства над другими моделями.
+
+### 14.2 Исследовать — не значит копировать
+
+TAI может изучать опубликованные статьи, открытые архитектурные описания, алгоритмы, benchmark methodology и исходный код, доступный на условиях, допускающих соответствующее изучение/использование. Общие идеи и математические методы могут стать основой самостоятельной реализации. Конкретный код, веса, datasets, tokenizer assets, documentation и trademarks требуют отдельной проверки прав и условий.
+
+Запрещено считать несанкционированное копирование закрытых исходников, скачивание/переименование чужих weights или использование закрытых/нелицензированных данных допустимым способом создания first-party модели. Если нужна независимая реализация, её происхождение фиксируется; при существенном риске contamination может применяться clean-room workflow с разделением исследовательской спецификации и реализации.
+
+### 14.3 Типы модельных релизов
+
+- **Third-party inference model:** внешние веса используются для inference в рамках проверенных условий; это не first-party модель TAI.
+- **Adapted/derivative model:** fine-tuning/PEFT/LoRA на базе чужих weights. Требует training-use и redistribution review; нельзя автоматически заявлять независимую лицензию.
+- **Distilled model:** student обучается с использованием outputs/teacher. Условия teacher, output terms, data rights и фактический training process проверяются отдельно; нет универсального правила автоматического наследования или отсутствия ограничений.
+- **First-party from-scratch model:** архитектура/веса обучаются TAI без использования чужих weights или защищённого кода в качестве основы. Права на training data, tokenizer, software stack и прочие assets всё равно должны быть подтверждены.
+
+### 14.4 Training-use gate и provenance
+
+Inference permission не означает автоматически permission for training, distillation, redistribution или commercial use. До training run Model Studio проверяет точную модельную ревизию, официальные license/terms, ограничения на outputs, base/teacher lineage, dataset rights, tokenizer и training code.
+
+Каждый запуск сохраняет provenance manifest: immutable artifact digests, source revisions, license/terms snapshot, datasets и права/происхождение, tokenizer, code commit, recipe/hyperparameters, compute environment, evaluation/safety results, approvals и итоговые artifact digests. Отсутствующие или спорные права блокируют публичный выпуск до разрешения вопроса.
+
+### 14.5 Лицензирование — без ложных универсальных правил
+
+Нельзя утверждать, что любая производная автоматически наследует все условия base model, или что любую производную можно свободно перелицензировать под MIT/Apache. Результат зависит от точного текста лицензии/договора, прав на использованные материалы, характера модификации/обучения и применимого права. MIT/Apache-2.0 — возможные permissive ориентиры для конкретных лицензированных компонентов, но не blanket clearance для всей модели или данных. Нужен case-by-case review перед redistribution/commercial release.
+
+### 14.6 Research and training roadmap
+
+Ранние задачи: собрать benchmark suite и data provenance process; разработать собственные curated datasets с documented rights; сравнить tokenizer и training recipes; создать evaluation harness; провести малые эксперименты на адаптированной базе; отдельно оценить distillation и обучение с нуля. Переход к большему training масштабу зависит от измеренного качества, данных, оборудования, бюджета и повторяемости, а не только от желания иметь «свою» модель.
