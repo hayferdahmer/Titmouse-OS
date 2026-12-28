@@ -9,6 +9,8 @@
 - [x] Предварительно выбрать широкий аппаратный диапазон с адаптацией (C).
 - [x] Зафиксировать границу AI Core (user-space) vs OS kernel.
 - [x] Зафиксировать Rust-first с возможностью других языков для специализированных компонентов.
+- [x] Предварительно выбрать Local-First и локальное хранение данных (вопрос 3/30).
+- [x] Зафиксировать предварительный выбор Local-First storage (вопрос 3/30).
 - [ ] Завершить интервью 30/30.
 - [ ] Выполнить полный consistency review решений и архитектуры.
 - [ ] Утвердить license policy для кода, моделей, адаптеров и датасетов.
@@ -21,6 +23,10 @@
 - определить versioned Model API и сменный Inference Runtime API;
 - реализовать минимальный AI Core и session orchestration;
 - реализовать локальный inference adapter на одном подтверждённом backend;
+- реализовать локальную историю сессий, локальную библиотеку документов и локальные memory/RAG primitives;
+- определить переносимые storage contracts и форматы экспорта/импорта;
+- подготовить backup/restore и recovery design;
+- исключить скрытую передачу пользовательских документов, embeddings и контекста сторонним inference/embedding API;
 - реализовать hardware detection, capability report и resource budgets;
 - реализовать базовые RAG и локальные memory primitives;
 - добавить reproducible benchmark harness и model compatibility matrix;
@@ -53,7 +59,7 @@
 
 ## Phase 4 — собственная облачная платформа
 
-Начинается только после появления серверных мощностей, операционной команды/процессов и отдельного cost model.
+Начинается только после завершения проверяемого локального фундамента, появления серверных мощностей, операционной команды/процессов и отдельного cost model. Облако не является зависимостью Phase 1–3.
 
 - cloud inference serving и model routing;
 - tenant isolation и API gateway;
@@ -63,7 +69,9 @@
 - observability, capacity planning и incident response;
 - privacy/data governance, retention, deletion и export;
 - high availability, backup и disaster recovery;
-- миграция пользовательских данных с локального этапа.
+- миграция пользовательских данных с локального этапа;
+- отдельная оценка cloud inference при local storage и/или optional E2E sync;
+- исследование confidential computing/TEE и криптографического приватного inference без обещания абсолютной приватности.
 
 Критерий выхода: безопасная и экономически устойчивая облачная эксплуатация с измеримыми SLO и прозрачными тарифными лимитами.
 
