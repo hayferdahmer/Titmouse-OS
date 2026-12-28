@@ -214,3 +214,39 @@ Local-first не равен secure-by-default. Отдельно проектир
 5. только после этого — optional sync design и отдельная будущая cloud platform.
 
 Облачный этап не должен задерживать локальный MVP и не должен становиться обязательной зависимостью первой версии.
+
+
+## 13. Каталог моделей, происхождение и проверка
+
+### 13.1 Curated registry
+
+Local-first MVP использует курируемый TAI каталог конкретных версий/артефактов, задач, model cards, источников, digest, лицензий, runtime compatibility и результатов проверки. Внешние каталоги — источники discovery, но не авторитет допуска. Каталог не является новым форматом весов и не требует собственного inference engine.
+
+«Проверенная модель» означает, что конкретная версия прошла документированные gates по provenance, integrity, structural/config review, licensing, compatibility, evaluation и runtime isolation. Это не гарантия отсутствия backdoor, prompt injection или небезопасных ответов. Запись включает дату проверки, перечень тестов, версии сканеров и механизм отзыва.
+
+### 13.2 Own models vs. third-party models
+
+TAI сохраняет долгосрочную цель создавать собственные модели. Curated third-party catalog — переходный механизм раннего локального MVP, а не обязательная зависимость от чужих весов.
+
+Для собственных моделей с нуля фиксируются права и происхождение обучающих данных, tokenizer, training/evaluation code, runtime и других компонентов. Для fine-tuned/derivative models и adapters учитываются условия исходной модели и датасетов. LoRA/PEFT автоматически не освобождает от условий базовой модели. License tracking относится к реально используемым внешним активам; он не означает, что будущие модели TAI обязательно останутся сторонними.
+
+### 13.3 Model artifact security
+
+Проверка модели многослойна:
+- digest и immutable source revision подтверждают целостность/идентичность относительно доверенного manifest, но не доброкачественность;
+- структурный parser/validator проверяет формат, границы tensors, alignment/padding и необъяснимые appended bytes;
+- metadata/config/chat-template review выполняется без исполнения недоверенного содержимого;
+- evaluation и adversarial tests оценивают поведение;
+- least-privilege sandbox/process isolation, quotas и запрет ambient tool/network authority ограничивают последствия.
+
+Для GGUF tokenizer.chat_template считается недоверенной конфигурацией. Нельзя утверждать, что любой template автоматически выполняет код: риск SSTI зависит от движка и версии. Известный CVE-2024-34359 относился к уязвимому llama-cpp-python до 0.2.72. Prompt injection в шаблоне остаётся отдельным риском для агентов даже без прямого выполнения кода.
+
+### 13.4 Hardware-aware model selection
+
+Подбор учитывает weights/quantization, context, KV cache, RAM/VRAM headroom, backend support, offload, memory bandwidth, concurrent workloads и измеренные latency/throughput. Простая проверка «веса помещаются в память» не гарантирует приемлемой работы. Рекомендации объясняют причины и ограничения и опираются на воспроизводимую TAI benchmark matrix.
+
+Автоматического cloud fallback в local-first MVP нет. При отсутствии подходящей модели TAI сообщает об ограничениях и предлагает локальный fallback только при подтверждённой совместимости.
+
+### 13.5 First-party model provenance
+
+Для каждой собственной версии TAI нужен release record: модель/родительская база (если есть), commit и training recipe, data provenance and rights, tokenizer, evaluation/safety results, artifact digest, runtime compatibility, release signature и rollback/revocation metadata. Для модели, обученной с нуля на собственных/разрешённых данных, лицензия сторонней base model не требуется, но права на остальные использованные assets и software dependencies всё равно проверяются.
