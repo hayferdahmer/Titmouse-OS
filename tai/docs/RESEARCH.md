@@ -194,3 +194,42 @@
 - llmfit, polymind-ai, Hugging Face ModelFit dataset и Ollama Library — кандидаты для изучения форматов метаданных и hardware discovery.
 - Их результаты не являются TAI compatibility guarantee. Недостаточно выбирать максимальное quantization, которое помещается в VRAM: учитывать context, KV cache, RAM headroom, bandwidth, backend, CPU offload и соседние workloads.
 - Статус: не одобрены как production dependencies; требуется audit и benchmark.
+
+
+## First-party model development, licensing and provenance
+
+### Open Source AI Definition 1.0 — Open Source Initiative
+- https://opensource.org/ai/open-source-ai-definition
+- OSI определяет свободы использования, изучения, модификации и распространения AI-системы и описывает preferred form for modification: data information, training/inference code и parameters.
+- Важное следствие для TAI: доступные weights сами по себе не означают полностью открытую/воспроизводимую модель; нужно учитывать code и training-data information.
+- Статус: официальный текст определения изучен; это стандарт/определение открытости, не юридическое заключение о конкретной модели.
+
+### Open Source AI FAQ — OSI
+- https://opensource.org/ai/faq
+- Разъясняет, почему weights, code, data information и training process являются разными компонентами AI-системы.
+- Полезно для определения того, что TAI должен публиковать, если выберет open-source AI release.
+- Статус: официальный FAQ.
+
+### Apache License 2.0 — Apache Software Foundation
+- https://www.apache.org/licenses/LICENSE-2.0.html
+- Разделы 2–4 включают grants и условия распространения производных работ, включая сохранение применимых notices и предоставление копии лицензии.
+- Нельзя сокращать это до «Apache всегда разрешает убрать исходные notices»; точный состав исходного и производного материала важен.
+- Лицензия распространяется на work, которое действительно лицензировано под Apache-2.0; она не очищает автоматически права на сторонние datasets, weights, trademarks или материалы, не входящие в grant.
+- Статус: официальный текст лицензии.
+
+### Meta Llama Community License — пример кастомных условий
+- https://ai.meta.com/llama/license
+- Официальная страница показывает, что конкретная Llama license может включать атрибуцию, Acceptable Use Policy и специальные ограничения, включая ограничения на использование outputs/results для улучшения иных LLM (формулировка и applicability зависят от конкретной версии соглашения).
+- Нельзя переносить условия Llama 2 на все версии Llama 3/4 или на другие модели. Проверять именно версию и принятые terms.
+- Статус: официальный пример; не универсальное заключение по всем версиям семейства.
+
+### Hugging Face — Open Model / Open Weights distinctions
+- https://huggingface.co/open-model
+- Разделяет open model, open-weight, open-source AI и open API; доступность weights не гарантирует открытые training data/code или отсутствие ограничений.
+- Статус: обзорный материал, не первичный текст лицензии.
+
+### Правило анализа лицензий и distillation
+- Лицензии/условия проверяются для конкретной версии модели и конкретного сценария: inference, fine-tuning, adapter release, distillation, output use, redistribution и commercial use.
+- Нельзя утверждать, что distillation всегда автоматически наследует teacher license; нельзя также утверждать, что outputs всегда свободны от договорных/правовых ограничений. Это зависит от условий и фактов.
+- MIT/Apache-2.0 — возможные permissive ориентиры, но не универсальная whitelist и не гарантия прав на все assets модели.
+- Статус: архитектурное правило TAI; конкретные модели требуют отдельной проверки.
