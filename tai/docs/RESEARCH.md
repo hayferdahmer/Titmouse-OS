@@ -93,3 +93,59 @@
 4. методологию, hardware/software configuration и ограничения;
 5. лицензию кода/данных, если планируется заимствование;
 6. какие именно требования TAI он поддерживает и какие выводы из него делать нельзя.
+
+
+## Local-First memory, retrieval и синхронизация
+
+### MemX — A Local-First Long-Term Memory System for AI Assistants
+- Lizheng Sun, arXiv:2603.16171.
+- https://arxiv.org/abs/2603.16171
+- Описывает Rust/libSQL local-first memory pipeline с vector + keyword retrieval, RRF, reranking и low-confidence rejection.
+- Важно исправить интерпретацию результатов: 100% относится к одному из custom Chinese benchmark scenarios, а LongMemEval fact-level показывает Hit@5=51.6% (не 100% accuracy). Заявленная latency <90 ms относится к конкретной реализации и масштабу эксперимента, не к универсальному SLA.
+- Полезно для изучения explainable retrieval, hybrid search и локального хранения. Не утверждает, что TAI должен использовать libSQL или конкретный алгоритм.
+- Статус: abstract/metadata проверены; полный код, методология, зависимости и лицензии требуют отдельного аудита.
+
+### RAGdb — A Zero-Dependency, Embeddable Architecture for Multimodal RAG on the Edge
+- Ahmed Bin Khalid, arXiv:2602.22217.
+- https://arxiv.org/abs/2602.22217
+- Предлагает portable SQLite container, hybrid retrieval и локальную обработку на consumer laptop.
+- Результат 100% Recall@1 относится к entity retrieval в конкретном тестовом наборе/конфигурации Intel i7-1165G7; его нельзя переносить на общие вопросы, произвольные документы или TAI workload.
+- Полезно как исследовательский референс для компактного локального RAG и анализа стоимости зависимостей, но не как готовая зависимость или доказательство превосходства над другими системами.
+- Статус: arXiv record и abstract проверены; необходим аудит полного текста, кода, методики и лицензии.
+
+### vault-sync / vault-sync-ai
+- PyPI: https://pypi.org/project/vault-sync-ai/0.1.0/
+- Описание заявляет SQLite, NaCl-based E2E encryption и CRDT synchronization.
+- Наличие пакета и его feature description не подтверждают корректность криптографии, защиту от compromised endpoints, rollback/replay, multi-device revocation или production readiness.
+- CRDT не означает «конфликты невозможны» во всех семантических сценариях и не решает автоматически malicious update/poisoning.
+- Статус: пакет найден; не одобрен как production dependency. Требуются source audit, license review, cryptographic review и adversarial tests.
+
+### MemEdge — заявленная IEEE работа
+- Название из рецензии: *Dual-Temperature Edge-Cloud Orchestration for On-Device Persistent Memory*.
+- Поиск не выявил надёжную первичную IEEE publication record/DOI для работы с таким названием. Найденные одноимённые проекты относятся к другим продуктам/репозиториям и не подтверждают заявленную научную работу.
+- Статус: UNVERIFIED. Не использовать в качестве доказательства до предоставления DOI, официальной страницы издателя или полного текста.
+
+## Confidential computing и приватный inference
+
+### Google DeepMind — Advancing Private AI Compute with secure, server-side memory
+- https://deepmind.google/blog/advancing-private-ai-compute-with-secure-server-side-memory/
+- Официальное описание Google Private AI Compute: secure enclave/TEE, attestation, encrypted channels и persistent server-side memory.
+- Полезный vendor architecture reference для будущего облачного этапа TAI.
+- Ограничения: это описание конкретной платформы и её trust model, а не независимое доказательство абсолютной безопасности TEE. Необходимо отдельно оценивать TCB, firmware/hardware trust, attestation lifecycle, side channels, supply chain, operational access и incident recovery.
+- Статус: официальный материал и technical brief найдены; независимая security evaluation не выполнена.
+
+### SoK: Private Transformer Inference Across Systems, Models, and Cryptography
+- IACR ePrint 2026/2005.
+- https://opencryptology.org/2026/2005
+- Обзор системных, модельных и криптографических подходов к приватному Transformer inference.
+- Полезен для будущего R&D HE/MPC и split-computation. Не является основанием включать эти дорогие и сложные методы в локальный MVP.
+- Статус: публикационная запись найдена; требуется изучение полного текста перед конкретными архитектурными выводами.
+
+### DEMO: End-to-End Privacy-Preserving LLM Inference
+- DOI: https://doi.org/10.1145/3830454.3846405
+- Работа описывает attention/FFN split с additive masking между двумя cloud GPU nodes.
+- Статус: библиографическая запись/описание найдены через вторичный обзор; полный первичный текст и детали воспроизводимости следует проверить до использования.
+
+## Принцип применения источников
+
+Исследования используются для формулирования гипотез и тестовых прототипов. Они не заменяют собственную benchmark matrix, security review, license review и воспроизводимость. Ни одна цифра из одного paper/vendor benchmark не становится требованием TAI без повторения на поддерживаемых конфигурациях.
