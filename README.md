@@ -3,7 +3,7 @@
 > Самостоятельная операционная система для персональных компьютеров. Собственное Rust-ядро, микроядерная архитектура, x86-64 как первая платформа.
 
 [![M0 CI](https://github.com/hayferdahmer/Titmouse-OS/actions/workflows/m0-ci.yml/badge.svg?branch=main)](https://github.com/hayferdahmer/Titmouse-OS/actions/workflows/m0-ci.yml)
-[M1 UEFI/QEMU workflow](https://github.com/hayferdahmer/Titmouse-OS/actions/workflows/m1-boot-ci.yml) · [Документация](docs/README.md) · [Дорожная карта](docs/06-roadmap/ROADMAP.md) · [Референсы](docs/01-research/REFERENCE_CATALOG.md)
+[M1 UEFI/QEMU workflow](https://github.com/hayferdahmer/Titmouse-OS/actions/workflows/m1-boot-ci.yml) · [Документация](docs/README.md) · [Дорожная карта](docs/06-roadmap/ROADMAP.md) · [Референсы](docs/01-research/REFERENCE_CATALOG.md) · [TAI — Titmouse AI](tai/README.md)
 
 > **Стадия проекта: ранняя разработка ядра. Titmouse OS не является готовой ОС для повседневного использования.** Сейчас проверяется минимальная загрузочная и низкоуровневая основа в QEMU/OVMF. Пользовательская среда, службы, драйверы и графическая оболочка ещё не реализованы.
 
@@ -29,6 +29,7 @@ Titmouse OS («Синица») — самостоятельная ОС со св
 | M1.4b.3 — контролируемый CR3 handoff | [ ] Не реализовано | Запланировано после builder и независимого аудита |
 | M1.4b.4 — permission fault matrix | [ ] Не реализовано | Запланировано после handoff |
 | TIPS, Eagle Vision, Windows Compatibility Subsystem | [ ] Только проектирование | Архитектурные документы есть; реализация не начата |
+| TAI — Titmouse AI | [ ] Проектирование | Отдельная предварительная архитектура и интервью в [tai/](tai/README.md); реализации нет |
 
 **Как читать доказательства.** PR #16 прошёл M1 UEFI/QEMU на точном PR HEAD `51837142948`. Workflow M1 запускается для pull request и вручную (workflow_dispatch), но не на каждом push в main; отдельного M1 push-run на baseline main нет. Код M1.4b.1 в baseline main — код проверенного PR #16. Документационный PR #20 прошёл M0 на точном PR HEAD `dc58d27e850c22caa9527fe9cf2f33512d079f31` (run [#531](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103123561)) и post-merge M0 на итоговом main merge commit `1f8c921e628e83bd5dc576142d8671215a9b4839` (run [#532](https://github.com/hayferdahmer/Titmouse-OS/actions/runs/52103775727)); оба PASS. QEMU/OVMF не доказывает работу на физическом оборудовании, Secure Boot, TPM attestation или аппаратную квалификацию.
 
@@ -91,6 +92,10 @@ flowchart TB
 - [Windows Compatibility Subsystem](docs/02-architecture/WINDOWS_COMPATIBILITY.md): целевая совместимость с Windows-приложениями; **не реализована**.
 - [Модель драйверов](docs/02-architecture/DRIVER_MODEL.md): user-space drivers, capabilities и DMA/IOMMU boundaries.
 
+## TAI — Titmouse AI
+
+TAI — отдельная AI-платформа в этом репозитории со своей архитектурой, реестром TAI-ADR, дорожной картой и каталогом исследований. AI Core работает в user-space и не встраивается в ядро Titmouse OS. Проект находится на стадии архитектурного интервью; подробности и статус — в [tai/README.md](tai/README.md).
+
 ## Навигация по документации
 
 Начните с [центрального индекса документации](docs/README.md). Он группирует архитектурные спецификации, планы реализации, продуктовые решения, threat model и исследовательские источники.
@@ -103,6 +108,7 @@ flowchart TB
 - [План M1.4b](docs/03-implementation/M1_4B_PAGE_TABLE_BUILDER_PLAN.md)
 - [Дорожная карта](docs/06-roadmap/ROADMAP.md)
 - [Каталог референсов](docs/01-research/REFERENCE_CATALOG.md)
+- [TAI — Titmouse AI](tai/README.md)
 
 ## Сборка и тестирование
 
@@ -116,7 +122,8 @@ QEMU smoke tests проверяют конкретные boot/exception сцен
 - boot/ — конфигурация Limine.
 - xtask/ — инструменты сборки, проверки ELF и запуска QEMU.
 - tools/ — закреплённые инструменты и license notices.
-- docs/ — архитектура, исследование, реализационные планы и roadmap.
+- docs/ — архитектура, исследование, реализационные планы и roadmap ОС.
+- tai/ — отдельный проект TAI (Titmouse AI), его документация и будущий самостоятельный Cargo workspace.
 - .github/workflows/ — M0 и M1 GitHub Actions.
 
 ## Безопасность и лицензирование
